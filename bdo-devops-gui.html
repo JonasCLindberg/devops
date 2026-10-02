@@ -1101,11 +1101,17 @@
     }
     .kanban-filter-bar {
       display: flex;
-      align-items: center;
+      align-items: stretch;
+      flex-direction: column;
       gap: 8px;
       padding: 8px 10px;
       border-bottom: 1px solid var(--border);
       background: var(--surface);
+    }
+    .kanban-filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       flex-wrap: wrap;
     }
     .kanban-assignee-filter {
@@ -1334,6 +1340,29 @@
       background: color-mix(in oklab, var(--accent2) 12%, var(--surface2) 88%);
       box-shadow: 0 0 0 1px rgba(88,166,255,.22), 0 0 0 2px rgba(88,166,255,.12) inset;
     }
+    .kanban-card.updated-recently {
+      border: 2px solid #000;
+      border-left: 5px solid #000;
+      box-shadow: 0 0 0 1px rgba(0,0,0,.12), 0 0 0 2px rgba(0,0,0,.08) inset;
+    }
+    .kanban-card-updated-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(22,163,74,.14);
+      color: #2fb66d;
+      border: 1px solid rgba(22,163,74,.28);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.62rem;
+      line-height: 1.2;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
     .kanban-card.drop-before {
       border-top: 2px solid var(--accent2);
     }
@@ -1384,6 +1413,13 @@
       color: var(--muted);
       font-size: 0.74rem;
       font-family: 'IBM Plex Mono', monospace;
+    }
+    .kanban-card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
     }
     .kanban-card-parent {
       color: var(--muted);
@@ -2151,7 +2187,22 @@
       radial-gradient(circle at 20% 20%, rgba(122, 52, 16, 0.07), transparent 28%),
       radial-gradient(circle at 80% 40%, rgba(29, 78, 216, 0.06), transparent 34%),
       linear-gradient(180deg, var(--surface), color-mix(in oklab, var(--surface) 88%, white 12%));
-    cursor: default;
+    cursor: grab;
+  }
+  .board-native-viewport.pan-mode {
+    cursor: grab;
+  }
+  .board-native-viewport.panning {
+    cursor: grabbing;
+  }
+  .board-right-head .btn-outline.active {
+    border-color: var(--accent2);
+    background: color-mix(in oklab, var(--accent2) 16%, var(--surface));
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent2) 48%, transparent 52%);
+  }
+  .board-right-head .btn-outline.active:hover {
+    background: color-mix(in oklab, var(--accent2) 22%, var(--surface));
   }
   .board-native-stage {
     position: absolute;
@@ -3635,6 +3686,116 @@
   #wiOverlay .wi-modal-save-btn.wi-btn-primary:hover {
     background: #1d4ed8;
   }
+  #wiOverlay .wi-modal-save-btn.wi-btn-hybrid {
+    border-color: rgba(245, 158, 11, 0.6);
+    color: #f59e0b;
+    background: rgba(245, 158, 11, 0.10);
+  }
+  #wiOverlay .wi-modal-save-btn.wi-btn-hybrid:hover {
+    background: rgba(245, 158, 11, 0.18);
+  }
+  #epicAnalysisOverlay .descr-popup {
+    width: min(980px, 94vw);
+    max-height: 88vh;
+  }
+  #epicAnalysisOverlay .descr-popup-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .epic-analysis-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface2);
+  }
+  .epic-analysis-kicker {
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .epic-analysis-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .epic-analysis-subtitle {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .epic-analysis-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .epic-analysis-card {
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface2);
+  }
+  .epic-analysis-card h4 {
+    margin: 0 0 8px;
+    font-size: 0.92rem;
+    color: var(--text);
+  }
+  .epic-analysis-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .epic-analysis-stat {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(148, 163, 184, 0.08);
+  }
+  .epic-analysis-stat strong {
+    display: block;
+    font-size: 1rem;
+    color: var(--text);
+  }
+  .epic-analysis-stat span {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+  .epic-analysis-list {
+    margin: 0;
+    padding-left: 18px;
+  }
+  .epic-analysis-list li {
+    margin-bottom: 6px;
+  }
+  .epic-analysis-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .epic-analysis-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(88, 166, 255, 0.12);
+    color: var(--text);
+    font-size: 0.8rem;
+    border: 1px solid rgba(88, 166, 255, 0.20);
+  }
+  .epic-analysis-empty {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  @media (max-width: 760px) {
+    .epic-analysis-grid { grid-template-columns: 1fr; }
+    .epic-analysis-stats { grid-template-columns: 1fr; }
+  }
   #wiOverlay .wi-modal-link {
     margin-top: 0;
     font-family: inherit;
@@ -4424,6 +4585,13 @@
       </div>
     </div>
 
+    <div class="descr-popup-overlay" id="epicAnalysisOverlay" onclick="if(event.target===this)closeEpicAnalysisModal()">
+      <div class="descr-popup">
+        <h3 id="epicAnalysisTitle">Hybrid analys <button onclick="closeEpicAnalysisModal()">✕</button></h3>
+        <div class="descr-popup-body" id="epicAnalysisBody"></div>
+      </div>
+    </div>
+
     <!-- Child creation modal -->
     <div class="descr-popup-overlay" id="childModal" onclick="if(event.target===this)closeCreateChildModal()">
       <div class="descr-popup">
@@ -4615,6 +4783,164 @@ function plainTextToHtml(text) {
 function closeWorkItemModal() {
   document.getElementById('wiOverlay').classList.remove('open');
   workItemModalOriginTab = null;
+}
+
+function closeEpicAnalysisModal() {
+  document.getElementById('epicAnalysisOverlay')?.classList.remove('open');
+}
+
+function epicAnalysisCollectDescendants(rootId) {
+  const childrenByParent = new Map();
+  for (const item of allItems) {
+    const parentId = Number(workItemParentId(item) || 0);
+    if (!parentId) continue;
+    if (!childrenByParent.has(parentId)) childrenByParent.set(parentId, []);
+    childrenByParent.get(parentId).push(item);
+  }
+
+  const collected = [];
+  const seen = new Set([Number(rootId)]);
+  const queue = [Number(rootId)];
+
+  while (queue.length) {
+    const parentId = queue.shift();
+    const children = childrenByParent.get(parentId) || [];
+    for (const child of children) {
+      const childId = Number(child?.id || 0);
+      if (!childId || seen.has(childId)) continue;
+      seen.add(childId);
+      collected.push(child);
+      queue.push(childId);
+    }
+  }
+
+  return collected;
+}
+
+function epicAnalysisIsDoneState(item) {
+  const state = workItemStateLower(item);
+  if (!state) return false;
+  return EXCLUDED_STATES.some(ex => state.includes(ex));
+}
+
+function epicAnalysisIsBlockedState(item) {
+  const state = workItemStateLower(item);
+  return /block|imped|wip|hold/.test(state);
+}
+
+function epicAnalysisHasAssignee(item) {
+  const assignee = item?.fields?.['System.AssignedTo'];
+  if (!assignee) return false;
+  if (typeof assignee === 'object') {
+    return Boolean(String(assignee.displayName || assignee.name || assignee.uniqueName || '').trim());
+  }
+  return Boolean(String(assignee).trim());
+}
+
+function epicAnalysisChangedDaysAgo(item) {
+  const changed = item?.fields?.['System.ChangedDate'] || item?.fields?.['System.CreatedDate'];
+  const time = changed ? new Date(changed).getTime() : NaN;
+  if (!Number.isFinite(time)) return null;
+  return Math.max(0, Math.floor((Date.now() - time) / 86400000));
+}
+
+function epicAnalysisCountByType(items) {
+  const counts = new Map();
+  for (const item of items) {
+    const type = String(item?.fields?.['System.WorkItemType'] || 'Okänd').trim() || 'Okänd';
+    counts.set(type, (counts.get(type) || 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'sv-SE', { sensitivity: 'base' }));
+}
+
+function epicAnalysisRenderPills(items, formatter, emptyText = 'Inga träffar') {
+  if (!items.length) return `<div class="epic-analysis-empty">${escHtml(emptyText)}</div>`;
+  return `<div class="epic-analysis-pill-row">${items.map(item => `<span class="epic-analysis-pill">${escHtml(formatter(item))}</span>`).join('')}</div>`;
+}
+
+function openEpicHybridAnalysis(epicId) {
+  const epic = allItems.find(item => Number(item?.id || 0) === Number(epicId));
+  if (!epic || !isWorkItemType(epic, WI_TYPE_EPIC)) {
+    showToast('Kunde inte hitta epic');
+    return;
+  }
+
+  const descendants = epicAnalysisCollectDescendants(epic.id);
+  const childItems = descendants;
+  const openItems = childItems.filter(item => !epicAnalysisIsDoneState(item));
+  const doneItems = childItems.filter(item => epicAnalysisIsDoneState(item));
+  const blockedItems = childItems.filter(item => epicAnalysisIsBlockedState(item));
+  const missingAssigneeItems = childItems.filter(item => !epicAnalysisHasAssignee(item));
+  const missingSprintItems = childItems.filter(item => !String(item?.fields?.['System.IterationPath'] || '').trim());
+  const staleItems = childItems.filter(item => {
+    const days = epicAnalysisChangedDaysAgo(item);
+    return days != null && days >= 14 && !epicAnalysisIsDoneState(item);
+  });
+  const typeCounts = epicAnalysisCountByType(childItems);
+  const totalChildren = childItems.length;
+  const completionPct = totalChildren ? Math.round((doneItems.length / totalChildren) * 100) : 0;
+  const openFeatureCount = childItems.filter(item => isWorkItemType(item, WI_TYPE_FEATURE) && !epicAnalysisIsDoneState(item)).length;
+  const openStoryCount = childItems.filter(item => isWorkItemType(item, WI_TYPE_STORY) && !epicAnalysisIsDoneState(item)).length;
+  const openBugCount = childItems.filter(item => isWorkItemType(item, WI_TYPE_BUG) && !epicAnalysisIsDoneState(item)).length;
+
+  const riskLines = [];
+  if (blockedItems.length) riskLines.push(`${blockedItems.length} blockerade eller pausade tickets behöver hanteras.`);
+  if (missingAssigneeItems.length) riskLines.push(`${missingAssigneeItems.length} tickets saknar assignee.`);
+  if (missingSprintItems.length) riskLines.push(`${missingSprintItems.length} tickets saknar sprint.`);
+  if (staleItems.length) riskLines.push(`${staleItems.length} tickets har inte ändrats på minst 14 dagar.`);
+  if (!riskLines.length && openItems.length) riskLines.push('Inga tydliga riskmönster hittades, men det finns fortfarande öppet arbete kvar.');
+  if (!riskLines.length) riskLines.push('Epicen ser stängd eller nära stängd ut utifrån nuvarande data.');
+
+  const nextStepLines = [];
+  if (blockedItems.length) nextStepLines.push('Rensa blockerare först och uppdatera status på de tickets som väntar.');
+  if (missingAssigneeItems.length) nextStepLines.push('Sätt assignee på osäkerägda tickets för att göra ägarskap tydligt.');
+  if (missingSprintItems.length) nextStepLines.push('Placera oplanerade tickets i rätt sprint om de ska levereras nu.');
+  if (staleItems.length) nextStepLines.push('Gå igenom tickets som inte uppdaterats på ett tag och avgör om de är färdiga, väntande eller blockerade.');
+  if (!nextStepLines.length && openItems.length) nextStepLines.push('Fortsätt stänga återstående arbete och verifiera att allt under epicen är på rätt plats.');
+  if (!nextStepLines.length) nextStepLines.push('Inget uppenbart kvarstående arbete hittades i den här epicen.');
+
+  const openByType = typeCounts.filter(([type]) => !['Epic'].includes(type));
+
+  document.getElementById('epicAnalysisBody').innerHTML = `
+    <div class="epic-analysis-hero">
+      <div class="epic-analysis-kicker">Hybrid: lokal fakta + regelbaserad sammanfattning</div>
+      <div class="epic-analysis-title">#${epic.id} ${escHtml(String(epic.fields?.['System.Title'] || '').trim() || '–')}</div>
+      <div class="epic-analysis-subtitle">${escHtml(String(totalChildren))} underliggande tickets analyserade. ${escHtml(String(doneItems.length))} klara, ${escHtml(String(openItems.length))} öppna.</div>
+    </div>
+    <div class="epic-analysis-grid">
+      <div class="epic-analysis-card">
+        <h4>Snabb bild</h4>
+        <div class="epic-analysis-stats">
+          <div class="epic-analysis-stat"><strong>${escHtml(String(completionPct))}%</strong><span>klargrad</span></div>
+          <div class="epic-analysis-stat"><strong>${escHtml(String(blockedItems.length))}</strong><span>blockerade</span></div>
+          <div class="epic-analysis-stat"><strong>${escHtml(String(missingSprintItems.length))}</strong><span>utan sprint</span></div>
+          <div class="epic-analysis-stat"><strong>${escHtml(String(missingAssigneeItems.length))}</strong><span>utan assignee</span></div>
+        </div>
+      </div>
+      <div class="epic-analysis-card">
+        <h4>Öppet arbete</h4>
+        ${epicAnalysisRenderPills(openByType.map(([type, count]) => ({ type, count })), item => `${item.type}: ${item.count}`, 'Inga öppna typer')}
+      </div>
+    </div>
+    <div class="epic-analysis-card">
+      <h4>Risker</h4>
+      <ul class="epic-analysis-list">${riskLines.map(line => `<li>${escHtml(line)}</li>`).join('')}</ul>
+    </div>
+    <div class="epic-analysis-card">
+      <h4>Rekommenderat nästa steg</h4>
+      <ul class="epic-analysis-list">${nextStepLines.map(line => `<li>${escHtml(line)}</li>`).join('')}</ul>
+    </div>
+    <div class="epic-analysis-card">
+      <h4>Fördelning per typ</h4>
+      <div class="epic-analysis-pill-row">${typeCounts.map(([type, count]) => `<span class="epic-analysis-pill">${escHtml(type)}: ${escHtml(String(count))}</span>`).join('')}</div>
+    </div>
+    <div class="epic-analysis-card">
+      <h4>Faktaunderlag</h4>
+      <div class="epic-analysis-empty">Open features: ${escHtml(String(openFeatureCount))}. Open stories: ${escHtml(String(openStoryCount))}. Open bugs: ${escHtml(String(openBugCount))}. Den här vyn är medvetet lokal och kan senare kopplas till en riktig AI-modell utan att UI-flödet behöver ändras.</div>
+    </div>
+  `;
+
+  document.getElementById('epicAnalysisOverlay').classList.add('open');
 }
 
 function buildEpicHierarchy(epicItem) {
@@ -5520,7 +5846,7 @@ function openWorkItemModal(itemId) {
         `<div class="wi-modal-action-buttons">` +
           `<button class="wi-modal-save-btn wi-btn-danger" id="wiDeleteBtn" onclick="deleteWorkItemModal(${item.id})">Ta bort</button>` +
           `<button class="wi-modal-save-btn" onclick="openCreateChildModal(${item.id})">Skapa child</button>` +
-          (isWorkItemType(item, WI_TYPE_EPIC) ? `<button class="wi-modal-save-btn" onclick="exportEpicToPDF(${item.id})" title="Exportera Epic med hierarki till PDF">Export PDF</button><button class="wi-modal-save-btn" onclick="exportEpicToExcel(${item.id})" title="Exportera Epic med hierarki till Excel">Export Excel</button>` : '') +
+          (isWorkItemType(item, WI_TYPE_EPIC) ? `<button class="wi-modal-save-btn wi-btn-hybrid" onclick="openEpicHybridAnalysis(${item.id})" title="Lokal analys av epicens hierarki">Hybrid analys</button><button class="wi-modal-save-btn" onclick="exportEpicToPDF(${item.id})" title="Exportera Epic med hierarki till PDF">Export PDF</button><button class="wi-modal-save-btn" onclick="exportEpicToExcel(${item.id})" title="Exportera Epic med hierarki till Excel">Export Excel</button>` : '') +
           `<button class="wi-modal-save-btn wi-btn-primary" id="wiSaveBtn" onclick="saveWorkItemModal(${item.id})">Spara ändringar</button>` +
         `</div>` +
       `</div>` +
@@ -6781,6 +7107,7 @@ let activeBoardTicketId = null;
 let boardStateModel = { version: 1, nodes: [], panX: 0, panY: 0, zoom: 1 };
 let boardStatusText = '';
 let boardNativeRuntime = null;
+let boardPanMode = false;
 let boardAutoSaveEnabled = false;
 let boardAutoSaveTimer = null;
 let boardAutoSaveInFlight = false;
@@ -6794,6 +7121,8 @@ let kanbanSprintSelectionInitialized = false;
 let kanbanHideCompletedSprints = true;
 let kanbanTypeFilter = { epic: true, feature: true, storyBug: true };
 let kanbanShowEmptyColumns = false;
+let kanbanUpdatedFromDate = '';
+let kanbanUpdatedToDate = '';
 let kanbanFocusedState = '';
 let kanbanSelectedCardIds = new Set();
 let kanbanSelectionBaseIds = new Set();
@@ -19242,7 +19571,7 @@ function boardNativeRender(runtime) {
       runtime.selectedXMarkerIds = new Set();
       runtime.selectedYMarkerIds = new Set();
       runtime.selectedTimeMilestoneIds = new Set();
-      const movingIds = runtime.selectedIds.has(id) ? Array.from(runtime.selectedIds) : [id];
+      const movingIds = [id];
       runtime.drag = {
         ids: movingIds,
         sx: e.clientX,
@@ -19535,6 +19864,7 @@ function boardNativeMount() {
     selectionEl,
     selectionBaseIds: new Set(),
   };
+  let boardSpacebarPressed = false;
 
   // Sync once on mount when time axis is enabled.
   // Avoid syncing on every render to prevent click-induced position jumps.
@@ -19593,7 +19923,7 @@ function boardNativeMount() {
       const middlePressed = (e.buttons & 4) === 4;
 
       // Failsafe: if button state is lost, cancel active drags to avoid ghost moves.
-      if (rt.panDrag && !middlePressed) {
+      if (rt.panDrag && !middlePressed && !boardPanMode && !boardSpacebarPressed) {
         rt.panDrag = null;
       }
       if (!leftPressed && (rt.drag || rt.markerDrag || rt.timeAxisDrag || rt.nodeTimeDrag || rt.linkDrag || rt.selecting)) {
@@ -19859,12 +20189,12 @@ function boardNativeMount() {
       rt.nodeTimeDrag = null;
       rt.linkDrag = null;
       rt.panDrag = null;
+      rt.viewport.classList.remove('panning');
       rt.selecting = null;
       if (rt.selectionEl) rt.selectionEl.style.display = 'none';
       if (hadDrag) boardNativeRender(rt);
     });
 
-  let boardSpacebarPressed = false;
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space') boardSpacebarPressed = true;
   });
@@ -19917,6 +20247,7 @@ function boardNativeMount() {
         panStartX: runtime.state.panX,
         panStartY: runtime.state.panY,
       };
+      runtime.viewport.classList.add('panning');
       e.preventDefault();
       return;
     }
@@ -19931,6 +20262,21 @@ function boardNativeMount() {
       return;
     }
     if (interactiveTarget) return;
+
+    if (boardPanMode || boardSpacebarPressed) {
+      runtime.panDrag = {
+        startX: e.clientX,
+        startY: e.clientY,
+        panStartX: runtime.state.panX,
+        panStartY: runtime.state.panY,
+      };
+      runtime.viewport.classList.add('panning');
+      if (runtime.viewport && typeof runtime.viewport.setPointerCapture === 'function') {
+        try { runtime.viewport.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      e.preventDefault();
+      return;
+    }
 
     const additive = e.ctrlKey || e.metaKey;
     runtime.selectionBaseIds = additive ? new Set(runtime.selectedIds || []) : new Set();
@@ -19985,6 +20331,15 @@ function boardToggleAxis(axis, checked) {
   if (axis === 'x') boardNativeRuntime.state.showXAxis = on;
   if (axis === 'y') boardNativeRuntime.state.showYAxis = on;
   boardNativeRenderAxes(boardNativeRuntime);
+}
+
+function boardTogglePanMode(forceOn) {
+  boardPanMode = typeof forceOn === 'boolean' ? forceOn : !boardPanMode;
+  const btn = document.getElementById('boardPanModeBtn');
+  if (btn) btn.classList.toggle('active', boardPanMode);
+  const viewport = document.getElementById('boardNativeViewport');
+  if (viewport) viewport.classList.toggle('pan-mode', boardPanMode);
+  showToast(boardPanMode ? 'Pan-läge aktivt. Dra i tom yta för att flytta runt.' : 'Pan-läge avstängt.');
 }
 
 function boardToggleTimeAxis(checked) {
@@ -21532,7 +21887,7 @@ function kanbanAssigneeText(item) {
 
 function kanbanAssigneeInitials(assigneeText) {
   const raw = String(assigneeText || '').trim();
-  if (!raw || raw.toLowerCase() === 'ej tilldelad') return '--';
+  if (!raw || raw.toLowerCase() === 'ej tilldelad') return 'Ej tilldelad';
 
   const cleaned = raw
     .replace(/<[^>]+>/g, ' ')
@@ -21545,22 +21900,14 @@ function kanbanAssigneeInitials(assigneeText) {
       .split(/[._-]+/)
       .map(p => p.trim())
       .filter(Boolean);
-    if (localParts.length >= 2) {
-      return (localParts[0][0] + localParts[1][0]).toUpperCase();
-    }
-    if (localParts.length === 1) {
-      return localParts[0].slice(0, 2).toUpperCase();
-    }
+    if (localParts.length >= 1) return localParts[0];
   }
 
   const parts = cleaned
     .split(/\s+/)
     .map(p => p.trim())
     .filter(Boolean);
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  }
-  return parts[0] ? parts[0].slice(0, 2).toUpperCase() : '--';
+  return parts[0] || cleaned || 'Ej tilldelad';
 }
 
 function kanbanParentText(item, itemById) {
@@ -21748,11 +22095,41 @@ function kanbanSelectedSprintLabel() {
   return count === 1 ? '1 sprint vald' : `${count} sprintar valda`;
 }
 
+function kanbanSprintCountsAsCurrent(startDate, finishDate, now = Date.now()) {
+  const start = startDate ? new Date(startDate).getTime() : null;
+  const finish = finishDate ? new Date(finishDate).getTime() : null;
+  if (start == null || finish == null) return false;
+  return start <= now && now <= finish;
+}
+
+function kanbanCurrentSprintPathsForProject(projectSprints, now = Date.now()) {
+  const datedSprints = (projectSprints || [])
+    .map(sprint => {
+      const meta = sprintColumnMetaForPath(sprint.path);
+      const start = meta.startDate ? new Date(meta.startDate).getTime() : null;
+      const finish = meta.finishDate ? new Date(meta.finishDate).getTime() : null;
+      return { path: sprint.path, start, finish };
+    })
+    .filter(sprint => sprint.start != null && sprint.finish != null)
+    .sort((a, b) => (a.start - b.start) || (a.finish - b.finish));
+
+  const active = datedSprints
+    .filter(sprint => kanbanSprintCountsAsCurrent(sprint.start, sprint.finish, now))
+    .map(sprint => sprint.path);
+  if (active.length) return active;
+
+  const latest = datedSprints[datedSprints.length - 1];
+  if (!latest) return [];
+
+  const graceFinish = latest.finish + (30 * 86400000);
+  if (latest.finish < now && now <= graceFinish) return [latest.path];
+
+  return [];
+}
+
 function kanbanVisibleSprintProjects(items = allItems.filter(kanbanEligibleItemType)) {
   const baseItems = Array.isArray(items) ? items : [];
-  const panelScopedItems = kanbanAssigneeFilter
-    ? baseItems.filter(item => kanbanMatchesTypeFilter(item) && kanbanAssigneeText(item) === kanbanAssigneeFilter)
-    : baseItems.filter(kanbanMatchesTypeFilter);
+  const panelScopedItems = baseItems.filter(kanbanMatchesTypeFilter);
   const sprintCatalog = kanbanBuildSprintCatalog(baseItems);
 
   const sprintItemsByIdentity = new Map();
@@ -21785,14 +22162,11 @@ function kanbanVisibleSprintProjects(items = allItems.filter(kanbanEligibleItemT
         return String(a.name || a.path).localeCompare(String(b.name || b.path), 'sv-SE', { numeric: true, sensitivity: 'base' });
       });
 
-      let currentIndex = -1;
       const now = Date.now();
+      const currentPaths = new Set(kanbanCurrentSprintPathsForProject(projectSprints, now));
+      let currentIndex = -1;
       projectSprints.forEach((s, index) => {
-        const start = s.startDate ? new Date(s.startDate).getTime() : null;
-        const finish = s.finishDate ? new Date(s.finishDate).getTime() : null;
-        if (start != null && finish != null && start <= now && now <= finish) {
-          currentIndex = index;
-        }
+        if (currentPaths.has(s.path)) currentIndex = index;
       });
       if (currentIndex < 0 && projectSprints.length) {
         let bestIndex = 0;
@@ -21846,15 +22220,7 @@ function kanbanSetAllSprints(selected) {
 
 function kanbanCurrentSprintPaths(visibleProjects = kanbanVisibleSprintProjects()) {
   const now = Date.now();
-  return visibleProjects.flatMap(projectRow => projectRow.sprints)
-    .filter(sprint => {
-      const meta = sprintColumnMetaForPath(sprint.path);
-      const start = meta.startDate ? new Date(meta.startDate).getTime() : null;
-      const finish = meta.finishDate ? new Date(meta.finishDate).getTime() : null;
-      if (start == null || finish == null) return false;
-      return start <= now && now <= finish;
-    })
-    .map(sprint => sprint.path);
+  return visibleProjects.flatMap(projectRow => kanbanCurrentSprintPathsForProject(projectRow.sprints || [], now));
 }
 
 function kanbanSetCurrentSprints() {
@@ -21891,6 +22257,52 @@ function kanbanToggleSprintPath(path, selected) {
 
 function kanbanSetAssigneeFilter(value) {
   kanbanAssigneeFilter = String(value || '');
+  renderKanbanTab();
+}
+
+function kanbanSelectedUpdateRange() {
+  const fallbackFrom = new Date(Date.now() - 24 * 3600000);
+  const fallbackTo = new Date();
+  const from = normalizeDateInputValue(kanbanUpdatedFromDate) || fallbackFrom;
+  const to = normalizeDateInputValue(kanbanUpdatedToDate, true) || fallbackTo;
+  if (from && to && from.getTime() > to.getTime()) return { from: to, to: from };
+  return { from, to };
+}
+
+function kanbanItemUpdatedInRange(item, from, to) {
+  const changedTime = Date.parse(item?.fields?.['System.ChangedDate'] || '');
+  if (!Number.isFinite(changedTime)) return false;
+  if (from && changedTime < from.getTime()) return false;
+  if (to && changedTime > to.getTime()) return false;
+  return true;
+}
+
+function kanbanSetUpdatedFromDate(value) {
+  kanbanUpdatedFromDate = String(value || '').trim();
+  renderKanbanTab();
+}
+
+function kanbanSetUpdatedToDate(value) {
+  kanbanUpdatedToDate = String(value || '').trim();
+  renderKanbanTab();
+}
+
+function kanbanApplyDatePreset(days) {
+  const n = Number(days);
+  if (!Number.isFinite(n) || n <= 0) return;
+  const today = new Date();
+  const from = new Date(today);
+  from.setHours(0, 0, 0, 0);
+  today.setHours(0, 0, 0, 0);
+  from.setDate(from.getDate() - Math.max(0, Math.floor(n) - 1));
+  const formatYmd = d => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+  kanbanUpdatedFromDate = formatYmd(from);
+  kanbanUpdatedToDate = formatYmd(today);
   renderKanbanTab();
 }
 
@@ -22626,7 +23038,12 @@ function renderKanbanTab() {
   const typeScopedItems = sprintScopedItems.filter(kanbanMatchesTypeFilter);
 
   const assignees = [...new Set(typeScopedItems.map(kanbanAssigneeText))]
-    .sort((a, b) => a.localeCompare(b, 'sv-SE', { numeric: true, sensitivity: 'base' }));
+    .sort((a, b) => {
+      const aUnassigned = String(a || '').trim().toLowerCase() === 'ej tilldelad';
+      const bUnassigned = String(b || '').trim().toLowerCase() === 'ej tilldelad';
+      if (aUnassigned !== bUnassigned) return aUnassigned ? -1 : 1;
+      return String(a || '').localeCompare(String(b || ''), 'sv-SE', { numeric: true, sensitivity: 'base' });
+    });
 
   if (kanbanAssigneeFilter && !assignees.includes(kanbanAssigneeFilter)) {
     kanbanAssigneeFilter = '';
@@ -22635,6 +23052,7 @@ function renderKanbanTab() {
   const visibleItems = kanbanAssigneeFilter
     ? typeScopedItems.filter(item => kanbanAssigneeText(item) === kanbanAssigneeFilter)
     : typeScopedItems;
+  const { from: updatedFrom, to: updatedTo } = kanbanSelectedUpdateRange();
   const visibleItemIds = new Set(visibleItems.map(item => Number(item?.id || 0)));
   kanbanSelectedCardIds = new Set([...kanbanSelectedCardIds].filter(id => visibleItemIds.has(id)));
   if (kanbanSelectionAnchorId != null && !visibleItemIds.has(Number(kanbanSelectionAnchorId))) {
@@ -22713,8 +23131,14 @@ function renderKanbanTab() {
           const parentText = kanbanParentText(item, itemById);
           const project = kanbanProjectText(item);
           const projectColor = kanbanProjectColor(project);
+          const updatedRecently = kanbanItemUpdatedInRange(item, updatedFrom, updatedTo);
+          const changedDateText = item?.fields?.['System.ChangedDate'] ? new Date(item.fields['System.ChangedDate']).toLocaleString('sv-SE') : '–';
           const selectedClass = kanbanSelectedCardIds.has(Number(item.id)) ? ' selected' : '';
-          return `<article class="kanban-card${selectedClass}"
+          const updatedClass = updatedRecently ? ' updated-recently' : '';
+          const updatedBadgeHtml = updatedRecently
+            ? `<span class="kanban-card-updated-badge" title="Senast ändrad ${escHtml(changedDateText)}">Uppdaterad</span>`
+            : '';
+          return `<article class="kanban-card${selectedClass}${updatedClass}"
             data-item-id="${item.id}"
             style="--kanban-project-color:${projectColor};"
             draggable="true"
@@ -22724,12 +23148,16 @@ function renderKanbanTab() {
             ondragover="kanbanDragOverCard(event, '${stateEsc}', ${item.id})"
             ondrop="kanbanDropOnCard(event, '${stateEsc}', ${item.id})"
             title="Klicka for detaljer. Dra for att flytta.">
+            ${updatedBadgeHtml}
             <div class="kanban-card-main">
-              <div class="kanban-card-id">#${item.id}</div>
               ${typeIconHtml}
+              <div class="kanban-card-id">#${item.id}</div>
               <div class="kanban-card-title">${escHtml(title)}</div>
             </div>
-            <div class="kanban-card-assignee" title="${escHtml(assigneeFull)}">${escHtml(assignee)}</div>
+            <div class="kanban-card-meta">
+              <div class="kanban-card-assignee" title="${escHtml(assigneeFull)}">${escHtml(assignee)}</div>
+              ${updatedBadgeHtml}
+            </div>
             <div class="kanban-card-parent" title="${escHtml(parentText)}">${escHtml(parentText)}</div>
           </article>`;
         }).join('') : '<div class="kanban-empty">Inga tickets</div>'}
@@ -22770,20 +23198,34 @@ function renderKanbanTab() {
           <span style="font-size:0.68rem;color:var(--muted);">${kanbanSelectedSprintLabel()}</span>
         </div>
         <div class="kanban-filter-bar">
-          <span class="kanban-filter-label">Assignee</span>
-          <span class="kanban-assignee-filter">
-            <button class="btn btn-outline kanban-assignee-filter-btn${!kanbanAssigneeFilter ? ' active' : ''}" type="button" onclick="kanbanSetAssigneeFilter('')">Alla</button>
-            ${assignees.map(name => `<button class="btn btn-outline kanban-assignee-filter-btn${kanbanAssigneeFilter===name?' active':''}" type="button" onclick="kanbanSetAssigneeFilter(${JSON.stringify(name).replace(/"/g, '&quot;')})">${escHtml(name)}</button>`).join('')}
-          </span>
-          <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;user-select:none;cursor:pointer;">
-            <input type="checkbox" ${kanbanShowEmptyColumns ? 'checked' : ''} onchange="kanbanToggleShowEmptyColumns(this.checked)" style="margin:0;accent-color:var(--accent2);" />
-            Visa tomma kolumner
-          </label>
-          <span class="kanban-type-filters">
-            <label><input type="checkbox" ${kanbanTypeFilter.epic ? 'checked' : ''} onchange="kanbanSetTypeFilter('epic', this.checked)">Epic</label>
-            <label><input type="checkbox" ${kanbanTypeFilter.feature ? 'checked' : ''} onchange="kanbanSetTypeFilter('feature', this.checked)">Feature</label>
-            <label><input type="checkbox" ${kanbanTypeFilter.storyBug ? 'checked' : ''} onchange="kanbanSetTypeFilter('storyBug', this.checked)">Story/Bug</label>
-          </span>
+          <div class="kanban-filter-row">
+            <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.78rem;font-family:'IBM Plex Mono',monospace;">
+              <span>Från</span>
+              <input type="date" class="col-filter" value="${escHtml(kanbanUpdatedFromDate || '')}" onchange="kanbanSetUpdatedFromDate(this.value)">
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.78rem;font-family:'IBM Plex Mono',monospace;">
+              <span>Till</span>
+              <input type="date" class="col-filter" value="${escHtml(kanbanUpdatedToDate || '')}" onchange="kanbanSetUpdatedToDate(this.value)">
+            </label>
+            <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:0.72rem;line-height:1.1;" onclick="kanbanApplyDatePreset(1)">1 dag</button>
+            <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:0.72rem;line-height:1.1;" onclick="kanbanApplyDatePreset(7)">1 vecka</button>
+            <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;user-select:none;cursor:pointer;">
+              <input type="checkbox" ${kanbanShowEmptyColumns ? 'checked' : ''} onchange="kanbanToggleShowEmptyColumns(this.checked)" style="margin:0;accent-color:var(--accent2);" />
+              Visa tomma kolumner
+            </label>
+            <span class="kanban-type-filters">
+              <label><input type="checkbox" ${kanbanTypeFilter.epic ? 'checked' : ''} onchange="kanbanSetTypeFilter('epic', this.checked)">Epic</label>
+              <label><input type="checkbox" ${kanbanTypeFilter.feature ? 'checked' : ''} onchange="kanbanSetTypeFilter('feature', this.checked)">Feature</label>
+              <label><input type="checkbox" ${kanbanTypeFilter.storyBug ? 'checked' : ''} onchange="kanbanSetTypeFilter('storyBug', this.checked)">Story/Bug</label>
+            </span>
+          </div>
+          <div class="kanban-filter-row">
+            <span class="kanban-filter-label">Assignee</span>
+            <span class="kanban-assignee-filter">
+              <button class="btn btn-outline kanban-assignee-filter-btn${!kanbanAssigneeFilter ? ' active' : ''}" type="button" onclick="kanbanSetAssigneeFilter('')">Alla</button>
+              ${assignees.map(name => `<button class="btn btn-outline kanban-assignee-filter-btn${kanbanAssigneeFilter===name?' active':''}" type="button" onclick="kanbanSetAssigneeFilter(${JSON.stringify(name).replace(/"/g, '&quot;')})">${escHtml(name)}</button>`).join('')}
+            </span>
+          </div>
         </div>
         <div class="kanban-columns" onpointerdown="kanbanColumnsPointerDown(event)">${columnsHtml}</div>
         <div id="kanbanSelection" class="kanban-selection" style="display:none;"></div>
@@ -22881,6 +23323,7 @@ async function renderBoardTab() {
               <span>Trädlayout</span>
             </label>
             <button class="btn btn-outline" style="width:auto;padding:6px 10px;" onclick="boardRunSpikeCommand('fit')">Fit</button>
+            <button class="btn btn-outline${boardPanMode ? ' active' : ''}" id="boardPanModeBtn" style="width:auto;padding:6px 10px;" onclick="boardTogglePanMode()" title="Växla pan-läge för tom yta">Pan</button>
             <button class="btn btn-outline" id="boardFullscreenBtn" style="width:auto;padding:6px 10px;" onclick="boardToggleFullscreen()">⛶ Fullskärm</button>
             <button class="btn btn-outline" style="width:auto;padding:6px 10px;" onclick="boardRunSpikeCommand('clear')">Clear</button>
             <button class="btn btn-outline" style="width:auto;padding:6px 10px;" onclick="boardRunSpikeCommand('save_view')">Behåll denna vy</button>
@@ -22888,7 +23331,7 @@ async function renderBoardTab() {
           <div id="boardSprintChips" class="board-sprint-chips"></div>
         </div>
         <div id="boardRightBody" class="board-right-body">
-          <div id="boardNativeViewport" class="board-native-viewport">
+          <div id="boardNativeViewport" class="board-native-viewport${boardPanMode ? ' pan-mode' : ''}">
             <div id="boardNativeStage" class="board-native-stage"></div>
             <div id="boardNativeOverlay" class="board-native-overlay">
               <div id="boardNativeGuides"></div>
