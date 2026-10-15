@@ -1363,6 +1363,41 @@
       text-transform: uppercase;
       letter-spacing: .04em;
     }
+    .kanban-card-state-age {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in oklab, var(--kanban-project-color, var(--border)) 35%, var(--border) 65%);
+      background: color-mix(in oklab, var(--kanban-project-color, var(--surface2)) 12%, var(--surface2) 88%);
+      color: var(--muted);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.62rem;
+      line-height: 1.2;
+      letter-spacing: .04em;
+      white-space: nowrap;
+    }
+    .kanban-card-state-age.tone-green {
+      background: rgba(22, 163, 74, 0.14);
+      color: #2fb66d;
+      border-color: rgba(22, 163, 74, 0.28);
+    }
+    .kanban-card-state-age.tone-yellow {
+      background: rgba(234, 179, 8, 0.16);
+      color: #d4a017;
+      border-color: rgba(234, 179, 8, 0.32);
+    }
+    .kanban-card-state-age.tone-red {
+      background: rgba(239, 68, 68, 0.14);
+      color: #e5484d;
+      border-color: rgba(239, 68, 68, 0.28);
+    }
+    .kanban-card-state-age.tone-purple {
+      background: rgba(139, 92, 246, 0.16);
+      color: #8b5cf6;
+      border-color: rgba(139, 92, 246, 0.30);
+    }
     .kanban-card.drop-before {
       border-top: 2px solid var(--accent2);
     }
@@ -1988,6 +2023,146 @@
     font-family:'IBM Plex Mono',monospace;
     font-size:0.75rem;
     color:var(--muted);
+  }
+  .status-triage-title {
+    color:var(--text);
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.05em;
+    font-size:0.72rem;
+  }
+  .status-flow-panel {
+    flex:1;
+    border:1px solid var(--border);
+    border-radius:10px;
+    background:var(--surface);
+    min-height:0;
+    overflow:auto;
+    padding:12px;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .status-flow-head {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    flex-wrap:wrap;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.75rem;
+    color:var(--muted);
+  }
+  .status-flow-title {
+    color:var(--text);
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.05em;
+    font-size:0.72rem;
+  }
+  .status-flow-legend {
+    display:flex;
+    align-items:stretch;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .status-flow-legend-item {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:7px 10px;
+    border:1px solid rgba(125,133,144,.18);
+    border-radius:8px;
+    background:linear-gradient(180deg, rgba(125,133,144,.05), rgba(125,133,144,.02));
+    min-width:148px;
+  }
+  .status-flow-legend-swatch {
+    width:12px;
+    height:12px;
+    border-radius:3px;
+    flex-shrink:0;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+  }
+  .status-flow-legend-text {
+    display:flex;
+    flex-direction:column;
+    gap:0;
+    min-width:0;
+  }
+  .status-flow-legend-label {
+    color:var(--text);
+    font-size:0.72rem;
+    font-weight:600;
+    line-height:1.2;
+  }
+  .status-flow-chart {
+    flex:0 0 auto;
+    min-height:260px;
+    border:1px solid rgba(125,133,144,.2);
+    border-radius:8px;
+    background:linear-gradient(180deg, rgba(125,133,144,.04), rgba(125,133,144,.01));
+    overflow:hidden;
+    display:flex;
+  }
+  .status-flow-chart svg {
+    flex:1;
+    min-width:0;
+    display:block;
+  }
+  .status-flow-ticket-chart {
+    flex:1;
+    min-height:220px;
+    max-height:710px;
+    border:1px solid rgba(125,133,144,.16);
+    border-radius:8px;
+    background:linear-gradient(180deg, rgba(125,133,144,.03), rgba(125,133,144,.01));
+    overflow:auto;
+    padding:10px;
+  }
+  .status-flow-aging-chart {
+    flex:0 0 auto;
+    min-height:260px;
+    border:1px solid rgba(125,133,144,.2);
+    border-radius:8px;
+    background:linear-gradient(180deg, rgba(125,133,144,.04), rgba(125,133,144,.01));
+    overflow:hidden;
+    display:flex;
+  }
+  .status-flow-aging-chart svg {
+    flex:1;
+    min-width:0;
+    display:block;
+  }
+  .status-flow-tooltip {
+    position: fixed;
+    z-index: 2500;
+    max-width: 320px;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.96);
+    color: #f8fafc;
+    border: 1px solid rgba(125,133,144,.35);
+    box-shadow: 0 8px 24px rgba(0,0,0,.28);
+    font-size: 0.74rem;
+    line-height: 1.35;
+    font-family: 'IBM Plex Mono', monospace;
+    pointer-events: none;
+    display: none;
+    white-space: normal;
+  }
+  .status-flow-empty {
+    min-height:180px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.76rem;
+    color:var(--muted);
+    opacity:0.8;
+    border:1px dashed rgba(125,133,144,.25);
+    border-radius:8px;
+    padding:12px;
   }
   .status-triage-title {
     color:var(--text);
@@ -6387,6 +6562,516 @@ function statusDoneDateFromRevisions(revisions) {
   return null;
 }
 
+function statusFlowColorForState(state) {
+  const normalized = String(state || '').trim().toLowerCase();
+  if (normalized === 'new') return '#D3D1C7';
+  if (normalized === 'pending') return '#E24B4A';
+  if (normalized === 'ready to start' || normalized === 'ready for start') return '#FAC775';
+  if (normalized === 'ready for test' || normalized === 'testing') return '#EF9F27';
+  if (normalized === 'ready for deploy to production') return '#BA7517';
+  if (normalized === 'in progress' || normalized === 'active' || normalized === 'in development' || normalized === 'in review' || normalized === 'committed' || normalized === 'open' || normalized === 'doing') return '#2A7BD6';
+  if (normalized === 'in production') return '#5DCAA5';
+  if (normalized === 'completed' || normalized === 'closed' || normalized === 'done' || normalized === 'resolved' || normalized === 'released' || normalized === 'deployed') return '#639922';
+  if (normalized === 'archived') return '#888780';
+  return '#64748B';
+}
+
+function statusFlowSeriesDefs(revisionResults) {
+  const stateSet = new Set();
+  (revisionResults || []).forEach(result => {
+    const itemState = String(workItemState(result?.item) || '').trim();
+    if (itemState) stateSet.add(itemState);
+    (result?.revisions || []).forEach(rev => {
+      const revState = String(kanbanRevisionFieldValue(rev?.fields?.['System.State']) || '').trim();
+      if (revState) stateSet.add(revState);
+    });
+  });
+  const orderedStates = kanbanNormalizeStateOrder([...stateSet]);
+  return orderedStates.map(state => ({ key: state, label: state, color: statusFlowColorForState(state) }));
+}
+
+function statusFlowTimelineForItem(item, revisions) {
+  const createdText = String(item?.fields?.['System.CreatedDate'] || '').trim();
+  const createdDate = new Date(createdText);
+  const createdTs = Number.isFinite(createdDate.getTime()) ? createdDate.getTime() : null;
+  const timeline = (revisions || []).map((rev, idx) => {
+    const state = String(kanbanRevisionFieldValue(rev?.fields?.['System.State']) || '').trim();
+    const changedDateText = String(
+      rev?.revisedDate
+      || kanbanRevisionFieldValue(rev?.fields?.['System.ChangedDate'])
+      || rev?.changedDate
+      || ''
+    ).trim();
+    const changedDate = new Date(changedDateText);
+    if (!state || !Number.isFinite(changedDate.getTime())) return null;
+    const revNumber = Number(rev?.rev || rev?.revisionNumber || 0) || idx;
+    return { state, ts: changedDate.getTime(), revNumber, idx };
+  }).filter(Boolean)
+    .sort((a, b) => {
+      if (a.ts !== b.ts) return a.ts - b.ts;
+      if (a.revNumber !== b.revNumber) return a.revNumber - b.revNumber;
+      return a.idx - b.idx;
+    });
+
+  const deduped = [];
+  timeline.forEach(point => {
+    const previous = deduped[deduped.length - 1];
+    if (previous && previous.state === point.state) return;
+    deduped.push(point);
+  });
+
+  const currentState = String(workItemState(item) || '').trim();
+  if (!deduped.length && currentState) {
+    deduped.push({ state: currentState, ts: createdTs || Date.now(), revNumber: 0, idx: 0 });
+  }
+
+  return {
+    item,
+    createdTs,
+    currentState,
+    timeline: deduped,
+  };
+}
+
+function statusFlowCategoryAtTs(model, ts) {
+  if (!model) return '';
+  const timeline = Array.isArray(model.timeline) ? model.timeline : [];
+  if (!timeline.length) {
+    if (model.createdTs != null && ts >= model.createdTs) return model.currentState || '';
+    return '';
+  }
+  if (model.createdTs != null && ts < model.createdTs) return '';
+
+  let state = '';
+  for (let index = 0; index < timeline.length; index++) {
+    const point = timeline[index];
+    if (point.ts > ts) break;
+    state = point.state;
+  }
+  return state || model.currentState || '';
+}
+
+function statusBuildFlowAnalysisData(revisionResults, from, to) {
+  if (!from || !to || from.getTime() > to.getTime()) {
+    return { series: [], ticketRows: [], maxTotal: 0, visibleRows: [], seriesDefs: [] };
+  }
+
+  const seriesDefs = statusFlowSeriesDefs(revisionResults);
+  const stateKeys = seriesDefs.map(def => def.key);
+  const models = (revisionResults || [])
+    .map(result => statusFlowTimelineForItem(result?.item, result?.revisions || []))
+    .filter(model => model?.item);
+
+  const days = [];
+  const startDay = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  const endDay = new Date(to.getFullYear(), to.getMonth(), to.getDate());
+  for (let time = startDay.getTime(); time <= endDay.getTime(); time += 86400000) {
+    days.push(new Date(time));
+  }
+
+  const series = days.map(day => {
+    const dayEndTs = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59, 59, 999).getTime();
+    const counts = Object.fromEntries(stateKeys.map(key => [key, 0]));
+    models.forEach(model => {
+      const state = statusFlowCategoryAtTs(model, dayEndTs);
+      if (state && Object.prototype.hasOwnProperty.call(counts, state)) counts[state] += 1;
+    });
+    return {
+      date: day,
+      dayKey: statusBurndownDateKey(day),
+      counts,
+      total: Object.values(counts).reduce((sum, value) => sum + value, 0),
+    };
+  });
+
+  const ticketRows = models.map(model => {
+    const counts = Object.fromEntries(stateKeys.map(key => [key, 0]));
+    days.forEach(day => {
+      const dayEndTs = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59, 59, 999).getTime();
+      const state = statusFlowCategoryAtTs(model, dayEndTs);
+      if (state && Object.prototype.hasOwnProperty.call(counts, state)) counts[state] += 1;
+    });
+    const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
+    return {
+      id: Number(model.item?.id || 0),
+      title: String(model.item?.fields?.['System.Title'] || `#${model.item?.id || ''}`).trim(),
+      counts,
+      total,
+    };
+  }).filter(row => row.total > 0)
+    .sort((a, b) => b.total - a.total || a.id - b.id);
+
+  return {
+    series,
+    ticketRows,
+    maxTotal: Math.max(1, ...ticketRows.map(row => Number(row.total) || 0), 1),
+    visibleRows: ticketRows,
+    seriesDefs,
+  };
+}
+
+function statusFlowCfdSvg(series, seriesDefs) {
+  if (!Array.isArray(series) || !series.length) return '';
+  const width = 920;
+  const height = 280;
+  const padL = 44;
+  const padR = 18;
+  const padT = 14;
+  const padB = 40;
+  const innerW = width - padL - padR;
+  const innerH = height - padT - padB;
+  const maxY = Math.max(1, ...series.map(point => Number(point.total) || 0), 1);
+  const xFor = index => padL + ((series.length === 1 ? 0 : (index / (series.length - 1))) * innerW);
+  const yFor = value => padT + innerH - ((Math.max(0, value) / maxY) * innerH);
+
+  const grid = [0, 0.25, 0.5, 0.75, 1].map(frac => {
+    const value = Math.round(maxY * frac * 100) / 100;
+    const y = yFor(value);
+    return `<line x1="${padL}" y1="${y.toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${y.toFixed(2)}" stroke="rgba(125,133,144,.22)" stroke-dasharray="3 3"></line>
+      <text x="${(padL - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="IBM Plex Mono,monospace">${escHtml(String(value))}</text>`;
+  }).join('');
+
+  const flowSeries = Array.isArray(seriesDefs) ? seriesDefs : [];
+  const areaHtml = flowSeries.map((seriesDef, seriesIndex) => {
+    const top = [];
+    const bottom = [];
+    series.forEach((point, index) => {
+      let lower = 0;
+      for (let i = 0; i < seriesIndex; i++) {
+        lower += Number(point?.counts?.[flowSeries[i].key] || 0);
+      }
+      const upper = lower + Number(point?.counts?.[seriesDef.key] || 0);
+      top.push(`${xFor(index).toFixed(2)} ${yFor(upper).toFixed(2)}`);
+      bottom.unshift(`${xFor(index).toFixed(2)} ${yFor(lower).toFixed(2)}`);
+    });
+    return `<path d="M ${top.join(' L ')} L ${bottom.join(' L ')} Z" fill="${seriesDef.color}" fill-opacity="0.72" stroke="${seriesDef.color}" stroke-width="1"></path>`;
+  }).join('');
+
+  const labels = series.map((point, index) => {
+    const step = Math.max(1, Math.ceil(series.length / 8));
+    const show = index === 0 || index === series.length - 1 || index % step === 0;
+    if (!show) return '';
+    return `<text x="${xFor(index).toFixed(2)}" y="${(height - 10).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">${escHtml(point.dayKey.slice(5))}</text>`;
+  }).join('');
+
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Kumulativt flödesdiagram">
+    <rect x="0" y="0" width="${width}" height="${height}" fill="transparent"></rect>
+    ${grid}
+    ${areaHtml}
+    <line x1="${padL}" y1="${(height - padB).toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${(height - padB).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
+    <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${(height - padB).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
+    ${labels}
+  </svg>`;
+}
+
+function statusFlowTicketSvg(flowData) {
+  const rows = Array.isArray(flowData?.visibleRows) ? flowData.visibleRows : [];
+  if (!rows.length) return '';
+  const width = 920;
+  const rowH = 24;
+  const rowGap = 10;
+  const padL = 120;
+  const padR = 24;
+  const padT = 8;
+  const padB = 18;
+  const innerW = width - padL - padR;
+  const height = padT + padB + (rows.length * (rowH + rowGap));
+  const maxTotal = Math.max(1, Number(flowData?.maxTotal || 0), ...rows.map(row => Number(row.total) || 0));
+  const flowSeries = Array.isArray(flowData?.seriesDefs) ? flowData.seriesDefs : [];
+
+  const tickHtml = [0, 0.25, 0.5, 0.75, 1].map(frac => {
+    const value = Math.round(maxTotal * frac * 100) / 100;
+    const x = padL + (innerW * frac);
+    return `<line x1="${x.toFixed(2)}" y1="${padT - 4}" x2="${x.toFixed(2)}" y2="${(height - padB).toFixed(2)}" stroke="rgba(125,133,144,.16)"></line>
+      <text x="${x.toFixed(2)}" y="${(height - 4).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">${escHtml(String(value))}</text>`;
+  }).join('');
+
+  const rowHtml = rows.map((row, rowIndex) => {
+    const y = padT + (rowIndex * (rowH + rowGap));
+    let cursorX = padL;
+    const segments = flowSeries.map(entry => {
+      const value = Number(row.counts?.[entry.key] || 0);
+      if (!value) return '';
+      const w = Math.max(2, (value / maxTotal) * innerW);
+      const tooltip = escHtml(`#${row.id} ${row.title}`);
+      const segment = `<rect x="${cursorX.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${rowH}" fill="${entry.color}" rx="4" data-status-flow-tooltip="${tooltip}"></rect>` +
+        (w >= 26 ? `<text x="${(cursorX + (w / 2)).toFixed(2)}" y="${(y + 15).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-size="9" font-family="IBM Plex Mono,monospace" pointer-events="none">${escHtml(String(value))}</text>` : '');
+      cursorX += w;
+      return segment;
+    }).join('');
+    return `<g><text x="${(padL - 8).toFixed(2)}" y="${(y + 15).toFixed(2)}" text-anchor="end" fill="var(--text)" font-size="10" font-family="IBM Plex Mono,monospace" data-status-flow-tooltip="${escHtml(`#${row.id} ${row.title}`)}">${escHtml(`#${row.id}`)}</text>${segments}</g>`;
+  }).join('');
+
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="xMinYMin meet" role="img" aria-label="Dagar per state per ticket">
+    <rect x="0" y="0" width="${width}" height="${height}" fill="transparent"></rect>
+    ${tickHtml}
+    ${rowHtml}
+  </svg>`;
+}
+
+function statusBuildFlowAgingData(revisionResults, to, seriesDefs) {
+  const flowSeries = Array.isArray(seriesDefs) ? seriesDefs : [];
+  const validStates = new Set(flowSeries.map(entry => entry.key));
+  const asOfTs = Math.min(Date.now(), to instanceof Date && Number.isFinite(to.getTime()) ? to.getTime() : Date.now());
+  const rows = (revisionResults || []).map(result => {
+    const item = result?.item;
+    if (!item) return null;
+    const state = String(workItemState(item) || '').trim();
+    if (!state || !validStates.has(state)) return null;
+    const days = kanbanDaysInCurrentStateFromRevisions(item, result?.revisions || []);
+    if (!Number.isFinite(days)) return null;
+    return {
+      id: Number(item?.id || 0),
+      title: String(item?.fields?.['System.Title'] || `#${item?.id || ''}`).trim(),
+      state,
+      ageDays: Math.max(0, Math.floor(days)),
+      color: statusFlowColorForState(state),
+      asOfTs,
+    };
+  }).filter(Boolean).sort((a, b) => b.ageDays - a.ageDays || a.id - b.id);
+
+  const ages = rows.map(row => row.ageDays).sort((a, b) => a - b);
+  const percentile85 = ages.length
+    ? ages[Math.min(ages.length - 1, Math.max(0, Math.ceil(ages.length * 0.85) - 1))]
+    : 0;
+
+  return {
+    rows,
+    percentile85,
+    seriesDefs: flowSeries,
+  };
+}
+
+function statusFlowAgingSvg(agingData) {
+  const rows = Array.isArray(agingData?.rows) ? agingData.rows : [];
+  const flowSeries = Array.isArray(agingData?.seriesDefs) ? agingData.seriesDefs : [];
+  if (!rows.length || !flowSeries.length) return '';
+
+  const width = 920;
+  const height = 280;
+  const padL = 46;
+  const padR = 18;
+  const padT = 14;
+  const padB = 52;
+  const innerW = width - padL - padR;
+  const innerH = height - padT - padB;
+  const maxY = Math.max(1, ...rows.map(row => Number(row.ageDays) || 0), Number(agingData?.percentile85 || 0));
+  const xStep = flowSeries.length > 1 ? innerW / (flowSeries.length - 1) : 0;
+  const xForState = state => {
+    const index = Math.max(0, flowSeries.findIndex(entry => entry.key === state));
+    return padL + (index * xStep);
+  };
+  const yFor = value => padT + innerH - ((Math.max(0, value) / maxY) * innerH);
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map(frac => {
+    const value = Math.round(maxY * frac * 100) / 100;
+    const y = yFor(value);
+    return `<line x1="${padL}" y1="${y.toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${y.toFixed(2)}" stroke="rgba(125,133,144,.22)" stroke-dasharray="3 3"></line>
+      <text x="${(padL - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="IBM Plex Mono,monospace">${escHtml(String(value))}</text>`;
+  }).join('');
+
+  const xTicks = flowSeries.map(entry => {
+    const x = xForState(entry.key);
+    return `<line x1="${x.toFixed(2)}" y1="${padT}" x2="${x.toFixed(2)}" y2="${(height - padB).toFixed(2)}" stroke="rgba(125,133,144,.12)"></line>
+      <text x="${x.toFixed(2)}" y="${(height - 14).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">${escHtml(entry.label)}</text>`;
+  }).join('');
+
+  const p85 = Number(agingData?.percentile85 || 0);
+  const p85Line = p85 > 0
+    ? `<line x1="${padL}" y1="${yFor(p85).toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${yFor(p85).toFixed(2)}" stroke="rgba(125,133,144,.7)" stroke-dasharray="6 4"></line>
+       <text x="${(width - padR - 4).toFixed(2)}" y="${(yFor(p85) - 6).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">P85 ${escHtml(String(p85))} d</text>`
+    : '';
+
+  const points = rows.map((row, index) => {
+    const x = xForState(row.state);
+    const jitter = ((index % 5) - 2) * 5;
+    const cx = x + jitter;
+    const cy = yFor(row.ageDays);
+    return `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="5.2" fill="${row.color}" stroke="rgba(255,255,255,.9)" stroke-width="1.4" data-status-flow-tooltip="${escHtml(`#${row.id} ${row.title}`)}"></circle>`;
+  }).join('');
+
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Åldrande per state">
+    <rect x="0" y="0" width="${width}" height="${height}" fill="transparent"></rect>
+    ${yTicks}
+    ${xTicks}
+    ${p85Line}
+    <line x1="${padL}" y1="${(height - padB).toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${(height - padB).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
+    <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${(height - padB).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
+    ${points}
+  </svg>`;
+}
+
+function statusBuildCompletedCycleData(revisionResults, from, to) {
+  const rows = (revisionResults || []).map(result => {
+    const item = result?.item;
+    if (!item) return null;
+    if (statusLaneKeyForState(workItemState(item)) !== 'done') return null;
+    const createdDate = new Date(String(item?.fields?.['System.CreatedDate'] || '').trim());
+    if (!Number.isFinite(createdDate.getTime())) return null;
+    const doneDate = statusDoneDateFromRevisions(result?.revisions || []);
+    if (!(doneDate instanceof Date) || !Number.isFinite(doneDate.getTime())) return null;
+    if (from && doneDate.getTime() < from.getTime()) return null;
+    if (to && doneDate.getTime() > to.getTime()) return null;
+    const cycleDays = Math.max(0, Math.round((doneDate.getTime() - createdDate.getTime()) / 86400000));
+    return {
+      id: Number(item?.id || 0),
+      title: String(item?.fields?.['System.Title'] || `#${item?.id || ''}`).trim(),
+      doneDate,
+      cycleDays,
+      color: cycleDays >= 10 ? '#F26B2E' : '#2A7BD6',
+    };
+  }).filter(Boolean)
+    .sort((a, b) => a.doneDate.getTime() - b.doneDate.getTime() || a.id - b.id);
+
+  const values = rows.map(row => row.cycleDays).sort((a, b) => a - b);
+  const percentile85 = values.length
+    ? values[Math.min(values.length - 1, Math.max(0, Math.ceil(values.length * 0.85) - 1))]
+    : 0;
+  const average = values.length
+    ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10
+    : 0;
+
+  return { rows, percentile85, average };
+}
+
+function statusCompletedCycleSvg(cycleData) {
+  const rows = Array.isArray(cycleData?.rows) ? cycleData.rows : [];
+  if (!rows.length) return '';
+  const width = 920;
+  const height = 280;
+  const padL = 46;
+  const padR = 18;
+  const padT = 14;
+  const padB = 44;
+  const innerW = width - padL - padR;
+  const innerH = height - padT - padB;
+  const minTs = rows[0].doneDate.getTime();
+  const maxTs = rows[rows.length - 1].doneDate.getTime();
+  const maxY = Math.max(1, ...rows.map(row => Number(row.cycleDays) || 0), Number(cycleData?.percentile85 || 0), Number(cycleData?.average || 0));
+  const xFor = ts => padL + ((maxTs === minTs ? 0.5 : ((ts - minTs) / Math.max(1, maxTs - minTs))) * innerW);
+  const yFor = value => padT + innerH - ((Math.max(0, value) / maxY) * innerH);
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map(frac => {
+    const value = Math.round(maxY * frac * 100) / 100;
+    const y = yFor(value);
+    return `<line x1="${padL}" y1="${y.toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${y.toFixed(2)}" stroke="rgba(125,133,144,.22)" stroke-dasharray="3 3"></line>
+      <text x="${(padL - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="IBM Plex Mono,monospace">${escHtml(String(value))}</text>`;
+  }).join('');
+
+  const xTicks = rows.map((row, index) => {
+    const step = Math.max(1, Math.ceil(rows.length / 6));
+    const show = index === 0 || index === rows.length - 1 || index % step === 0;
+    if (!show) return '';
+    const x = xFor(row.doneDate.getTime());
+    const label = statusBurndownDateKey(row.doneDate).slice(5);
+    return `<line x1="${x.toFixed(2)}" y1="${padT}" x2="${x.toFixed(2)}" y2="${(height - padB).toFixed(2)}" stroke="rgba(125,133,144,.12)"></line>
+      <text x="${x.toFixed(2)}" y="${(height - 10).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">${escHtml(label)}</text>`;
+  }).join('');
+
+  const p85 = Number(cycleData?.percentile85 || 0);
+  const avg = Number(cycleData?.average || 0);
+  const refLines = [
+    avg > 0 ? `<line x1="${padL}" y1="${yFor(avg).toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${yFor(avg).toFixed(2)}" stroke="rgba(100,116,139,.6)"></line>
+      <text x="${(width - padR - 4).toFixed(2)}" y="${(yFor(avg) - 6).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">Snitt ${escHtml(String(avg))} d</text>` : '',
+    p85 > 0 ? `<line x1="${padL}" y1="${yFor(p85).toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${yFor(p85).toFixed(2)}" stroke="rgba(125,133,144,.8)" stroke-dasharray="6 4"></line>
+      <text x="${(width - padR - 4).toFixed(2)}" y="${(yFor(p85) - 18).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">P85 ${escHtml(String(p85))} d</text>` : '',
+  ].join('');
+
+  const points = rows.map((row, index) => {
+    const x = xFor(row.doneDate.getTime());
+    const jitter = ((index % 5) - 2) * 3;
+    const cx = x + jitter;
+    const cy = yFor(row.cycleDays);
+    const tooltip = escHtml(`#${row.id} ${row.title} | avslutad ${statusBurndownDateKey(row.doneDate)} | cykeltid ${row.cycleDays} dagar`);
+    return `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="5.2" fill="${row.color}" stroke="rgba(255,255,255,.9)" stroke-width="1.4" data-status-flow-tooltip="${tooltip}"></circle>`;
+  }).join('');
+
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Cykeltid över tid">
+    <rect x="0" y="0" width="${width}" height="${height}" fill="transparent"></rect>
+    ${yTicks}
+    ${xTicks}
+    ${refLines}
+    <line x1="${padL}" y1="${(height - padB).toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${(height - padB).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
+    <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${(height - padB).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
+    ${points}
+  </svg>`;
+}
+
+function statusRenderFlowAnalysisPanel(targetEl, revisionResults, from, to, hasActiveFilter) {
+  if (!targetEl) return;
+  if (!hasActiveFilter) {
+    targetEl.innerHTML = '<div class="status-flow-head"><span class="status-flow-title">Flödesanalys</span></div><div class="status-flow-empty">Aktivera sprintfilter eller epicfilter för att visa flödesanalys.</div>';
+    return;
+  }
+
+  const flowData = statusBuildFlowAnalysisData(revisionResults, from, to);
+  if (!flowData.series.length) {
+    targetEl.innerHTML = '<div class="status-flow-head"><span class="status-flow-title">Flödesanalys</span></div><div class="status-flow-empty">Ingen historik i valt datumintervall.</div>';
+    return;
+  }
+
+  const legendHtml = flowData.seriesDefs.map(entry => `<span class="status-flow-legend-item"><span class="status-flow-legend-swatch" style="background:${entry.color};"></span><span class="status-flow-legend-text"><span class="status-flow-legend-label">${escHtml(entry.label)}</span></span></span>`).join('');
+  const agingData = statusBuildFlowAgingData(revisionResults, to, flowData.seriesDefs);
+  const agingHtml = agingData.rows.length
+    ? statusFlowAgingSvg(agingData)
+    : '<div class="status-flow-empty">Ingen åldringsdata i valt urval.</div>';
+  const cycleData = statusBuildCompletedCycleData(revisionResults, from, to);
+  const cycleHtml = cycleData.rows.length
+    ? statusCompletedCycleSvg(cycleData)
+    : '<div class="status-flow-empty">Inga avslutade tickets i valt urval.</div>';
+  const ticketsHtml = flowData.visibleRows.length
+    ? statusFlowTicketSvg(flowData)
+    : '<div class="status-flow-empty">Ingen statehistorik per ticket i valt urval.</div>';
+
+  targetEl.innerHTML = `
+    <div class="status-flow-head">
+      <span class="status-flow-title">Flödesanalys</span>
+      <div class="status-flow-legend">${legendHtml}</div>
+    </div>
+    <div class="status-flow-chart">${statusFlowCfdSvg(flowData.series, flowData.seriesDefs)}</div>
+    <div class="status-flow-head">
+      <span class="status-flow-title">Åldrande per state</span>
+      <div style="font-size:0.7rem;">X-axel: nuvarande state</div>
+    </div>
+    <div class="status-flow-aging-chart">${agingHtml}</div>
+    <div class="status-flow-head">
+      <span class="status-flow-title">Cykeltid över tid</span>
+      <div style="font-size:0.7rem;">X-axel: avslutsdatum</div>
+    </div>
+    <div class="status-flow-aging-chart">${cycleHtml}</div>
+    <div class="status-flow-head">
+      <span class="status-flow-title">Dagar per state per ticket</span>
+      <div style="font-size:0.7rem;">Visar alla ${escHtml(String(flowData.ticketRows.length))} tickets i scrollfönster</div>
+    </div>
+    <div class="status-flow-ticket-chart">${ticketsHtml}</div>
+    <div class="status-flow-tooltip" id="statusFlowTooltip"></div>`;
+
+  statusBindFlowTooltips(targetEl);
+}
+
+function statusBindFlowTooltips(targetEl) {
+  const root = targetEl || document;
+  const tooltip = root.querySelector('#statusFlowTooltip');
+  if (!tooltip) return;
+
+  const moveTooltip = (event) => {
+    tooltip.style.left = `${event.clientX + 14}px`;
+    tooltip.style.top = `${event.clientY + 14}px`;
+  };
+
+  root.querySelectorAll('[data-status-flow-tooltip]').forEach(el => {
+    el.addEventListener('mouseenter', (event) => {
+      tooltip.textContent = el.getAttribute('data-status-flow-tooltip') || '';
+      tooltip.style.display = tooltip.textContent ? 'block' : 'none';
+      moveTooltip(event);
+    });
+    el.addEventListener('mousemove', moveTooltip);
+    el.addEventListener('mouseleave', () => {
+      tooltip.style.display = 'none';
+    });
+  });
+}
+
 function statusBuildWorkBurndownSeries(revisionResults, from, to, mode = statusBurndownMode) {
   if (!from || !to) return [];
   const fromDay = new Date(from.getFullYear(), from.getMonth(), from.getDate());
@@ -7121,6 +7806,7 @@ let kanbanSprintSelectionInitialized = false;
 let kanbanHideCompletedSprints = true;
 let kanbanTypeFilter = { epic: true, feature: true, storyBug: true };
 let kanbanShowEmptyColumns = false;
+let kanbanShowDaysInState = false;
 let kanbanUpdatedFromDate = '';
 let kanbanUpdatedToDate = '';
 let kanbanFocusedState = '';
@@ -7130,6 +7816,8 @@ let kanbanSelecting = null;
 let kanbanSelectionAnchorId = null;
 let kanbanFixedScrollbarSyncing = false;
 let kanbanFixedScrollbarResizeObserver = null;
+let kanbanDaysInStateCache = new Map();
+let kanbanDaysInStatePending = new Set();
 const LS_KANBAN_STATE_ORDER = 'devops_kanban_state_order_v1';
 const LS_KANBAN_LEFT_COLLAPSED = 'devops_kanban_left_collapsed_v1';
 let kanbanStateOrder = [];
@@ -22277,6 +22965,116 @@ function kanbanItemUpdatedInRange(item, from, to) {
   return true;
 }
 
+function kanbanDaysInStateCacheKey(itemOrId, project = '') {
+  const itemId = typeof itemOrId === 'object' ? Number(itemOrId?.id || 0) : Number(itemOrId || 0);
+  const itemProject = typeof itemOrId === 'object' ? workItemProject(itemOrId, project) : project;
+  return `${String(itemProject || '').trim()}::${itemId}`;
+}
+
+function kanbanRevisionFieldValue(value) {
+  if (value == null) return '';
+  if (typeof value === 'object') {
+    if (value.newValue != null) return value.newValue;
+    if (value.value != null) return value.value;
+  }
+  return value;
+}
+
+function kanbanDaysInCurrentStateFromRevisions(item, revisions) {
+  const currentState = String(workItemState(item) || '').trim();
+  if (!currentState) return null;
+  const currentStateLower = currentState.toLowerCase();
+
+  if (currentStateLower === 'new') {
+    const createdDate = new Date(item?.fields?.['System.CreatedDate'] || '');
+    if (!Number.isFinite(createdDate.getTime())) return null;
+    return Math.max(0, Math.floor((Date.now() - createdDate.getTime()) / 86400000));
+  }
+
+  const timeline = (revisions || []).map((rev, idx) => {
+    const state = String(kanbanRevisionFieldValue(rev?.fields?.['System.State']) || '').trim();
+    const changedDateText = String(
+      rev?.revisedDate
+      || kanbanRevisionFieldValue(rev?.fields?.['System.ChangedDate'])
+      || rev?.changedDate
+      || ''
+    ).trim();
+    const changedDate = new Date(changedDateText);
+    if (!state || !Number.isFinite(changedDate.getTime())) return null;
+    const revNumber = Number(rev?.rev || rev?.revisionNumber || 0) || idx;
+    return { state, changedDate, revNumber, idx };
+  })
+    .filter(Boolean)
+    .sort((a, b) => {
+      const dateDelta = a.changedDate.getTime() - b.changedDate.getTime();
+      if (dateDelta !== 0) return dateDelta;
+      const revDelta = a.revNumber - b.revNumber;
+      if (revDelta !== 0) return revDelta;
+      return a.idx - b.idx;
+    });
+
+  let enteredAt = null;
+  for (let index = 0; index < timeline.length; index++) {
+    const point = timeline[index];
+    const previousState = index > 0 ? timeline[index - 1].state : '';
+    if (point.state === currentState && previousState !== currentState) {
+      enteredAt = point.changedDate;
+    }
+  }
+
+  if (!enteredAt) {
+    const fallbackText = item?.fields?.['System.ChangedDate'] || item?.fields?.['System.CreatedDate'] || '';
+    const fallbackDate = new Date(fallbackText);
+    if (!Number.isFinite(fallbackDate.getTime())) return null;
+    enteredAt = fallbackDate;
+  }
+
+  return Math.max(0, Math.floor((Date.now() - enteredAt.getTime()) / 86400000));
+}
+
+async function kanbanEnsureDaysInStateLoaded(item) {
+  const itemId = Number(item?.id || 0);
+  if (!itemId) return;
+  const project = workItemProject(item, '');
+  const cacheKey = kanbanDaysInStateCacheKey(item, project);
+  if (kanbanDaysInStateCache.has(cacheKey) || kanbanDaysInStatePending.has(cacheKey)) return;
+
+  kanbanDaysInStatePending.add(cacheKey);
+  try {
+    const revisions = await statusFetchWorkItemRevisions(itemId, project);
+    const latestItem = allItems.find(candidate => Number(candidate?.id || 0) === itemId) || item;
+    kanbanDaysInStateCache.set(cacheKey, kanbanDaysInCurrentStateFromRevisions(latestItem, revisions));
+  } catch (_) {
+    kanbanDaysInStateCache.set(cacheKey, null);
+  } finally {
+    kanbanDaysInStatePending.delete(cacheKey);
+    if (activeTab === 'kanban' && kanbanShowDaysInState) renderKanbanTab();
+  }
+}
+
+function kanbanDaysInStateText(item) {
+  if (!kanbanShowDaysInState) return '';
+  const cacheKey = kanbanDaysInStateCacheKey(item);
+  if (!kanbanDaysInStateCache.has(cacheKey)) {
+    kanbanEnsureDaysInStateLoaded(item);
+    return '…';
+  }
+  const value = kanbanDaysInStateCache.get(cacheKey);
+  return value == null ? '–' : String(value);
+}
+
+function kanbanDaysInStateTone(item) {
+  const cacheKey = kanbanDaysInStateCacheKey(item);
+  if (!kanbanDaysInStateCache.has(cacheKey)) return '';
+  const value = kanbanDaysInStateCache.get(cacheKey);
+  if (!Number.isFinite(Number(value))) return '';
+  const days = Number(value);
+  if (days <= 5) return 'tone-green';
+  if (days <= 15) return 'tone-yellow';
+  if (days <= 30) return 'tone-red';
+  return 'tone-purple';
+}
+
 function kanbanSetUpdatedFromDate(value) {
   kanbanUpdatedFromDate = String(value || '').trim();
   renderKanbanTab();
@@ -22284,6 +23082,11 @@ function kanbanSetUpdatedFromDate(value) {
 
 function kanbanSetUpdatedToDate(value) {
   kanbanUpdatedToDate = String(value || '').trim();
+  renderKanbanTab();
+}
+
+function kanbanToggleShowDaysInState(checked) {
+  kanbanShowDaysInState = !!checked;
   renderKanbanTab();
 }
 
@@ -22965,6 +23768,9 @@ async function kanbanApplyDrop(targetState, beforeItemId = null) {
       throw new Error(`HTTP ${res.status}: ${errText}`);
     }
 
+    const daysCacheKey = kanbanDaysInStateCacheKey(movingItem);
+    kanbanDaysInStateCache.delete(daysCacheKey);
+    statusRevisionCache.delete(daysCacheKey);
     if (workItemState(movingItem) !== resolvedStateValue) movingItem.fields['System.State'] = resolvedStateValue;
     if (Number.isFinite(rankValue)) movingItem.fields['Microsoft.VSTS.Common.StackRank'] = rankValue;
   }
@@ -23138,6 +23944,11 @@ function renderKanbanTab() {
           const updatedBadgeHtml = updatedRecently
             ? `<span class="kanban-card-updated-badge" title="Senast ändrad ${escHtml(changedDateText)}">Uppdaterad</span>`
             : '';
+          const daysInStateText = kanbanDaysInStateText(item);
+          const daysInStateTone = kanbanDaysInStateTone(item);
+          const daysInStateHtml = kanbanShowDaysInState
+            ? `<span class="kanban-card-state-age${daysInStateTone ? ` ${daysInStateTone}` : ''}" title="Dagar i nuvarande state">${escHtml(daysInStateText)} d</span>`
+            : '';
           return `<article class="kanban-card${selectedClass}${updatedClass}"
             data-item-id="${item.id}"
             style="--kanban-project-color:${projectColor};"
@@ -23156,6 +23967,7 @@ function renderKanbanTab() {
             </div>
             <div class="kanban-card-meta">
               <div class="kanban-card-assignee" title="${escHtml(assigneeFull)}">${escHtml(assignee)}</div>
+              ${daysInStateHtml}
               ${updatedBadgeHtml}
             </div>
             <div class="kanban-card-parent" title="${escHtml(parentText)}">${escHtml(parentText)}</div>
@@ -23212,6 +24024,10 @@ function renderKanbanTab() {
             <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;user-select:none;cursor:pointer;">
               <input type="checkbox" ${kanbanShowEmptyColumns ? 'checked' : ''} onchange="kanbanToggleShowEmptyColumns(this.checked)" style="margin:0;accent-color:var(--accent2);" />
               Visa tomma kolumner
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;user-select:none;cursor:pointer;">
+              <input type="checkbox" ${kanbanShowDaysInState ? 'checked' : ''} onchange="kanbanToggleShowDaysInState(this.checked)" style="margin:0;accent-color:var(--accent2);" />
+              Dagar i state
             </label>
             <span class="kanban-type-filters">
               <label><input type="checkbox" ${kanbanTypeFilter.epic ? 'checked' : ''} onchange="kanbanSetTypeFilter('epic', this.checked)">Epic</label>
@@ -23384,26 +24200,30 @@ function statusSetToDate(value) {
 
 function statusSetRightTab(tab) {
   const requested = String(tab || '').toLowerCase();
-  const nextTab = (requested === 'burndown' || requested === 'feature' || requested === 'triage') ? requested : 'tickets';
+  const nextTab = (requested === 'burndown' || requested === 'feature' || requested === 'triage' || requested === 'flow') ? requested : 'tickets';
   statusRightTab = nextTab;
 
   const ticketsBtn = document.getElementById('statusRightTabBtnTickets');
   const burndownBtn = document.getElementById('statusRightTabBtnBurndown');
   const featureBtn = document.getElementById('statusRightTabBtnFeature');
   const triageBtn = document.getElementById('statusRightTabBtnTriage');
+  const flowBtn = document.getElementById('statusRightTabBtnFlow');
   if (ticketsBtn) ticketsBtn.classList.toggle('active', nextTab === 'tickets');
   if (burndownBtn) burndownBtn.classList.toggle('active', nextTab === 'burndown');
   if (featureBtn) featureBtn.classList.toggle('active', nextTab === 'feature');
   if (triageBtn) triageBtn.classList.toggle('active', nextTab === 'triage');
+  if (flowBtn) flowBtn.classList.toggle('active', nextTab === 'flow');
 
   const ticketsPanel = document.getElementById('statusRightPanelTickets');
   const burndownPanel = document.getElementById('statusRightPanelBurndown');
   const featurePanel = document.getElementById('statusRightPanelFeature');
   const triagePanel = document.getElementById('statusRightPanelTriage');
+  const flowPanel = document.getElementById('statusRightPanelFlow');
   if (ticketsPanel) ticketsPanel.classList.toggle('active', nextTab === 'tickets');
   if (burndownPanel) burndownPanel.classList.toggle('active', nextTab === 'burndown');
   if (featurePanel) featurePanel.classList.toggle('active', nextTab === 'feature');
   if (triagePanel) triagePanel.classList.toggle('active', nextTab === 'triage');
+  if (flowPanel) flowPanel.classList.toggle('active', nextTab === 'flow');
 }
 
 function statusToggleLaneFocus(laneKey) {
@@ -24296,6 +25116,7 @@ async function renderStatusTab() {
           <button type="button" class="status-right-tab-btn" id="statusRightTabBtnTriage" onclick="statusSetRightTab('triage')">Triage</button>
           <button type="button" class="status-right-tab-btn" id="statusRightTabBtnBurndown" onclick="statusSetRightTab('burndown')">Burndown</button>
           <button type="button" class="status-right-tab-btn" id="statusRightTabBtnFeature" onclick="statusSetRightTab('feature')">Per feature</button>
+          <button type="button" class="status-right-tab-btn" id="statusRightTabBtnFlow" onclick="statusSetRightTab('flow')">Flödesanalys</button>
         </div>
         <div class="status-right-tab-panels">
           <div class="status-right-tab-panel" id="statusRightPanelTickets">
@@ -24350,6 +25171,9 @@ async function renderStatusTab() {
           </div>
           <div class="status-right-tab-panel" id="statusRightPanelFeature">
             <div class="status-feature-panel" id="statusFeaturePanel"></div>
+          </div>
+          <div class="status-right-tab-panel" id="statusRightPanelFlow">
+            <div class="status-flow-panel" id="statusFlowPanel"></div>
           </div>
         </div>
       </div>
@@ -24499,6 +25323,7 @@ async function renderStatusTab() {
   statusRenderBurndownPanel(document.getElementById('statusBurndownPanel'), revisionResults, from, to, hasActiveFilter, statusBurndownMode);
   statusRenderTriagePanel(document.getElementById('statusTriagePanel'), triageItems, from, to);
   statusRenderPerFeaturePanel(document.getElementById('statusFeaturePanel'), revisionResults, hasActiveFilter, statusBurndownMode);
+  statusRenderFlowAnalysisPanel(document.getElementById('statusFlowPanel'), revisionResults, from, to, hasActiveFilter);
 
   const sprintSelect = document.getElementById('statusSprintSelect');
   if (sprintSelect) sprintSelect.value = selectedPath;
