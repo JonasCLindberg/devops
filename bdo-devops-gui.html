@@ -2932,7 +2932,8 @@
   }
   .filter-row th:hover { color: var(--muted); }
   .backlog-standard-list { --backlog-list-w: 600px; width: 100%; border-collapse: collapse; }
-  .backlog-standard-list thead tr:first-child th:first-child {
+  .backlog-standard-list:not(.backlog-with-description) thead tr:first-child th:first-child,
+  .backlog-with-description thead tr:first-child th.backlog-title-header {
     width: var(--backlog-list-w);
     min-width: var(--backlog-list-w);
     max-width: var(--backlog-list-w);
@@ -2954,7 +2955,12 @@
     width: var(--backlog-list-w);
     max-width: var(--backlog-list-w);
   }
-  .backlog-standard-list thead tr:first-child th[data-col] {
+  .backlog-with-description .backlog-description-cell {
+    width:52px;min-width:52px;max-width:52px;box-sizing:border-box;
+    padding:0 6px;text-align:center;vertical-align:middle;cursor:default;
+  }
+  .backlog-standard-list thead tr:first-child th[data-col],
+  .backlog-standard-list thead tr:first-child th.backlog-description-cell {
     padding: 0 10px;
     font-size: 0.64rem;
     letter-spacing: 0.06em;
@@ -4135,6 +4141,10 @@
   }
   input:checked + .toggle-track { background: var(--accent); }
   input:checked + .toggle-track::after { transform: translateX(16px); background: #fff; }
+  .activity-mode-switch { display:inline-flex;align-items:center;gap:8px;border:0;background:none;color:var(--muted);font:inherit;font-size:.76rem;padding:4px 0;cursor:pointer;white-space:nowrap; }
+  .activity-mode-switch[aria-checked="true"] .toggle-track { background:var(--accent); }
+  .activity-mode-switch[aria-checked="true"] .toggle-track::after { transform:translateX(16px);background:#fff; }
+  .activity-mode-switch:focus-visible { outline:2px solid var(--accent);outline-offset:4px; }
 
   /* ── Roadmap toggle bar ── */
   .rm--toggle {
@@ -4282,6 +4292,8 @@
   .analys-card-label { font-size:0.6rem; font-family:'IBM Plex Mono',monospace; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin-bottom:3px; }
   .analys-card-val { font-size:1.3rem; font-weight:700; font-family:'IBM Plex Mono',monospace; }
   .analys-table { width:auto; border-collapse:collapse; font-size:0.76rem; }
+  .analys-quality-table { font-size:0.76rem; }
+  .analys-quality-table tbody td { height:22px; box-sizing:border-box; padding:3px 10px 3px 0; vertical-align:middle; }
   .analys-table th { font-family:'IBM Plex Mono',monospace; font-size:0.64rem; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); padding:3px 10px 3px 0; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap; }
   .analys-table td { padding:3px 10px 3px 0; border-bottom:1px solid rgba(125,133,144,.08); vertical-align:middle; white-space:nowrap; }
   .analys-rgt-bar { height:24px; display:flex; border-radius:4px; overflow:hidden; gap:2px; }
@@ -4625,7 +4637,9 @@
     <h1>DevOps GUI <span>/ v2.4</span></h1>
   </div>
   <div class="top-section-switch" aria-label="Sektioner">
-    <button class="top-section-btn active" id="section-backlog" onclick="setTopSection('backlog')">Backlog</button>
+    <button class="top-section-btn active" id="section-backlog" onclick="setTopSection('backlog')">Planering</button>
+    <button class="top-section-btn" id="section-portfolio" onclick="setTopSection('portfolio');showTab('dashboard')" style="display:none;">Portfolio</button>
+    <button class="top-section-btn" id="section-analysis" onclick="setTopSection('analysis')">Analys</button>
   </div>
   <button id="globalEditBtn" onclick="toggleEditMode()" style="margin-left:auto;background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:0.84rem;font-family:'Manrope',sans-serif;padding:6px 14px;cursor:pointer;transition:all .15s;font-weight:400;" onmouseover="if(!globalEditMode){this.style.borderColor='var(--accent2)';this.style.color='var(--accent2)'}else{this.style.opacity='0.8'}" onmouseout="if(!globalEditMode){this.style.borderColor='var(--border)';this.style.color='var(--muted)'}else{this.style.opacity='1'}">✎ Editera</button>
   <button id="settingsNavBtn" onclick="showTab('settings')" style="margin-left:8px;background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:0.84rem;font-family:'Manrope',sans-serif;padding:6px 14px;cursor:pointer;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent2)';this.style.color='var(--accent2)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">⚙ Inställningar</button>
@@ -4715,6 +4729,8 @@
       <button class="tab-btn" id="tab-estimering" onclick="showTab('estimering')" disabled>📐 Estimering</button>
       <button class="tab-btn" id="tab-prioritering" onclick="showTab('prioritering')" disabled>⚡ Prioritering</button>
       <button class="tab-btn" id="tab-timeline" onclick="showTab('timeline')" disabled>📅 Timeline</button>
+      <button class="tab-btn" id="tab-aktivitet" onclick="showTab('aktivitet')" disabled>▤ Aktivitet</button>
+      <button class="tab-btn" id="tab-commits" onclick="showTab('commits')" disabled>🔀 GIT</button>
       <button class="tab-btn" id="tab-roadmap" onclick="showTab('roadmap')" disabled>🗺 Roadmap</button>
       <button class="tab-btn" id="tab-sprint" onclick="showTab('sprint')" disabled>🏁 Sprint</button>
       <button class="tab-btn" id="tab-kanban" onclick="showTab('kanban')" disabled>🗂 Kanban</button>
@@ -4722,8 +4738,10 @@
       <button class="tab-btn" id="tab-board" onclick="showTab('board')" disabled>🧩 Board</button>
       <button class="tab-btn" id="tab-info" onclick="showTab('info')" disabled>ℹ️ Info</button>
       <button class="tab-btn" id="tab-dashboard" onclick="showTab('dashboard')" disabled>📊 Dashboard</button>
+      <button class="tab-btn" id="tab-aktiva-epics" onclick="showTab('aktiva-epics')" disabled>Aktiva epics</button>
       <button class="tab-btn" id="tab-kalkyl" onclick="showTab('kalkyl')" disabled>🧮 Kalkyl</button>
-      <button class="tab-btn" id="tab-analys" onclick="showTab('analys')" disabled>🔍 Analys</button>
+      <button class="tab-btn" id="tab-portfolio-analys" onclick="showTab('portfolio-analys')" disabled>Analys</button>
+      <button class="tab-btn" id="tab-analys" onclick="showTab('analys')" disabled>🔍 Datakvalitet</button>
       <button class="tab-btn" id="tab-kostnader" onclick="showTab('kostnader')" disabled>💰 Kostnader</button>
       <div style="flex:1;"></div>
       <div class="result-info" id="resultInfo" style="align-self:center;padding:0 8px;">Inga data inlästa</div>
@@ -4846,6 +4864,7 @@ const LS_STATUS_KEY  = 'devops_status_settings';
 const LS_SIDEBAR_COLLAPSED = 'devops_sidebar_collapsed';
 const LS_SHOW_COMPLETED_GLOBAL = 'devops_show_completed_global';
 const LS_INFO_TAB_VISIBLE = 'devops_info_tab_visible';
+const LS_PORTFOLIO_HEADER_VISIBLE = 'devops_portfolio_header_visible';
 const LS_DEBUG_WARN = 'devops_debug_warn_v1';
 
 let debugWarnEnabled = false;
@@ -6458,9 +6477,15 @@ function statusBuildListRowHtml(item) {
 function statusTreeRowHtml(row, features, stories, listWidth) {
   if (!row) return '';
   if (row.type === 'group') {
+    const projectEpicIds = statusProjectEpicIds(row.label);
+    const selectedCount = projectEpicIds.filter(id => statusSelectedEpicIds.has(id)).length;
+    const isSelected = projectEpicIds.length > 0 && selectedCount === projectEpicIds.length;
+    const isPartiallySelected = selectedCount > 0 && !isSelected;
     return `<div style="display:flex;height:30px;background:var(--surface);border-bottom:1px solid var(--border);box-sizing:border-box;flex-shrink:0;">
       ${hierarchyGroupRowLeadHtml(row.label, { width: `${listWidth}px`, height: 30, borderRight: 'none' })}
-      <div style="flex-shrink:0;width:28px;"></div>
+      <div style="flex-shrink:0;width:28px;display:flex;align-items:center;justify-content:center;">
+        <input type="checkbox" data-indeterminate="${isPartiallySelected}" ${isSelected ? 'checked' : ''} data-project="${escHtml(row.label)}" aria-label="Välj alla epics i ${escHtml(row.label)}" title="Välj alla epics i projektet" onchange="statusToggleProjectEpicFilter(this.dataset.project, this.checked)" style="width:14px;height:14px;margin:0;accent-color:var(--accent2);cursor:pointer;">
+      </div>
     </div>`;
   }
 
@@ -6472,9 +6497,8 @@ function statusTreeRowHtml(row, features, stories, listWidth) {
   let buttonHtml = '';
   if (type === 'epic') {
     const isSelected = statusSelectedEpicIds.has(item.id);
-    const buttonBgColor = isSelected ? 'var(--accent2)' : 'transparent';
-    const buttonOpacity = isSelected ? '1' : '0.5';
-    buttonHtml = `<button style="flex-shrink:0;width:28px;height:100%;background:${buttonBgColor};border:none;color:${isSelected ? 'white' : 'var(--muted)'};cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:0.88rem;opacity:${buttonOpacity};padding:0;transition:all 0.2s;" onclick="event.stopPropagation();statusToggleEpicFilter(${item.id})" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='${buttonOpacity}'" title="Filtrera">🔍</button>`;
+    const epicTitle = String(item?.fields?.['System.Title'] || `#${item.id}`).trim();
+    buttonHtml = `<div style="flex-shrink:0;width:28px;height:100%;display:flex;align-items:center;justify-content:center;"><input type="checkbox" ${isSelected ? 'checked' : ''} aria-label="Filtrera på epic ${escHtml(epicTitle)}" title="Filtrera på epic" onclick="event.stopPropagation()" onchange="statusToggleEpicFilter(${item.id})" style="width:14px;height:14px;margin:0;accent-color:var(--accent2);cursor:pointer;"></div>`;
   } else {
     buttonHtml = `<div style="flex-shrink:0;width:28px;height:100%;"></div>`;
   }
@@ -7856,21 +7880,47 @@ function sprintDebug(eventName, data = {}) {
   } catch (_) {}
 }
 
-const BACKLOG_SECTION_TABS = ['backlog','estimering','prioritering','timeline','roadmap','sprint','kanban','status','board','info'];
-const PORTFOLIO_SECTION_TABS = ['dashboard','kalkyl','analys','kostnader'];
+const BACKLOG_SECTION_TABS = ['backlog','estimering','prioritering','timeline','roadmap','sprint','board','info'];
+const PORTFOLIO_SECTION_TABS = ['dashboard','aktiva-epics','portfolio-analys','kalkyl','kostnader'];
+const ANALYSIS_SECTION_TABS = ['aktivitet','commits','kanban','status','analys'];
 const UTILITY_TABS = [];
-const NAV_TABS = [...BACKLOG_SECTION_TABS, ...PORTFOLIO_SECTION_TABS, ...UTILITY_TABS];
+const NAV_TABS = [...BACKLOG_SECTION_TABS, ...PORTFOLIO_SECTION_TABS, ...ANALYSIS_SECTION_TABS, ...UTILITY_TABS];
 
 function tabsForSection(section) {
-  return section === 'portfolio' ? PORTFOLIO_SECTION_TABS : BACKLOG_SECTION_TABS;
+  if (section === 'portfolio') return PORTFOLIO_SECTION_TABS;
+  if (section === 'analysis') return ANALYSIS_SECTION_TABS;
+  return BACKLOG_SECTION_TABS;
 }
+
+function sectionForTab(tab) {
+  if (PORTFOLIO_SECTION_TABS.includes(tab)) return 'portfolio';
+  if (ANALYSIS_SECTION_TABS.includes(tab)) return 'analysis';
+  if (BACKLOG_SECTION_TABS.includes(tab)) return 'backlog';
+  return null;
+}
+
+let portfolioHeaderVisible = false;
+try { portfolioHeaderVisible = localStorage.getItem(LS_PORTFOLIO_HEADER_VISIBLE) === '1'; } catch (_) {}
 
 function updateSectionButtons() {
   const b = document.getElementById('section-backlog');
   const p = document.getElementById('section-portfolio');
+  const a = document.getElementById('section-analysis');
   if (b) b.classList.toggle('active', activeSection === 'backlog');
-  if (p) p.classList.toggle('active', activeSection === 'portfolio');
+  if (a) a.classList.toggle('active', activeSection === 'analysis');
+  if (p) {
+    p.classList.toggle('active', activeSection === 'portfolio');
+    p.style.display = portfolioHeaderVisible ? '' : 'none';
+  }
 }
+
+function setPortfolioHeaderVisible(visible) {
+  portfolioHeaderVisible = !!visible;
+  try { localStorage.setItem(LS_PORTFOLIO_HEADER_VISIBLE, portfolioHeaderVisible ? '1' : '0'); } catch (_) {}
+  updateSectionButtons();
+}
+
+updateSectionButtons();
 
 let infoTabVisible = false;
 try {
@@ -7907,7 +7957,7 @@ function applyTabSectionVisibility() {
 }
 
 function setTopSection(section) {
-  activeSection = section === 'portfolio' ? 'portfolio' : 'backlog';
+  activeSection = ['portfolio', 'analysis'].includes(section) ? section : 'backlog';
   updateSectionButtons();
   applyTabSectionVisibility();
   const sectionTabs = tabsForSection(activeSection);
@@ -7923,12 +7973,9 @@ function setTabBtnsEnabled(enabled) {
 
 function showTab(tab) {
   updateEditButtonStyle();
-  if (BACKLOG_SECTION_TABS.includes(tab) && activeSection !== 'backlog') {
-    activeSection = 'backlog';
-    updateSectionButtons();
-    applyTabSectionVisibility();
-  } else if (PORTFOLIO_SECTION_TABS.includes(tab) && activeSection !== 'portfolio') {
-    activeSection = 'portfolio';
+  const tabSection = sectionForTab(tab);
+  if (tabSection && activeSection !== tabSection) {
+    activeSection = tabSection;
     updateSectionButtons();
     applyTabSectionVisibility();
   }
@@ -7945,9 +7992,9 @@ function showTab(tab) {
   if (tab === 'backlog') renderBacklogControlBar();
   const portfolioBackBtn = document.getElementById('portfolioBackBtn');
   if (portfolioBackBtn) portfolioBackBtn.style.display = PORTFOLIO_SECTION_TABS.includes(tab) ? '' : 'none';
-  // Hide original grouping bar in Backlog and Status tabs
+  // Hide original grouping bar in views with their own grouping controls
   const groupingBar = document.getElementById('defaultGroupingBar');
-  if (groupingBar) groupingBar.style.display = (tab === 'backlog' || tab === 'status' || tab === 'kanban') ? 'none' : '';
+  if (groupingBar) groupingBar.style.display = (tab === 'backlog' || tab === 'status' || tab === 'kanban' || tab === 'aktivitet' || tab === 'commits' || tab === 'aktiva-epics') ? 'none' : '';
 
   // Remove old Backlog toolbar if present
   const toolbar = document.getElementById('backlogToolbar');
@@ -7959,7 +8006,7 @@ function showTab(tab) {
   tshirtCalcMode = tab === 'settings';
   auditMode = tab === 'audit';
 
-  const needsDashClass = ['dashboard','roadmap','kalkyl','settings','analys','kostnader','timeline','sprint','prioritering','estimering','audit','importer','board','kanban','info'].includes(tab);
+  const needsDashClass = ['dashboard','aktiva-epics','portfolio-analys','roadmap','kalkyl','settings','analys','kostnader','timeline','aktivitet','commits','sprint','prioritering','estimering','audit','importer','board','kanban','info'].includes(tab);
   document.body.classList.toggle('dashboard-mode', needsDashClass);
   document.body.classList.toggle('audit-mode', tab === 'audit');
 
@@ -7971,6 +8018,9 @@ function showTab(tab) {
     info.style.display = '';
   } else if (tab === 'status') {
     info.innerHTML = 'Status';
+    info.style.display = '';
+  } else if (tab === 'commits') {
+    info.innerHTML = 'GIT';
     info.style.display = '';
   } else if (tab === 'board') {
     info.innerHTML = 'Board';
@@ -7994,6 +8044,12 @@ function showTab(tab) {
     if (allItems.length) renderPrioritering(); else showEmpty('Klicka "Hämta data" för att ladda.');
   } else if (tab === 'timeline') {
     if (allItems.length) renderTimeline(); else showEmpty('Klicka "Hämta data" för att ladda.');
+  } else if (tab === 'aktivitet') {
+    if (allItems.length) renderActivityTab(); else showEmpty('Klicka "Hämta data" för att ladda.');
+  } else if (tab === 'commits') {
+    if (allItems.length) renderCommitsTab(); else showEmpty('Klicka "Hämta data" för att ladda.');
+  } else if (tab === 'aktiva-epics') {
+    renderPortfolioActiveEpics();
   } else if (tab === 'sprint') {
     if (allItems.length) renderSprintGoals(); else showEmpty('Klicka "Hämta data" för att ladda.');
   } else if (tab === 'board') {
@@ -8005,7 +8061,9 @@ function showTab(tab) {
   } else if (tab === 'kostnader') {
     renderKostnader();
   } else if (tab === 'analys') {
-    if (allItems.length) renderAnalys(); else showEmpty('Klicka "Hämta data" för att ladda.');
+    if (allItems.length) renderAnalys('quality'); else showEmpty('Klicka "Hämta data" för att ladda.');
+  } else if (tab === 'portfolio-analys') {
+    if (allItems.length) renderAnalys('portfolio'); else showEmpty('Klicka "Hämta data" för att ladda.');
   } else if (tab === 'settings') {
     tshirtCalcMode = true;
     renderTshirtCalc();
@@ -8138,6 +8196,7 @@ async function saveField(itemId, fieldPath, value) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     item.fields[fieldPath] = normalizedValue === '' ? null : normalizedValue;
     if (activeTab === 'timeline') renderTimeline();
+    else if (activeTab === 'aktivitet') renderActivityTab();
     else if (activeTab === 'sprint') renderSprintGoals();
     else if (activeTab === 'prioritering') renderPrioritering();
     else if (activeTab === 'estimering') renderEstimering();
@@ -8292,6 +8351,8 @@ function toggleEditMode() {
     renderPrioritering();
   } else if (activeTab === 'timeline') {
     renderTimeline();
+  } else if (activeTab === 'aktivitet') {
+    renderActivityTab();
   } else if (activeTab === 'kanban') {
     renderKanbanTab();
   }
@@ -8712,9 +8773,93 @@ function standardHierarchyListMainHeaderHtml(options = {}) {
   `</div>`;
 }
 
+const BACKLOG_AFFARSOM_OPTIONS = ['Fler än ett', 'Företagsservice', 'Företagsservice, Revision', 'Företagsservice, Revision, Skatt', 'Företagsservice, Skatt', 'Gemensam', 'Revision', 'Revision, Skatt', 'Rådgivning', 'Skatt', 'Stab'];
+const BACKLOG_BULK_FIELDS = {
+  'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14': { label: 'Affärsområde', options: BACKLOG_AFFARSOM_OPTIONS },
+  'Custom.Roadmap': { label: 'Roadmap', options: ROADMAP_CANONICAL_VALUES },
+  'Custom.Typ': { label: 'Typ', options: ['Underhåll', 'Projekt', 'Förbättring'] },
+  'System.Tags': { label: 'Tags (ersätt)', options: null },
+};
+let backlogSelectedEpicIds = new Set();
+let backlogBulkField = 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14';
+let backlogBulkValue = '';
+let backlogBulkSaving = false;
+let backlogBulkMessage = '';
+
+function backlogVisibleEpics() {
+  return getFilteredItems().filter(item => isWorkItemType(item, WI_TYPE_EPIC));
+}
+
+function backlogSelectEpic(itemId, checked) {
+  if (!globalEditMode || backlogBulkSaving) return;
+  if (checked && backlogVisibleEpics().some(item => item.id === itemId)) backlogSelectedEpicIds.add(itemId);
+  else backlogSelectedEpicIds.delete(itemId);
+  backlogBulkMessage = '';
+  renderBacklogControlBar();
+}
+
+function backlogSelectVisibleEpics(checked) {
+  if (!globalEditMode || backlogBulkSaving) return;
+  backlogVisibleEpics().forEach(item => {
+    if (checked) backlogSelectedEpicIds.add(item.id);
+    else backlogSelectedEpicIds.delete(item.id);
+  });
+  backlogBulkMessage = '';
+  renderTable();
+}
+
+async function backlogSaveBulkField() {
+  if (!globalEditMode || backlogBulkSaving || !backlogBulkValue.trim() || !BACKLOG_BULK_FIELDS[backlogBulkField]) return;
+  const field = backlogBulkField;
+  const value = field === 'Custom.Roadmap' ? normalizeRoadmapValue(backlogBulkValue, '') : backlogBulkValue.trim();
+  const options = BACKLOG_BULK_FIELDS[field].options;
+  if (options && !options.includes(value)) return;
+  const selected = backlogVisibleEpics().filter(item => backlogSelectedEpicIds.has(item.id));
+  if (!selected.length) return;
+  backlogBulkSaving = true;
+  backlogBulkMessage = `Sparar ${selected.length} epics…`;
+  renderTable();
+  let savedCount = 0;
+  const failures = [];
+  try {
+    for (const item of selected) {
+      try {
+        const response = await witPatch(item.id, [{ op: 'add', path: `/fields/${field}`, value }]);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        item.fields[field] = value;
+        backlogSelectedEpicIds.delete(item.id);
+        savedCount += 1;
+      } catch (error) {
+        failures.push(`#${item.id}: ${formatApiError(error)}`);
+      }
+    }
+    backlogBulkMessage = `${savedCount} av ${selected.length} epics uppdaterade.${failures.length ? ` Misslyckades: ${failures.join(' · ')}` : ''}`;
+  } finally {
+    backlogBulkSaving = false;
+    if (activeTab === 'backlog') renderTable();
+  }
+}
+
 function renderBacklogControlBar() {
   const groupingMount = document.getElementById('backlogGroupingMount');
   if (!groupingMount) return;
+  if (!globalEditMode && !backlogBulkSaving) backlogSelectedEpicIds.clear();
+  if (!backlogBulkSaving) {
+    const visibleIds = new Set(backlogVisibleEpics().map(item => item.id));
+    backlogSelectedEpicIds = new Set([...backlogSelectedEpicIds].filter(id => visibleIds.has(id)));
+  }
+  const selectAll = document.querySelector('input[aria-label="Välj alla synliga epics"]');
+  if (selectAll) {
+    const epics = backlogVisibleEpics();
+    const selectedCount = epics.filter(item => backlogSelectedEpicIds.has(item.id)).length;
+    selectAll.checked = epics.length > 0 && selectedCount === epics.length;
+    selectAll.indeterminate = selectedCount > 0 && selectedCount < epics.length;
+  }
+  const field = BACKLOG_BULK_FIELDS[backlogBulkField];
+  const disabled = backlogBulkSaving ? 'disabled' : '';
+  const valueInput = field.options
+    ? `<select class="col-filter" style="width:auto;max-width:100%;" aria-label="Gemensamt värde" ${disabled} onchange="backlogBulkValue=this.value;renderBacklogControlBar()"><option value="" disabled ${!backlogBulkValue ? 'selected' : ''}>Välj värde</option>${field.options.map(value => `<option value="${escHtml(value)}" ${backlogBulkValue === value ? 'selected' : ''}>${escHtml(value)}</option>`).join('')}</select>`
+    : `<input class="col-filter" style="width:180px;max-width:100%;" aria-label="Gemensamt värde" placeholder="Tags" value="${escHtml(backlogBulkValue)}" ${disabled} oninput="backlogBulkValue=this.value;document.getElementById('backlogBulkSave').disabled=backlogBulkSaving||!backlogSelectedEpicIds.size||!this.value.trim()">`;
 
   groupingMount.innerHTML = standardHierarchyGroupingToolbarHtml({
     groupMode: groupingMode,
@@ -8722,7 +8867,14 @@ function renderBacklogControlBar() {
     renderFnName: 'renderTable',
     buttonIdPrefix: 'grp-',
     styleExtra: 'padding:0;'
-  });
+  }) + (globalEditMode ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
+    <span style="font-size:.76rem;">${backlogSelectedEpicIds.size} epics valda</span>
+    <select class="col-filter" style="width:auto;max-width:100%;" aria-label="Fält för massredigering" ${disabled} onchange="backlogBulkField=this.value;backlogBulkValue='';renderBacklogControlBar()">${Object.entries(BACKLOG_BULK_FIELDS).map(([key, config]) => `<option value="${key}" ${key === backlogBulkField ? 'selected' : ''}>${escHtml(config.label)}</option>`).join('')}</select>
+    ${valueInput}
+    <button id="backlogBulkSave" class="btn btn-outline" style="width:auto;padding:5px 8px;" ${backlogBulkSaving || !backlogSelectedEpicIds.size || !backlogBulkValue.trim() ? 'disabled' : ''} onclick="backlogSaveBulkField()">Spara på valda</button>
+    <button class="btn btn-outline" style="width:auto;padding:5px 8px;" ${disabled} onclick="backlogSelectVisibleEpics(false)">Avmarkera</button>
+    <span role="status" style="font-size:.76rem;overflow-wrap:anywhere;">${escHtml(backlogBulkMessage)}</span>
+  </div>` : '');
 }
 
 function hierarchyRowMeta(type) {
@@ -8808,6 +8960,9 @@ function hierarchyGroupRowLeadHtml(label, options = {}) {
 
 function renderActiveView() {
   if (activeTab === 'timeline') renderTimeline();
+  else if (activeTab === 'aktiva-epics') renderPortfolioActiveEpics();
+  else if (activeTab === 'aktivitet') renderActivityTab();
+  else if (activeTab === 'commits') renderCommitsTab();
   else if (activeTab === 'prioritering') renderPrioritering();
   else if (activeTab === 'estimering') renderEstimering();
   else if (activeTab === 'status') renderStatusTab();
@@ -11212,7 +11367,7 @@ function renderTable() {
   });
   const backlogListMainHeader = standardHierarchyListMainHeaderHtml({
     listActions: backlogListActions,
-    label: 'Epic',
+    label: globalEditMode ? `<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" aria-label="Välj alla synliga epics" ${backlogVisibleEpics.length && backlogVisibleEpics.every(item => backlogSelectedEpicIds.has(item.id)) ? 'checked' : ''} ${backlogBulkSaving || !backlogVisibleEpics.length ? 'disabled' : ''} onchange="backlogSelectVisibleEpics(this.checked)">Epic</label>` : 'Epic',
     labelStyle: "flex:1;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);"
   });
 
@@ -11252,6 +11407,7 @@ function renderTable() {
         <td class="title-cell"><a style="color:${roadmapModeBacklog && roadmapKey && roadmapKey !== '–' ? ({'Now':'#6bdb78','Next':'#79c0ff','Later':'#ff8a80','Finishing':'#f0c040','Continous':'#d2a8ff'}[roadmapKey]||'var(--accent2)') : 'var(--accent2)'};text-decoration:none;font-weight:700;" class="ao-badge ${aoMode ? aoClass(projectName) : ''}">${projectName}</a></td>
         <td data-col="id" class="id-cell">–</td>
         <td data-col="typ"></td>
+        <td class="backlog-description-cell"></td>
         <td data-col="effort">${effortCell}</td>
         <td data-col="tshirt"></td>
         <td data-col="remaining">${remainingCell}</td>
@@ -11273,7 +11429,7 @@ function renderTable() {
     }
 
     if (rowClass === 'separator-row') {
-      return `<tr class="separator-row"><td colspan="18"></td></tr>`;
+      return `<tr class="separator-row"><td colspan="19"></td></tr>`;
     }
 
     const f       = item.fields;
@@ -11288,19 +11444,7 @@ function renderTable() {
     const sprint = iterPath.split('\\').filter(Boolean).pop() || iterPath;
     // AO (Affärsområde)
     const AFFARSOM_FIELD = 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14';
-    const AFFARSOM_OPTIONS = [
-      'Fler än ett',
-      'Företagsservice',
-      'Företagsservice, Revision',
-      'Företagsservice, Revision, Skatt',
-      'Företagsservice, Skatt',
-      'Gemensam',
-      'Revision',
-      'Revision, Skatt',
-      'Rådgivning',
-      'Skatt',
-      'Stab',
-    ];
+    const AFFARSOM_OPTIONS = BACKLOG_AFFARSOM_OPTIONS;
     const affarVal = f[AFFARSOM_FIELD] || '';
     let valueAreaCell;
     if (globalEditMode) {
@@ -11402,9 +11546,10 @@ function renderTable() {
     }
 
     return `<tr class="${rowClass}">
-      <td class="title-cell">${expandBtn}<a href="#" onclick="openWorkItemModal(${item.id});return false;" title="${title}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;color:${titleMeta.titleColor};font-weight:${titleMeta.titleWeight};font-size:${titleMeta.titleSize};">${title}</a></td>
+      <td class="title-cell">${globalEditMode && type === 'Epic' ? `<input type="checkbox" aria-label="Välj epic ${item.id}" ${backlogSelectedEpicIds.has(item.id) ? 'checked' : ''} ${backlogBulkSaving ? 'disabled' : ''} onchange="backlogSelectEpic(${item.id},this.checked)">` : ''}${expandBtn}<a href="#" onclick="openWorkItemModal(${item.id});return false;" title="${title}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;color:${titleMeta.titleColor};font-weight:${titleMeta.titleWeight};font-size:${titleMeta.titleSize};">${title}</a></td>
       <td data-col="id" class="id-cell">#${item.id}</td>
       <td data-col="typ"><span class="badge ${typeBadgeClass(type)}">${type}</span></td>
+      <td class="backlog-description-cell">${htmlToPlainText(f['System.Description'] || '') ? '<span title="Description innehåller text" aria-label="Description innehåller text">✓</span>' : ''}</td>
       <td data-col="effort" style="text-align:center; font-family:'IBM Plex Mono',monospace; font-size:0.88rem; color:var(--muted); vertical-align:middle; white-space:nowrap;">${effortDisplay}</td>
       <td data-col="tshirt" style="text-align:center;">${globalEditMode
         ? `<div style="display:flex;align-items:center;gap:2px;flex-wrap:nowrap;">
@@ -11462,12 +11607,13 @@ function renderTable() {
 
   // ── 2. DOM write: table markup, header filters and post-render bindings ──
   wrap.innerHTML = `
-    <table class="backlog-standard-list" style="--backlog-list-w:${HIERARCHY_LIST_WIDTH}px;">
+    <table class="backlog-standard-list backlog-with-description" style="--backlog-list-w:${HIERARCHY_LIST_WIDTH}px;">
       <thead>
         <tr>
-          <th>${backlogListMainHeader}</th>
+          <th class="backlog-title-header">${backlogListMainHeader}</th>
           <th data-col="id">ID</th>
           <th data-col="typ">Typ</th>
+          <th class="backlog-description-cell">Desc.</th>
           <th data-col="effort">Effort</th>
           <th data-col="tshirt">T-shirt</th>
           <th data-col="remaining">Remaining</th>
@@ -11493,6 +11639,7 @@ function renderTable() {
               ${['Epic','Feature','User Story','Task','Bug'].map(t=>`<option value="${t.toLowerCase()}">${t}</option>`).join('')}
             </select>
           </th>
+          <th class="backlog-description-cell"></th>
           <th data-col="effort"></th>
           <th data-col="tshirt">
             <select class="col-filter" data-fcol="tshirt" onchange="setColFilter('tshirt',this.value)">
@@ -11563,7 +11710,7 @@ function renderTable() {
           <th data-col="andrad"></th>
         </tr>
       </thead>
-      <tbody>${rows || `<tr><td colspan="18" style="text-align:center;padding:24px;color:var(--muted);font-size:0.8rem;">🔍 Inga work items matchar filtret</td></tr>`}</tbody>
+      <tbody>${rows || `<tr><td colspan="19" style="text-align:center;padding:24px;color:var(--muted);font-size:0.8rem;">🔍 Inga work items matchar filtret</td></tr>`}</tbody>
     </table>`;
   applyColCSS();
 
@@ -12465,6 +12612,7 @@ async function runStep7UiSmokeTests() {
     renderSprintGoals,
     showToast,
     renderTimeline,
+    renderActivityTab,
     renderPrioritering,
     renderEstimering,
     renderTable,
@@ -12556,19 +12704,33 @@ async function runStep7UiSmokeTests() {
     // 4) Primary list render routing smoke
     const calls = [];
     renderTimeline = () => calls.push('timeline');
+    renderActivityTab = () => calls.push('aktivitet');
     renderPrioritering = () => calls.push('prioritering');
     renderEstimering = () => calls.push('estimering');
     renderTable = () => calls.push('table');
 
     activeTab = 'timeline'; renderActiveView();
+    activeTab = 'aktivitet'; renderActiveView();
     activeTab = 'prioritering'; renderActiveView();
     activeTab = 'estimering'; renderActiveView();
     activeTab = 'backlog'; renderActiveView();
 
     assertEqual('render route timeline', calls[0], 'timeline');
-    assertEqual('render route prioritering', calls[1], 'prioritering');
-    assertEqual('render route estimering', calls[2], 'estimering');
-    assertEqual('render route fallback table', calls[3], 'table');
+    assertEqual('render route aktivitet', calls[1], 'aktivitet');
+    assertEqual('render route prioritering', calls[2], 'prioritering');
+    assertEqual('render route estimering', calls[3], 'estimering');
+    assertEqual('render route fallback table', calls[4], 'table');
+
+    const activityEvents = activityTransitionsInRange([
+      { rev: 1, revisedDate: '2026-10-27T08:00:00Z', fields: { 'System.State': 'New' } },
+      { rev: 2, revisedDate: '2026-10-27T09:00:00Z', fields: { 'System.State': 'In Progress' } },
+      { rev: 3, revisedDate: '2026-10-27T10:00:00Z', fields: { 'System.State': 'In Progress' } },
+      { rev: 4, revisedDate: '2026-10-28T09:00:00Z', fields: { 'System.State': 'Ready for test' } },
+      { rev: 5, revisedDate: '2026-10-29T09:00:00Z', fields: { 'System.State': 'In Production' } },
+      { rev: 6, revisedDate: '2026-10-30T09:00:00Z', fields: { 'System.State': 'Completed' } },
+    ], new Date('2026-10-27T00:00:00Z'), new Date('2026-10-30T23:59:59Z'));
+    assertEqual('activity captures qualifying state transitions', activityEvents.length, 3);
+    assert('activity uses yellow and green states', activityEvents[0]?.color === '#f0c040' && activityEvents[1]?.color === '#6bdb78' && activityEvents[2]?.color === '#6bdb78');
   } catch (e) {
     failures.push(`unexpected error: ${e?.message || e}`);
   } finally {
@@ -12586,6 +12748,7 @@ async function runStep7UiSmokeTests() {
     renderSprintGoals = saved.renderSprintGoals;
     showToast = saved.showToast;
     renderTimeline = saved.renderTimeline;
+    renderActivityTab = saved.renderActivityTab;
     renderPrioritering = saved.renderPrioritering;
     renderEstimering = saved.renderEstimering;
     renderTable = saved.renderTable;
@@ -16092,8 +16255,9 @@ function renderTshirtCalc() {
     </div>
     <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:2px solid var(--border);">
       <div class="tsc-section-title">Portfolio</div>
-      <p style="font-size:0.78rem;color:var(--muted);margin:4px 0 12px;">Öppna portfolio-vyerna (Dashboard, Kalkyl, Analys, Kostnader).</p>
+      <p style="font-size:0.78rem;color:var(--muted);margin:4px 0 12px;">Öppna portfolio-vyerna (Dashboard, Aktiva epics, Analys, Kalkyl, Kostnader).</p>
       <button class="btn btn-outline" id="settingsPortfolioBtn" onclick="setTopSection('portfolio');showTab('dashboard')" style="width:auto;padding:6px 16px;font-size:0.84rem;">🗂 Öppna Portfolio</button>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;font-size:.84rem;color:var(--text);"><input type="checkbox" id="settingsPortfolioHeaderToggle" ${portfolioHeaderVisible ? 'checked' : ''} onchange="setPortfolioHeaderVisible(this.checked)">Visa Portfolio i headern</label>
     </div>
     <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:2px solid var(--border);">
       <div class="tsc-section-title">Kolumner</div>
@@ -16629,7 +16793,7 @@ function renderRoadmapView() {
 // Prioritering view
 // ──────────────────────────────────────────
 let prioGroupMode = 'projekt'; // 'projekt'|'ao'|'roadmap'|'maconomy'
-let prioModel     = 'wsjf';    // 'wsjf'|'moscow'|'rice'|'timesave'|'prio15'
+let prioModel     = 'ranking';    // 'ranking'|'wsjf'|'moscow'|'rice'|'timesave'|'prio15'
 
 let prioTypFilter = '';
 let prioSuperFilter = '';
@@ -16978,6 +17142,7 @@ function renderPrioritering() {
   // Toolbar: grouping + model buttons + filters
   const modelBtns = `<div class="prio-model-group">
     <span class="prio-model-label">Prioriteringsmodell</span>
+    <button class="group-btn${prioModel==='ranking'?' active':''}" onclick="prioModel='ranking';renderPrioritering()">Ranking</button>
     <button class="group-btn${prioModel==='wsjf'?' active':''}" onclick="prioModel='wsjf';renderPrioritering()">WSJF</button>
     <button class="group-btn${prioModel==='moscow'?' active':''}" onclick="prioModel='moscow';renderPrioritering()">MoSCoW</button>
     <button class="group-btn${prioModel==='prio15'?' active':''}" onclick="prioModel='prio15';renderPrioritering()">Prio 1-5</button>
@@ -17108,6 +17273,16 @@ function renderPrioritering() {
       <span style="width:90px;flex-shrink:0;font-size:0.86rem;color:var(--muted);padding-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${typ}</span>
       <span style="width:120px;flex-shrink:0;font-size:0.86rem;color:var(--muted);padding-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${se}">${se}</span>`
     });
+
+    if (prioModel === 'ranking') {
+      const rawRank = f['Microsoft.VSTS.Common.StackRank'];
+      const rank = rawRank == null || rawRank === '' ? null : Number(rawRank);
+      const value = Number.isFinite(rank) ? String(rank) : '–';
+      return `<div data-ranking-item="${Number(item.id)}" style="display:flex;height:${ROW_H}px;border-bottom:1px solid rgba(125,133,144,.08);box-sizing:border-box;flex-shrink:0;align-items:center;">
+        ${listSide}
+        <div title="Microsoft.VSTS.Common.StackRank" style="width:220px;flex-shrink:0;text-align:center;padding:0 10px;box-sizing:border-box;font-family:'IBM Plex Mono',monospace;font-size:.86rem;color:var(--text);">${value}</div>
+      </div>`;
+    }
 
     // ── WSJF panel ──
     if (prioModel === 'wsjf') {
@@ -17332,7 +17507,9 @@ function renderPrioritering() {
       <div style="display:flex;height:${HEADER_H}px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);">
         <div style="width:${PRIO_LIST_W}px;flex-shrink:0;border-right:2px solid var(--border);"></div>
         <div style="flex:1;display:flex;align-items:center;min-width:fit-content;">
-          ${prioModel === 'moscow'
+          ${prioModel === 'ranking'
+            ? `<span style="padding:0 14px;font-family:'IBM Plex Mono',monospace;font-size:.86rem;color:var(--accent2);font-weight:700;">Ranking</span>`
+            : prioModel === 'moscow'
             ? `<span style="display:flex;align-items:center;padding:0 14px;font-family:'IBM Plex Mono',monospace;font-size:0.86rem;color:var(--muted);white-space:nowrap;gap:6px;">
                 <span style="color:var(--accent2);font-weight:700;">MoSCoW</span>
                 <span>·</span><span style="color:#ff8a80;">Must</span>
@@ -17370,12 +17547,13 @@ function renderPrioritering() {
       <div style="display:flex;height:32px;flex-shrink:0;background:var(--surface2);border-bottom:1px solid var(--border);">
         <div style="width:${PRIO_LIST_W}px;flex-shrink:0;border-right:2px solid var(--border);box-sizing:border-box;overflow:hidden;">${prioListMainHeader}</div>
         <div style="flex:1;display:flex;align-items:center;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);min-width:fit-content;">
-          ${(prioModel === 'moscow' || prioModel === 'prio15' || prioModel === 'rice' || prioModel === 'timesave') ? '' : `
+          ${(prioModel === 'ranking' || prioModel === 'moscow' || prioModel === 'prio15' || prioModel === 'rice' || prioModel === 'timesave') ? '' : `
           <span style="min-width:48px;text-align:center;flex-shrink:0;">WSJF</span>
           <span style="width:${BAR_W}px;flex-shrink:0;text-align:center;border-left:1px solid var(--border);">Business Value</span>
           <span style="width:${BAR_W}px;flex-shrink:0;text-align:center;border-left:1px solid var(--border);">Time Criticality</span>
           <span style="width:${BAR_W}px;flex-shrink:0;text-align:center;border-left:1px solid var(--border);">Risk Reduction</span>
           <span style="width:${EFF_W}px;flex-shrink:0;text-align:center;border-left:1px solid var(--border);">Effort</span>`}
+          ${prioModel === 'ranking' ? `<span title="Microsoft.VSTS.Common.StackRank · Lägre värde innebär högre prioritet" style="width:220px;flex-shrink:0;text-align:center;">Global ranking</span>` : ''}
           ${prioModel === 'prio15' ? `
           <span style="width:220px;flex-shrink:0;text-align:center;border-left:1px solid var(--border);">Microsoft Priority</span>` : ''}
           ${prioModel === 'rice' ? `
@@ -17439,6 +17617,29 @@ function wsjfBarDrag(e, itemId, field, maxVal) {
 let timelineRoadmapFilter = new Set([...ROADMAP_CANONICAL_VALUES, '__MISSING__']);
 let timelineGroupMode = 'projekt'; // 'projekt'|'ao'|'roadmap'|'maconomy'
 let timelineTargetappsFilter = '';
+let activityTabFromDate = '';
+let activityTabToDate = '';
+let activityGroupMode = 'projekt';
+let activityView = 'tickets';
+let activityTicketMode = 'heatmap';
+const activityExportExcludedIds = new Set();
+let activityGitMetric = 'commits';
+let activityHideInactive = false;
+let activityRenderSeq = 0;
+const activityRevisionInFlight = new Map();
+const activityCommitsCache = new Map();
+let commitsTabFromDate = '';
+let commitsTabToDate = '';
+let commitsTabView = 'commits';
+let commitsTabStatsMetric = 'commits';
+let commitsTabStatsHideInactive = false;
+let commitsTabRenderSeq = 0;
+let commitsTabCurrentRows = [];
+let commitsTabCurrentErrors = [];
+let commitsTabCurrentView = 'commits';
+const commitsTabCache = new Map();
+const ACTIVITY_EPIC_HEAT_COLOR = '#e81838';
+const ACTIVITY_FEATURE_HEAT_COLOR = '#0060b8';
 const TIMELINE_MONTH_COL_MIN = 36;
 const TIMELINE_MONTH_COL_MAX = 140;
 const TIMELINE_MONTH_COL_STEP = 8;
@@ -17819,6 +18020,1887 @@ function renderTimeline() {
   </div>`;
 
   if (globalEditMode) attachTimelineDrag(rangeStart, totalMs, totalW, SF, TF);
+}
+
+function activityFormatYmd(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function activitySelectedDateRange() {
+  const from = normalizeDateInputValue(activityTabFromDate)
+    || new Date(Date.now() - 7 * 86400000);
+  const to = normalizeDateInputValue(activityTabToDate, true)
+    || normalizeDateInputValue(activityFormatYmd(new Date()), true);
+  if (from && to && from.getTime() > to.getTime()) return { from: to, to: from };
+  return { from, to };
+}
+
+function activitySetDate(field, value) {
+  if (field === 'from') activityTabFromDate = String(value || '').trim();
+  else activityTabToDate = String(value || '').trim();
+  renderActivityTab();
+}
+
+function activitySetView(view) {
+  activityView = view === 'commits' ? 'commits' : 'tickets';
+  if (view === 'heatmap' || view === 'sparkline') activityTicketMode = view;
+  renderActivityTab();
+}
+
+function activitySetTicketMode(mode) {
+  activityTicketMode = mode === 'sparkline' ? 'sparkline' : 'heatmap';
+  renderActivityTab();
+}
+
+function activitySetGitMetric(metric) {
+  activityGitMetric = metric === 'prs' ? 'prs' : 'commits';
+  renderActivityTab();
+}
+
+function activityApplyDatePreset(days) {
+  const count = Number(days);
+  if (!Number.isFinite(count) || count <= 0) return;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const from = new Date(today);
+  from.setDate(from.getDate() - Math.max(0, Math.floor(count) - 1));
+  activityTabFromDate = activityFormatYmd(from);
+  activityTabToDate = activityFormatYmd(today);
+  renderActivityTab();
+}
+
+function commitsTabSetDate(field, value) {
+  if (field === 'from') commitsTabFromDate = String(value || '').trim();
+  else commitsTabToDate = String(value || '').trim();
+  commitsTabCache.clear();
+  activityCommitsCache.clear();
+  renderCommitsTab();
+}
+
+function commitsTabSetView(view) {
+  commitsTabView = ['prs', 'stats', 'linking'].includes(view) ? view : 'commits';
+  renderCommitsTab();
+}
+
+function commitsTabSetStatsMetric(metric) {
+  commitsTabStatsMetric = metric === 'prs' ? 'prs' : 'commits';
+  renderCommitsTab();
+}
+
+function commitsTabRefresh() {
+  commitsTabCache.clear();
+  activityCommitsCache.clear();
+  renderCommitsTab();
+}
+
+function commitsTabFilterNoise(entries) {
+  const seenDuplicates = new Map();
+  const noise = new Map();
+  (entries || []).forEach(entry => {
+    const commit = entry.commit || {};
+    const message = String(commit.comment || '').trim();
+    if (/^Merge pull request \d+ from .+ into .+/.test(message)) {
+      noise.set(entry, 'Förhandsmerge från PR-validering');
+      return;
+    }
+    if (/^Merge (branch|remote-tracking branch|origin\/)/i.test(message)) {
+      noise.set(entry, 'Synk-merge av branch');
+      return;
+    }
+    const timestamp = Date.parse(commit.author?.date || commit.committer?.date || '');
+    if (!Number.isFinite(timestamp)) return;
+    const authorName = String(commit.author?.name || commit.committer?.name || '').normalize('NFC');
+    const commitId = String(commit.commitId || '');
+    const duplicateKey = JSON.stringify([authorName, message, timestamp]);
+    const previousIds = seenDuplicates.get(duplicateKey) || new Set();
+    if (previousIds.size && !previousIds.has(commitId)) {
+      noise.set(entry, 'Dubblett efter rebase/amend/cherry-pick');
+    }
+    previousIds.add(commitId);
+    seenDuplicates.set(duplicateKey, previousIds);
+  });
+  const visibleRows = (entries || []).filter(entry => !noise.has(entry));
+  const noiseByReason = new Map();
+  noise.forEach(reason => noiseByReason.set(reason, (noiseByReason.get(reason) || 0) + 1));
+  return { rows: visibleRows, noiseCount: noise.size, noiseByReason };
+}
+
+function commitsTabTicketInfo(commit) {
+  const distinctValidIds = values => [...new Set((values || [])
+    .map(value => String(value || '').trim())
+    .filter(value => /^\d{4,6}$/.test(value)))];
+  const resultFor = (values, source) => {
+    const ids = distinctValidIds(values);
+    return ids.length ? { ids, source } : null;
+  };
+
+  const workItemIds = distinctValidIds((commit?.workItems || []).map(reference =>
+    reference?.id || String(reference?.url || '').match(/workItems\/(\d+)/i)?.[1] || ''
+  ));
+  if (workItemIds.length) return { ids: workItemIds, source: 'Work items' };
+
+  const message = String(commit?.comment || '');
+  let matches = [...message.matchAll(/(?:^|[^\w])AB#(\d{4,6})(?!\w)/gi)].map(match => match[1]);
+  const abResult = resultFor(matches, 'AB#');
+  if (abResult) return abResult;
+
+  const mergedPrMatch = message.match(/^Merged PR\s+\d+\s*:\s*(\d{4,6})(?=$|[\s:])/i);
+  if (mergedPrMatch) return { ids: [mergedPrMatch[1]], source: 'Merged PR' };
+
+  const branchMatch = message.match(/^Merge pull request\s+\d+\s+from\s+(.+?)\s+into\s+.+/);
+  if (branchMatch) {
+    matches = [...branchMatch[1].matchAll(/(?:^|\/)(\d{4,6})(?=[-_])/g)].map(match => match[1]);
+    const branchResult = resultFor(matches, 'Branch');
+    if (branchResult) return branchResult;
+  }
+
+  const prefixMatch = message.match(/^(?:[A-Za-z]+(?:\([^)]+\))?:?\s+)?(\d{4,6})(?=$|[\s:,])/);
+  if (prefixMatch) return { ids: [prefixMatch[1]], source: 'Prefix' };
+
+  matches = [...message.matchAll(/(?:^|[^\w])#(\d{4,6})(?!\w)/g)].map(match => match[1]);
+  return resultFor(matches, 'Hash') || { ids: [], source: '' };
+}
+
+function commitsTabClassifyUnlinkedPr(title, branch) {
+  const text = `${title} ${branch}`;
+  const rules = [
+    ['Release-merge main ↔ dev', 'Legitimt utan ticket', /^main$|^dev$/i.test(branch) || /merge dev into main|main\s*-+>\s*dev/i.test(title)],
+    ['Säkerhet och beroenden', 'Legitimt utan ticket', /bump|upgrade|update dependenc|security|vulnerabilit|npm-audit|package-lock/i.test(text)],
+    ['Utvecklarmiljö', 'Legitimt utan ticket', /vscode|launch|debug setup|devcontainer|local/i.test(text)],
+    ['Buggfix och hotfix', 'Borde ha ticket', /^(?:fix\/|fix-|hotfix\/|bugfix\/)/i.test(branch) || /^(?:fix|stop)\b/i.test(title)],
+    ['Teknisk förbättring', 'Oklart', /cache|refactor|configurable|performance|migration/i.test(title)],
+    ['Ny funktionalitet', 'Borde ha ticket', true],
+  ];
+  const [group, assessment] = rules.find(rule => rule[2]);
+  return { group, assessment };
+}
+
+function commitsTabBuildLinkingAnalysis(entries) {
+  const prs = new Map();
+  (entries || []).forEach(entry => {
+    const commit = entry.commit || {};
+    const message = String(commit.comment || '');
+    const merged = message.match(/^Merged PR (\d+):\s*(.*)/);
+    const preview = message.match(/^Merge pull request (\d+) from (\S+) into/);
+    if (!merged && !preview) return;
+    const prId = Number((merged || preview)[1]);
+    const key = JSON.stringify([entry.project, entry.repository?.id || entry.repository?.name, prId]);
+    if (!prs.has(key)) prs.set(key, { prId, project: entry.project, repository: entry.repository, title: '', branches: new Set(), completed: false, source: '' });
+    const pr = prs.get(key);
+    if (merged) {
+      pr.completed = true;
+      pr.title = merged[2].trim();
+      pr.person = String(commit.author?.name || commit.committer?.name || '').trim().normalize('NFC') || 'Okänd';
+    } else {
+      pr.branches.add(preview[2]);
+    }
+    if (commitsTabTicketInfo(commit).ids.length) {
+      const hasWorkItems = (commit.workItems || []).some(reference => Number(reference?.id || String(reference?.url || '').match(/workItems\/(\d+)/i)?.[1] || 0) > 0);
+      if (hasWorkItems) pr.source = 'Work item';
+      else if (!pr.source) pr.source = 'Branch/titel';
+    }
+  });
+  const completed = [...prs.values()].filter(pr => pr.completed).map(pr => {
+    const branches = [...pr.branches].sort();
+    const classifications = (branches.length ? branches : ['']).map(branch => commitsTabClassifyUnlinkedPr(pr.title, branch));
+    const order = ['Release-merge main ↔ dev', 'Säkerhet och beroenden', 'Utvecklarmiljö', 'Buggfix och hotfix', 'Teknisk förbättring', 'Ny funktionalitet'];
+    const classification = classifications.sort((first, second) => order.indexOf(first.group) - order.indexOf(second.group))[0];
+    return { ...pr, branch: branches.join(' | '), ...classification };
+  });
+  const repositories = new Map();
+  const peopleByName = new Map();
+  completed.forEach(pr => {
+    if (!peopleByName.has(pr.person)) peopleByName.set(pr.person, { name: pr.person, total: 0, linked: 0, unlinked: 0 });
+    const person = peopleByName.get(pr.person);
+    person.total += 1;
+    if (pr.source) person.linked += 1;
+    else person.unlinked += 1;
+    const key = JSON.stringify([pr.project, pr.repository?.id || pr.repository?.name]);
+    if (!repositories.has(key)) repositories.set(key, { project: pr.project, repository: pr.repository, total: 0, workItem: 0, branchTitle: 0, missing: 0 });
+    const repo = repositories.get(key);
+    repo.total += 1;
+    if (pr.source === 'Work item') repo.workItem += 1;
+    else if (pr.source) repo.branchTitle += 1;
+    else repo.missing += 1;
+  });
+  const repoRows = [...repositories.values()].map(repo => ({ ...repo, coverage: Math.round(100 * (repo.total - repo.missing) / repo.total) }))
+    .sort((first, second) => second.coverage - first.coverage || String(first.repository?.name || '').localeCompare(String(second.repository?.name || ''), 'sv'));
+  const total = repoRows.reduce((sum, repo) => ({ total: sum.total + repo.total, workItem: sum.workItem + repo.workItem, branchTitle: sum.branchTitle + repo.branchTitle, missing: sum.missing + repo.missing }), { total: 0, workItem: 0, branchTitle: 0, missing: 0 });
+  total.coverage = total.total ? Math.round(100 * (total.total - total.missing) / total.total) : null;
+  const unlinked = completed.filter(pr => !pr.source).sort((first, second) => first.prId - second.prId);
+  const linked = total.total - total.missing;
+  const adjustedTotal = total.total - unlinked.filter(pr => pr.assessment === 'Legitimt utan ticket').length;
+  const people = [...peopleByName.values()].map(person => ({ ...person, coverage: Math.round(100 * person.linked / person.total) }))
+    .sort((first, second) => first.name.localeCompare(second.name, 'sv'));
+  return { repositories: repoRows, people, total, unlinked, linked, adjustedTotal, adjustedCoverage: adjustedTotal ? Math.round(100 * linked / adjustedTotal) : null, shouldHaveTicket: unlinked.filter(pr => pr.assessment === 'Borde ha ticket').length };
+}
+
+function commitsTabRenderLinking(analysis) {
+  const coverageHtml = value => {
+    if (value == null) return '–';
+    const color = value >= 90 ? '#16852d' : value >= 70 ? '#b77900' : '#c83232';
+    const icon = value >= 90 ? '✓' : value >= 70 ? '⚠' : '!';
+    return `<div class="git-linking-coverage"><span class="git-linking-track"><span style="display:block;width:${value}%;height:100%;background:${color};"></span></span><span style="color:${color};" aria-hidden="true">${icon}</span><span>${value} %</span></div>`;
+  };
+  const repoRow = (repo, isTotal = false) => `<tr${isTotal ? ' class="git-linking-total"' : ''}><td>${isTotal ? 'Totalt' : `${escHtml(repo.repository?.name || '')}<small>${escHtml(repo.project || '')}</small>`}</td><td>${repo.total}</td><td>${repo.workItem}</td><td>${repo.branchTitle}</td><td>${repo.missing}</td><td>${coverageHtml(repo.coverage)}</td></tr>`;
+  const personRow = (person, isTotal = false) => `<tr${isTotal ? ' class="git-linking-total"' : ''}><td>${escHtml(person.name)}</td><td>${person.total}</td><td>${person.linked}</td><td>${person.unlinked}</td><td>${coverageHtml(person.coverage)}</td></tr>`;
+  const peopleRows = analysis.people.map(person => personRow(person)).join('');
+  const peopleTotal = { name: 'Totalt', total: analysis.total.total, linked: analysis.linked, unlinked: analysis.total.missing, coverage: analysis.total.coverage };
+  const groups = ['Ny funktionalitet', 'Buggfix och hotfix', 'Teknisk förbättring', 'Säkerhet och beroenden', 'Release-merge main ↔ dev', 'Utvecklarmiljö'];
+  const unlinkedRows = groups.map(group => {
+    const rows = analysis.unlinked.filter(pr => pr.group === group);
+    if (!rows.length) return '';
+    return `<tr class="git-linking-group"><th colspan="4" scope="rowgroup">${escHtml(group)} · ${rows.length}</th></tr>${rows.map(pr => {
+      const tone = pr.assessment === 'Borde ha ticket' ? 'bad' : pr.assessment === 'Oklart' ? 'uncertain' : 'good';
+      const icon = tone === 'bad' ? '!' : tone === 'uncertain' ? '?' : '✓';
+      const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(pr.project)}/_git/${encodeURIComponent(pr.repository?.name || '')}/pullrequest/${pr.prId}`;
+      return `<tr><td><a href="${escHtml(url)}" target="_blank" rel="noopener">${pr.prId}</a></td><td title="${escHtml(pr.branch)}">${escHtml(pr.title)}</td><td>${escHtml(pr.repository?.name || '')}</td><td><span class="git-linking-badge ${tone}"><span aria-hidden="true">${icon}</span> ${escHtml(pr.assessment)}</span></td></tr>`;
+    }).join('')}`;
+  }).join('');
+  const fraction = (numerator, denominator, percent) => `${numerator} / ${denominator} <small>${percent == null ? '–' : `${percent} %`}</small>`;
+  return `<div class="git-linking">
+    <style>
+      .git-linking{font-size:.82rem;}
+      .git-linking h3{font-size:.95rem;margin:20px 0 10px;}
+      .git-linking-metrics{display:flex;flex-wrap:wrap;gap:24px;padding:4px 0 16px;border-bottom:1px solid var(--border);}
+      .git-linking-metrics dt{color:var(--muted);font-size:.75rem;}
+      .git-linking-metrics dd{margin:5px 0 0;font-size:1.15rem;font-weight:600;}
+      .git-linking .git-linking-metrics small{display:inline;margin-left:8px;color:var(--muted);font-size:.82rem;}
+      .git-linking-scroll{overflow-x:auto;}
+      .git-linking table{width:100%;min-width:760px;border-collapse:collapse;}
+      .git-linking th,.git-linking td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:left;overflow-wrap:anywhere;}
+      .git-linking thead th{color:var(--muted);font-weight:500;}
+      .git-linking-repos td:nth-child(n+2):not(:last-child),.git-linking-repos th:nth-child(n+2):not(:last-child),.git-linking-people td:nth-child(n+2):not(:last-child),.git-linking-people th:nth-child(n+2):not(:last-child){text-align:right;}
+      .git-linking small{display:block;color:var(--muted);margin-top:3px;font-size:.75rem;}
+      .git-linking-coverage{display:flex;align-items:center;gap:8px;white-space:nowrap;}
+      .git-linking-track{display:block;width:120px;flex-shrink:0;height:8px;background:var(--surface2);border-radius:4px;overflow:hidden;}
+      .git-linking-total{font-weight:700;border-top:2px solid var(--border);}
+      .git-linking-group{background:var(--surface2);font-size:.75rem;}
+      .git-linking-unlinked td:nth-child(2){width:50%;}
+      .git-linking-badge{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;border-radius:4px;padding:3px 6px;font-size:.72rem;}
+      .git-linking-badge.bad{color:#a82020;background:#ffe0e0;}
+      .git-linking-badge.uncertain{color:#805400;background:#ffedbd;}
+      .git-linking-badge.good{color:#146b26;background:#d9f2de;}
+    </style>
+    <dl class="git-linking-metrics"><div><dt>Täckning alla PR:er</dt><dd>${fraction(analysis.linked, analysis.total.total, analysis.total.coverage)}</dd></div><div><dt>Justerad täckning</dt><dd>${fraction(analysis.linked, analysis.adjustedTotal, analysis.adjustedCoverage)}</dd></div><div><dt>Borde ha ticket</dt><dd>${analysis.shouldHaveTicket}</dd></div></dl>
+    <section><h3>Täckning per repository · slutförda PR:er</h3><div class="git-linking-scroll"><table class="git-linking-repos"><thead><tr>${['Repository', 'PR:er', 'Work item', 'Branch/titel', 'Saknas', 'Täckning'].map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${analysis.repositories.map(repo => repoRow(repo)).join('')}${repoRow(analysis.total, true)}</tbody></table></div></section>
+    <section><h3>Täckning per person · slutförda PR:er</h3><div class="git-linking-scroll"><table class="git-linking-people"><thead><tr><th scope="col" title="Författare till PR:ens merge-commit">Person (merge-författare)</th>${['PR:er', 'Länkade', 'Olänkade', 'Täckning'].map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${peopleRows || '<tr><td colspan="5">Inga slutförda PR:er i valt datumintervall.</td></tr>'}${personRow(peopleTotal, true)}</tbody></table></div></section>
+    <section><h3>Olänkade PR:er (${analysis.unlinked.length}) · klassade efter typ</h3><div class="git-linking-scroll"><table class="git-linking-unlinked"><thead><tr>${['PR', 'Titel', 'Repo', 'Bedömning'].map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${unlinkedRows || '<tr><td colspan="4">Inga olänkade slutförda PR:er i valt datumintervall.</td></tr>'}</tbody></table></div></section>
+  </div>`;
+}
+
+function commitsTabExportCsv() {
+  if (!commitsTabCurrentRows.length || commitsTabCurrentErrors.length || !['commits', 'prs', 'linking'].includes(commitsTabCurrentView)) return;
+  const csvEscape = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const rows = commitsTabCurrentRows.map(entry => {
+    if (commitsTabCurrentView === 'linking') {
+      return [entry.prId, entry.title, entry.branch, entry.repository?.name || '', entry.group, entry.assessment].map(csvEscape).join(',');
+    }
+    if (commitsTabCurrentView === 'prs') {
+      const pr = entry.pullRequest || {};
+      const pullRequestId = Number(pr.pullRequestId || 0);
+      const workItems = (entry.workItemIds || []).map(Number).filter(Boolean).map(id => `#${id}`).join(' | ');
+      return [
+        new Date(Date.parse(pr.closedDate || pr.creationDate || '') || entry.createdTs || 0).toLocaleString('sv-SE'),
+        entry.project,
+        entry.repository?.name || '',
+        pullRequestId,
+        pr.title || '',
+        pr.status || '',
+        pr.createdBy?.displayName || pr.createdBy?.uniqueName || '',
+        `${String(pr.sourceRefName || '').replace(/^refs\/heads\//, '')} -> ${String(pr.targetRefName || '').replace(/^refs\/heads\//, '')}`,
+        workItems,
+      ].map(csvEscape).join(',');
+    }
+    const commit = entry.commit || {};
+    const author = commit.author || commit.committer || {};
+    const date = Date.parse(author.date || commit.committer?.date || '');
+    const workItems = (commit.workItems || []).map(reference => Number(reference?.id || String(reference?.url || '').match(/workItems\/(\d+)/i)?.[1] || 0)).filter(Boolean).map(id => `#${id}`).join(' | ');
+    const ticketInfo = commitsTabTicketInfo(commit);
+    const commitId = String(commit.commitId || '');
+    const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(entry.project)}/_git/${encodeURIComponent(entry.repository?.name || '')}/commit/${encodeURIComponent(commitId)}`;
+    return [
+      Number.isFinite(date) ? new Date(date).toLocaleString('sv-SE') : '',
+      entry.project,
+      entry.repository?.name || '',
+      commitId,
+      author.name || '',
+      author.email || '',
+      workItems,
+      ticketInfo.ids.join(';'),
+      ticketInfo.source,
+      commit.comment || '',
+      url,
+    ].map(csvEscape).join(',');
+  });
+  const headers = commitsTabCurrentView === 'linking'
+    ? ['PR', 'Titel', 'Branch', 'Repo', 'Grupp', 'Bedömning']
+    : commitsTabCurrentView === 'prs'
+    ? ['Skapad / stängd', 'Projekt', 'Repository', 'PR ID', 'Titel', 'Status', 'Författare', 'Branches', 'Work items']
+    : ['Datum', 'Projekt', 'Repository', 'Commit ID', 'Författare', 'E-post', 'Work items', 'Ticket', 'Ticket-källa', 'Meddelande', 'URL'];
+  const csv = ['\uFEFF' + headers.map(csvEscape).join(','), ...rows].join('\r\n');
+  const objectUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = `git_${commitsTabCurrentView}_${commitsTabFromDate || 'fran'}_${commitsTabToDate || 'till'}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+}
+
+async function commitsTabReadJson(url, context) {
+  let response;
+  try {
+    response = await apiGet(url);
+  } catch (error) {
+    const message = String(error?.message || error);
+    if (/failed to fetch|networkerror|load failed/i.test(message)) {
+      throw new Error(`${context}: Fetch misslyckades utan HTTP-svar. Kontrollera PAT Code (Read), CORS och nätverk.`);
+    }
+    throw new Error(`${context}: ${message}`);
+  }
+  if (!response.ok) {
+    let detail = '';
+    let azureCode = '';
+    try {
+      const body = String(await response.text() || '');
+      try { detail = String(JSON.parse(body)?.message || body); }
+      catch (_) { detail = body; }
+      azureCode = detail.match(/\bTF\d+\b/)?.[0] || '';
+      detail = detail.replace(/\s+/g, ' ').trim().slice(0, 240);
+    } catch (_) {}
+    throw Object.assign(new Error(`${context}: HTTP ${response.status}${detail ? ` - ${detail}` : ''}`), { httpStatus: response.status, azureCode });
+  }
+  return response.json();
+}
+
+async function commitsTabReadRepositoryJson(url, project, context) {
+  try {
+    return await commitsTabReadJson(url, context);
+  } catch (error) {
+    const projectPath = `/${encodeURIComponent(project)}/_apis/git/`;
+    if (!String(error?.message || error).includes('HTTP 404') || !url.includes(projectPath)) throw error;
+    const fallbackUrl = url.replace(projectPath, '/_apis/git/');
+    try {
+      return await commitsTabReadJson(fallbackUrl, context);
+    } catch (fallbackError) {
+      if (error.httpStatus === 404 && fallbackError.httpStatus === 404 && fallbackError.azureCode === 'TF401019') {
+        throw new Error(`${context}: repo otillgängligt (HTTP 404, TF401019), även utan projekt-prefix. Kontrollera att repot finns och är aktiverat samt att PAT-användaren har Read-behörighet och Code (Read). Data från detta repo saknas.`);
+      }
+      throw new Error(`${String(error?.message || error)}; org-scope retry: ${String(fallbackError?.message || fallbackError)}`);
+    }
+  }
+}
+
+async function commitsTabFetchCommits(projects, from, to) {
+  const projectNames = [...new Set((projects || []).map(project => String(project || '').trim()).filter(Boolean))].sort();
+  const cacheKey = `${projectNames.join('|')}::${from.toISOString()}::${to.toISOString()}`;
+  if (commitsTabCache.has(cacheKey)) return commitsTabCache.get(cacheKey);
+
+  const request = (async () => {
+    const errors = [];
+    const repositories = [];
+    await Promise.all(projectNames.map(async project => {
+      try {
+        const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/git/repositories?api-version=7.1`;
+        const data = await commitsTabReadJson(url, `${project} repositories`);
+        const projectRepositories = Array.isArray(data?.value) ? data.value : [];
+        if (!projectRepositories.length) errors.push(`${project}: inga Git-repon returnerades`);
+        projectRepositories.forEach(repository => repositories.push({ project, repository }));
+      } catch (error) {
+        errors.push(String(error?.message || error));
+      }
+    }));
+
+    let repoIndex = 0;
+    const commits = new Map();
+    await Promise.all(Array.from({ length: Math.min(6, repositories.length) }, async () => {
+      while (repoIndex < repositories.length) {
+        const index = repoIndex++;
+        const { project, repository } = repositories[index];
+        let skip = 0;
+        try {
+          for (let pageIndex = 0; pageIndex < 100; pageIndex += 1) {
+            const query = new URLSearchParams({
+              'searchCriteria.fromDate': from.toISOString(),
+              'searchCriteria.toDate': to.toISOString(),
+              'searchCriteria.includeWorkItems': 'true',
+              '$top': '1000',
+              '$skip': String(skip),
+              'api-version': '7.1',
+            });
+            const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository.id)}/commits?${query}`;
+            const data = await commitsTabReadRepositoryJson(url, project, `${project}/${repository?.name || 'repo'} commits`);
+            const page = Array.isArray(data?.value) ? data.value : [];
+            page.forEach(commit => {
+              const commitId = String(commit?.commitId || '').trim();
+              if (!commitId) return;
+              commits.set(`${repository.id}::${commitId}`, { project, repository, commit });
+            });
+            if (page.length < 1000) break;
+            skip += page.length;
+          }
+        } catch (error) {
+          errors.push(String(error?.message || error));
+        }
+      }
+    }));
+
+    const rows = [...commits.values()].sort((a, b) => {
+      const aDate = Date.parse(a.commit?.author?.date || a.commit?.committer?.date || '') || 0;
+      const bDate = Date.parse(b.commit?.author?.date || b.commit?.committer?.date || '') || 0;
+      return bDate - aDate;
+    });
+    return { rows, errors, repositoryCount: repositories.length, repositories };
+  })();
+
+  commitsTabCache.set(cacheKey, request);
+  try {
+    const result = await request;
+    if (result.errors.length) commitsTabCache.delete(cacheKey);
+    else commitsTabCache.set(cacheKey, Promise.resolve(result));
+    return result;
+  } catch (error) {
+    commitsTabCache.delete(cacheKey);
+    throw error;
+  }
+}
+
+async function commitsTabFetchFilteredCommits(projects, from, to) {
+  const result = await commitsTabFetchCommits(projects, from, to);
+  return { ...result, filtered: commitsTabFilterNoise(result.rows) };
+}
+
+async function commitsTabFetchPullRequests(projects, from, to) {
+  const projectNames = [...new Set((projects || []).map(project => String(project || '').trim()).filter(Boolean))].sort();
+  const cacheKey = `prs::${projectNames.join('|')}::${from.toISOString()}::${to.toISOString()}`;
+  if (commitsTabCache.has(cacheKey)) return commitsTabCache.get(cacheKey);
+
+  const request = (async () => {
+    const errors = [];
+    const repositories = [];
+    await Promise.all(projectNames.map(async project => {
+      try {
+        const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/git/repositories?api-version=7.1`;
+        const data = await commitsTabReadJson(url, `${project} repositories`);
+        const projectRepositories = Array.isArray(data?.value) ? data.value : [];
+        if (!projectRepositories.length) errors.push(`${project}: inga Git-repon returnerades`);
+        projectRepositories.forEach(repository => repositories.push({ project, repository }));
+      } catch (error) {
+        errors.push(String(error?.message || error));
+      }
+    }));
+
+    let repoIndex = 0;
+    const pullRequests = [];
+    await Promise.all(Array.from({ length: Math.min(6, repositories.length) }, async () => {
+      while (repoIndex < repositories.length) {
+        const index = repoIndex++;
+        const { project, repository } = repositories[index];
+        let skip = 0;
+        try {
+          for (let pageIndex = 0; pageIndex < 100; pageIndex += 1) {
+            const query = new URLSearchParams({
+              'searchCriteria.status': 'all',
+              '$top': '1000',
+              '$skip': String(skip),
+              'api-version': '7.1',
+            });
+            const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/git/repositories/${encodeURIComponent(repository.id)}/pullrequests?${query}`;
+            const data = await commitsTabReadRepositoryJson(url, project, `${project}/${repository?.name || 'repo'} pull requests`);
+            const page = Array.isArray(data?.value) ? data.value : [];
+            page.forEach(pullRequest => {
+              const createdTs = Date.parse(pullRequest?.creationDate || '');
+              if (!Number.isFinite(createdTs) || createdTs < from.getTime() || createdTs > to.getTime()) return;
+              pullRequests.push({ project, repository, pullRequest, createdTs });
+            });
+            if (page.length < 1000) break;
+            skip += page.length;
+          }
+        } catch (error) {
+          errors.push(String(error?.message || error));
+        }
+      }
+    }));
+
+    let prIndex = 0;
+    await Promise.all(Array.from({ length: Math.min(8, pullRequests.length) }, async () => {
+      while (prIndex < pullRequests.length) {
+        const index = prIndex++;
+        const entry = pullRequests[index];
+        try {
+          const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(entry.project)}/_apis/git/repositories/${encodeURIComponent(entry.repository.id)}/pullRequests/${entry.pullRequest.pullRequestId}/workitems?api-version=7.1-preview.1`;
+          const data = await commitsTabReadRepositoryJson(url, entry.project, `${entry.project} PR ${entry.pullRequest?.pullRequestId || ''} work items`);
+          entry.workItemIds = (data?.value || []).map(reference => {
+            const id = Number(reference?.id || String(reference?.url || '').match(/workItems\/(\d+)/i)?.[1] || 0);
+            return id || 0;
+          }).filter(Boolean);
+        } catch (error) {
+          entry.workItemIds = [];
+          errors.push(String(error?.message || error));
+        }
+      }
+    }));
+    pullRequests.sort((a, b) => b.createdTs - a.createdTs);
+    return { rows: pullRequests, errors, repositoryCount: repositories.length, repositories };
+  })();
+
+  commitsTabCache.set(cacheKey, request);
+  try {
+    const result = await request;
+    if (result.errors.length) commitsTabCache.delete(cacheKey);
+    else commitsTabCache.set(cacheKey, Promise.resolve(result));
+    return result;
+  } catch (error) {
+    commitsTabCache.delete(cacheKey);
+    throw error;
+  }
+}
+
+function commitsTabRenderPrTable(pullRequests) {
+  const headers = ['Skapad / stängd', 'Projekt', 'Repository', 'PR', 'Titel', 'Status', 'Författare', 'Branches', 'Work items'];
+  const gridStyle = 'display:grid;grid-template-columns:160px 140px 170px 90px 260px 110px 180px 260px minmax(160px,1fr);min-width:1530px;';
+  const header = `<div style="${gridStyle}position:sticky;top:0;z-index:1;background:var(--surface2);border-bottom:2px solid var(--border);font-size:.7rem;font-family:'IBM Plex Mono',monospace;color:var(--muted);text-transform:uppercase;">${headers.map(label => `<div style="padding:10px 8px;">${label}</div>`).join('')}</div>`;
+  const rows = (pullRequests || []).map(entry => {
+    const pullRequest = entry.pullRequest || {};
+    const pullRequestId = Number(pullRequest.pullRequestId || 0);
+    const pullRequestUrl = `https://dev.azure.com/${ORG}/${encodeURIComponent(entry.project)}/_git/${encodeURIComponent(entry.repository?.name || '')}/pullrequest/${pullRequestId}`;
+    const dateTs = Date.parse(pullRequest.closedDate || pullRequest.creationDate || '');
+    const displayDate = Number.isFinite(dateTs) ? new Date(dateTs).toLocaleString('sv-SE') : '–';
+    const branches = `${String(pullRequest.sourceRefName || '').replace(/^refs\/heads\//, '')} → ${String(pullRequest.targetRefName || '').replace(/^refs\/heads\//, '')}`;
+    const workItems = (entry.workItemIds || []).map(itemId => {
+      const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(entry.project)}/_workitems/edit/${itemId}`;
+      return `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent2);text-decoration:none;margin-right:6px;">#${Number(itemId)}</a>`;
+    }).join('') || '–';
+    const cells = [
+      displayDate,
+      entry.project,
+      entry.repository?.name || '–',
+      `<a href="${escHtml(pullRequestUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent2);text-decoration:none;">#${pullRequestId || '–'}</a>`,
+      pullRequest.title || '–',
+      String(pullRequest.status || '–'),
+      pullRequest.createdBy?.displayName || pullRequest.createdBy?.uniqueName || '–',
+      branches,
+      workItems,
+    ];
+    return `<div style="${gridStyle}border-bottom:1px solid rgba(125,133,144,.12);font-size:.8rem;">${cells.map((value, index) => `<div style="padding:9px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${index === 3 || index === 8 ? value : escHtml(value)}</div>`).join('')}</div>`;
+  }).join('');
+  return `<div style="border:1px solid var(--border);border-radius:8px;overflow:auto;background:var(--surface);"><div style="min-width:1530px;">${header}${rows}</div></div>`;
+}
+
+function commitsTabRenderStatsOverview(entries, pullRequests, from, to) {
+  const weeks = activityBuildWeeks(from, to);
+  const weeklyCommitCounts = new Array(weeks.length).fill(0);
+  const weeklyPullRequestCounts = new Array(weeks.length).fill(0);
+  (entries || []).forEach(entry => {
+    const commit = entry.commit || {};
+    const commitDate = Date.parse(commit.author?.date || commit.committer?.date || '');
+    if (!Number.isFinite(commitDate) || commitDate < from.getTime() || commitDate > to.getTime()) return;
+    const weekIndex = weeks.findIndex(week => commitDate >= week.startTs && commitDate < week.endTs);
+    if (weekIndex >= 0) weeklyCommitCounts[weekIndex] += 1;
+  });
+  (pullRequests || []).forEach(entry => {
+    const timestamp = Date.parse(entry.pullRequest?.creationDate || '');
+    if (!Number.isFinite(timestamp) || timestamp < from.getTime() || timestamp > to.getTime()) return;
+    const weekIndex = weeks.findIndex(week => timestamp >= week.startTs && timestamp < week.endTs);
+    if (weekIndex >= 0) weeklyPullRequestCounts[weekIndex] += 1;
+  });
+  const weeklyPeak = Math.max(1, ...weeklyCommitCounts, ...weeklyPullRequestCounts);
+  const weeklySummary = `<div style="padding:0 0 16px;border-bottom:1px solid var(--border);margin-bottom:16px;">
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:.78rem;font-weight:600;color:var(--text);margin-bottom:10px;">Veckovis aktivitet <span style="font-size:.72rem;color:var(--muted);font-weight:400;">${weeklyCommitCounts.reduce((sum, count) => sum + count, 0)} commits · ${weeklyPullRequestCounts.reduce((sum, count) => sum + count, 0)} PRs</span><span style="display:flex;align-items:center;gap:5px;font-size:.7rem;font-weight:400;color:var(--muted);"><i style="width:9px;height:9px;border-radius:2px;background:var(--accent2);"></i>Commits<i style="width:9px;height:9px;border-radius:2px;background:var(--success);margin-left:6px;"></i>PRs</span></div>
+    <div style="display:flex;align-items:flex-end;gap:6px;overflow-x:auto;padding-bottom:2px;">
+      ${weeks.map((week, index) => {
+        const commitCount = weeklyCommitCounts[index];
+        const prCount = weeklyPullRequestCounts[index];
+        const commitFill = commitCount ? Math.max(4, Math.round((commitCount / weeklyPeak) * 56)) : 0;
+        const prFill = prCount ? Math.max(4, Math.round((prCount / weeklyPeak) * 56)) : 0;
+        return `<div title="v${week.week}: ${commitCount} commits, ${prCount} PRs" style="min-width:76px;flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;"><span style="font-family:'IBM Plex Mono',monospace;font-size:.7rem;font-weight:600;color:var(--text);">${commitCount} / ${prCount}</span><div style="width:100%;display:flex;flex-direction:column;gap:2px;"><div style="width:${commitFill}%;height:5px;background:var(--accent2);border-radius:4px;"></div><div style="width:${prFill}%;height:5px;background:var(--success);border-radius:4px;"></div></div><span style="font-size:.68rem;color:var(--muted);">v${week.week}</span></div>`;
+      }).join('')}
+    </div>
+  </div>`;
+  const fromDay = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+  const toDay = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+  const dayCount = Math.max(1, Math.floor((toDay - fromDay) / 86400000) + 1);
+  const unit = dayCount <= 62 ? 'day' : dayCount <= 400 ? 'week' : 'month';
+  const firstBucket = new Date(fromDay);
+  if (unit === 'week') firstBucket.setUTCDate(firstBucket.getUTCDate() - ((firstBucket.getUTCDay() + 6) % 7));
+  if (unit === 'month') firstBucket.setUTCDate(1);
+  const buckets = [];
+  for (const cursor = new Date(firstBucket); cursor.getTime() <= toDay; ) {
+    const startTs = cursor.getTime();
+    const end = new Date(cursor);
+    if (unit === 'day') end.setUTCDate(end.getUTCDate() + 1);
+    else if (unit === 'week') end.setUTCDate(end.getUTCDate() + 7);
+    else end.setUTCMonth(end.getUTCMonth() + 1);
+    buckets.push({ startTs, endTs: end.getTime(), date: new Date(cursor), count: 0, pullRequestCount: 0 });
+    cursor.setTime(end.getTime());
+  }
+  (entries || []).forEach(entry => {
+    const commit = entry.commit || {};
+    const timestamp = Date.parse(commit.author?.date || commit.committer?.date || '');
+    if (!Number.isFinite(timestamp) || timestamp < from.getTime() || timestamp > to.getTime()) return;
+    const bucket = buckets.find(item => timestamp >= item.startTs && timestamp < item.endTs);
+    if (bucket) bucket.count += 1;
+  });
+  (pullRequests || []).forEach(entry => {
+    const timestamp = Date.parse(entry.pullRequest?.creationDate || '');
+    if (!Number.isFinite(timestamp) || timestamp < from.getTime() || timestamp > to.getTime()) return;
+    const bucket = buckets.find(item => timestamp >= item.startTs && timestamp < item.endTs);
+    if (bucket) bucket.pullRequestCount += 1;
+  });
+  const total = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
+  const totalPullRequests = buckets.reduce((sum, bucket) => sum + bucket.pullRequestCount, 0);
+  const peak = Math.max(0, ...buckets.flatMap(bucket => [bucket.count, bucket.pullRequestCount]));
+  const activePeriods = buckets.filter(bucket => bucket.count > 0 || bucket.pullRequestCount > 0).length;
+  const width = 1100;
+  const height = 300;
+  const padding = { top: 24, right: 28, bottom: 44, left: 44 };
+  const plotWidth = width - padding.left - padding.right;
+  const plotHeight = height - padding.top - padding.bottom;
+  const maxY = Math.max(1, Math.ceil(peak / 5) * 5);
+  const points = buckets.map((bucket, index) => {
+    const x = buckets.length <= 1 ? padding.left + plotWidth / 2 : padding.left + index / (buckets.length - 1) * plotWidth;
+    const y = padding.top + plotHeight - bucket.count / maxY * plotHeight;
+    const pullRequestY = padding.top + plotHeight - bucket.pullRequestCount / maxY * plotHeight;
+    return { ...bucket, x, y, pullRequestY };
+  });
+  const polylinePoints = points.map(point => `${point.x},${point.y}`).join(' ');
+  const areaPath = points.length
+    ? `M ${points[0].x} ${padding.top + plotHeight} L ${points.map(point => `${point.x} ${point.y}`).join(' L ')} L ${points[points.length - 1].x} ${padding.top + plotHeight} Z`
+    : '';
+  const gridLines = Array.from({ length: 5 }, (_, index) => {
+    const value = Math.round(maxY * index / 4);
+    const y = padding.top + plotHeight - value / maxY * plotHeight;
+    return `<g><line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" stroke="var(--border)" stroke-width="1"/><text x="${padding.left - 10}" y="${y + 4}" text-anchor="end" fill="var(--muted)" font-size="12">${value}</text></g>`;
+  }).join('');
+  const labelStep = Math.max(1, Math.ceil(points.length / 8));
+  const labels = points.map((point, index) => {
+    if (index % labelStep !== 0 && index !== points.length - 1) return '';
+    const label = unit === 'day'
+      ? point.date.toLocaleDateString('sv-SE', { day: '2-digit', month: 'short' })
+      : unit === 'week'
+        ? point.date.toLocaleDateString('sv-SE', { day: '2-digit', month: 'short' })
+        : point.date.toLocaleDateString('sv-SE', { month: 'short', year: '2-digit' });
+    return `<text x="${point.x}" y="${height - 12}" text-anchor="middle" fill="var(--muted)" font-size="11">${escHtml(label)}</text>`;
+  }).join('');
+  const dots = points.map(point => `<circle cx="${point.x}" cy="${point.y}" r="${point.count ? 3.5 : 2}" fill="var(--accent2)"><title>${escHtml(point.date.toLocaleDateString('sv-SE'))}: ${point.count} commits</title></circle>`).join('');
+  const pullRequestPoints = points.map(point => `${point.x},${point.pullRequestY}`).join(' ');
+  const pullRequestDots = points.map(point => `<circle cx="${point.x}" cy="${point.pullRequestY}" r="${point.pullRequestCount ? 3.5 : 2}" fill="var(--success)"><title>${escHtml(point.date.toLocaleDateString('sv-SE'))}: ${point.pullRequestCount} PRs</title></circle>`).join('');
+  const unitLabel = unit === 'day' ? 'per dag' : unit === 'week' ? 'per vecka' : 'per månad';
+  return `<div style="max-width:1180px;margin:12px auto;padding:16px;border:1px solid var(--border);border-radius:8px;background:var(--surface);">
+    <div style="display:flex;align-items:baseline;gap:24px;flex-wrap:wrap;margin-bottom:12px;">
+      <strong style="font-size:.92rem;color:var(--text);">Commits och PRs ${unitLabel}</strong>
+      <span style="font-size:.78rem;color:var(--muted);">Totalt <strong style="color:var(--text);">${total}</strong></span>
+      <span style="font-size:.78rem;color:var(--muted);">PRs <strong style="color:var(--text);">${totalPullRequests}</strong></span>
+      <span style="font-size:.78rem;color:var(--muted);">Topp <strong style="color:var(--text);">${peak}</strong></span>
+      <span style="font-size:.78rem;color:var(--muted);">Aktiva perioder <strong style="color:var(--text);">${activePeriods}/${buckets.length}</strong></span>
+    </div>
+    ${weeklySummary}
+    <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Commits och PRs ${unitLabel}" style="display:block;width:100%;height:auto;min-height:220px;">
+      ${gridLines}
+      ${areaPath ? `<path d="${areaPath}" fill="color-mix(in srgb,var(--accent2) 14%,transparent)"/>` : ''}
+      ${polylinePoints ? `<polyline points="${polylinePoints}" fill="none" stroke="var(--accent2)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+      ${pullRequestPoints ? `<polyline points="${pullRequestPoints}" fill="none" stroke="var(--success)" stroke-width="2.5" stroke-dasharray="6 4" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+      ${dots}${pullRequestDots}${labels}
+    </svg>
+  </div>`;
+}
+
+function commitsTabRenderStatsTable(commits, pullRequests, from, to, repositories = [], metric = commitsTabStatsMetric) {
+  const weeks = activityBuildWeeks(from, to);
+  const projectsAndRepos = new Map();
+  const peopleByName = new Map();
+  const ensureRepository = entry => {
+    const repositoryId = String(entry.repository?.id || entry.repository?.name || '');
+    const key = `${entry.project}::${repositoryId}`;
+    if (!projectsAndRepos.has(key)) {
+      projectsAndRepos.set(key, {
+        project: String(entry.project || ''),
+        repository: String(entry.repository?.name || '–'),
+        weeks: weeks.map(week => ({ week, commitCount: 0, pullRequestCount: 0, commitAuthors: new Set(), pullRequestAuthors: new Set() })),
+      });
+    }
+    return projectsAndRepos.get(key);
+  };
+  (repositories || []).forEach(ensureRepository);
+  const weekIndexForTimestamp = timestamp => weeks.findIndex(week => timestamp >= week.startTs && timestamp < week.endTs);
+  const addPerson = (entry, type, name, weekIndex) => {
+    const personName = String(name || '').trim().normalize('NFC');
+    if (!personName || weekIndex < 0) return;
+    if (!peopleByName.has(personName)) {
+      peopleByName.set(personName, {
+        name: personName,
+        commitCounts: new Array(weeks.length).fill(0),
+        pullRequestCounts: new Array(weeks.length).fill(0),
+        commitProjects: new Set(),
+        commitRepositories: new Set(),
+        pullRequestProjects: new Set(),
+        pullRequestRepositories: new Set(),
+      });
+    }
+    const person = peopleByName.get(personName);
+    const isPullRequest = type === 'PR';
+    (isPullRequest ? person.pullRequestCounts : person.commitCounts)[weekIndex] += 1;
+    (isPullRequest ? person.pullRequestProjects : person.commitProjects).add(String(entry.project || ''));
+    (isPullRequest ? person.pullRequestRepositories : person.commitRepositories).add(String(entry.repository?.name || '–'));
+  };
+
+  (commits || []).forEach(entry => {
+    const commit = entry.commit || {};
+    const timestamp = Date.parse(commit.author?.date || commit.committer?.date || '');
+    if (!Number.isFinite(timestamp) || timestamp < from.getTime() || timestamp > to.getTime()) return;
+    const weekIndex = weekIndexForTimestamp(timestamp);
+    if (weekIndex < 0) return;
+    const bucket = ensureRepository(entry).weeks[weekIndex];
+    bucket.commitCount += 1;
+    const authorName = String(commit.author?.name || commit.committer?.name || '').trim();
+    if (authorName) bucket.commitAuthors.add(authorName);
+    addPerson(entry, 'Commit', authorName, weekIndex);
+  });
+
+  (pullRequests || []).forEach(entry => {
+    const pullRequest = entry.pullRequest || {};
+    const timestamp = Date.parse(pullRequest.creationDate || '');
+    if (!Number.isFinite(timestamp) || timestamp < from.getTime() || timestamp > to.getTime()) return;
+    const weekIndex = weekIndexForTimestamp(timestamp);
+    if (weekIndex < 0) return;
+    const bucket = ensureRepository(entry).weeks[weekIndex];
+    bucket.pullRequestCount += 1;
+    const authorName = String(pullRequest.createdBy?.displayName || pullRequest.createdBy?.uniqueName || '').trim();
+    if (authorName) bucket.pullRequestAuthors.add(authorName);
+    addPerson(entry, 'PR', authorName, weekIndex);
+  });
+
+  const metricType = metric === 'prs' ? 'PR' : 'Commit';
+  const metricLabel = metric === 'prs' ? 'PRs' : 'Commits';
+  const WEEK_W = 84;
+  const orderedRepositories = [...projectsAndRepos.values()].filter(repository => !commitsTabStatsHideInactive || repository.weeks.some(week => (metric === 'prs' ? week.pullRequestCount : week.commitCount) > 0))
+    .sort((a, b) => a.project.localeCompare(b.project, 'sv-SE') || a.repository.localeCompare(b.repository, 'sv-SE'));
+  const repoGridStyle = `display:grid;grid-template-columns:180px 220px repeat(${weeks.length},${WEEK_W}px);min-width:${400 + weeks.length * WEEK_W}px;`;
+  const repoHeader = `<div style="${repoGridStyle}position:sticky;top:0;z-index:1;background:var(--surface2);border-bottom:2px solid var(--border);font-size:.7rem;font-family:'IBM Plex Mono',monospace;color:var(--muted);text-transform:uppercase;"><div style="padding:10px 8px;">Projekt</div><div style="padding:10px 8px;">Repository</div>${weeks.map(week => `<div title="Vecka ${week.week}, ${week.year}" style="padding:10px 4px;text-align:center;">v${week.week}</div>`).join('')}</div>`;
+  const repoRows = orderedRepositories.map(repository => {
+    const counts = repository.weeks.map(week => metric === 'prs' ? week.pullRequestCount : week.commitCount);
+    const values = [repository.project, repository.repository, ...counts];
+    return `<div style="${repoGridStyle}border-bottom:1px solid rgba(125,133,144,.12);font-size:.8rem;">${values.map((value, index) => `<div style="padding:9px 8px;${index >= 2 ? 'text-align:center;font-family:\'IBM Plex Mono\',monospace;' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'}">${escHtml(value)}</div>`).join('')}</div>`;
+  }).join('');
+  const people = [...peopleByName.values()].filter(person =>
+    (metric === 'prs' ? person.pullRequestCounts : person.commitCounts).some(count => count > 0)
+  ).sort((a, b) => a.name.localeCompare(b.name, 'sv-SE'));
+  const peopleGridStyle = `display:grid;grid-template-columns:400px repeat(${weeks.length},${WEEK_W}px) minmax(300px,1fr);min-width:${700 + weeks.length * WEEK_W}px;`;
+  const peopleHeader = `<div style="${peopleGridStyle}position:sticky;top:0;z-index:1;background:var(--surface2);border-bottom:2px solid var(--border);font-size:.7rem;font-family:'IBM Plex Mono',monospace;color:var(--muted);text-transform:uppercase;"><div style="padding:10px 8px;">${metricType === 'PR' ? 'PR-skapare' : 'Commit-författare'}</div>${weeks.map(week => `<div title="Vecka ${week.week}, ${week.year}" style="padding:10px 4px;text-align:center;">v${week.week}</div>`).join('')}<div style="padding:10px 8px;">Projekt | repos</div></div>`;
+  const peopleRows = people.map(person => {
+    const isPullRequest = metric === 'prs';
+    const counts = isPullRequest ? person.pullRequestCounts : person.commitCounts;
+    const projectNames = [...(isPullRequest ? person.pullRequestProjects : person.commitProjects)].filter(Boolean).sort((a, b) => a.localeCompare(b, 'sv-SE'));
+    const repositoryNames = [...(isPullRequest ? person.pullRequestRepositories : person.commitRepositories)].filter(Boolean).sort((a, b) => a.localeCompare(b, 'sv-SE'));
+    const projectRepositoryText = `${projectNames.join(', ')} | ${repositoryNames.join(', ')}`;
+    const values = [person.name, ...counts, projectRepositoryText];
+    return `<div style="${peopleGridStyle}border-bottom:1px solid rgba(125,133,144,.12);font-size:.8rem;">${values.map((value, index) => `<div style="padding:9px 8px;${index >= 1 && index <= weeks.length ? 'text-align:center;font-family:\'IBM Plex Mono\',monospace;' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'}">${escHtml(value)}</div>`).join('')}</div>`;
+  }).join('');
+  const selector = `<div style="display:flex;align-items:center;gap:8px;margin:6px 0 12px;color:var(--muted);font-size:.76rem;">Visa i tabellerna <div class="status-right-tabs" role="group" aria-label="Statsmått"><button type="button" class="status-right-tab-btn${metric === 'commits' ? ' active' : ''}" aria-pressed="${metric === 'commits'}" onclick="commitsTabSetStatsMetric('commits')">Commits</button><button type="button" class="status-right-tab-btn${metric === 'prs' ? ' active' : ''}" aria-pressed="${metric === 'prs'}" onclick="commitsTabSetStatsMetric('prs')">PRs</button></div></div>`;
+  const repositoryTable = `<section style="margin-bottom:20px;"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:8px;"><h3 style="font-size:.86rem;color:var(--text);margin:0;">${metricLabel} per projekt och repository</h3><label style="display:flex;align-items:center;gap:5px;font-size:.76rem;color:var(--muted);"><input type="checkbox" ${commitsTabStatsHideInactive ? 'checked' : ''} onchange="commitsTabStatsHideInactive=this.checked;renderCommitsTab()">Dölj inaktiva</label></div><div style="border:1px solid var(--border);border-radius:8px;overflow:auto;background:var(--surface);">${repoHeader}${repoRows || `<div style="padding:12px;color:var(--muted);">Inga repositories att visa.</div>`}</div></section>`;
+  const peopleTable = `<section><h3 style="font-size:.86rem;color:var(--text);margin:0 0 8px;">Personer per vecka</h3><div style="border:1px solid var(--border);border-radius:8px;overflow:auto;background:var(--surface);">${peopleHeader}${peopleRows || `<div style="padding:12px;color:var(--muted);">Inga personbidrag i intervallet.</div>`}</div></section>`;
+  const html = `${repositoryTable}${peopleTable}`;
+  return { html, selector, rowCount: orderedRepositories.length, repositoryCount: projectsAndRepos.size, peopleCount: people.length, weekCount: weeks.length };
+}
+
+async function renderCommitsTab() {
+  const wrap = document.getElementById('tableWrap');
+  if (!wrap) return;
+  const renderSeq = ++commitsTabRenderSeq;
+  commitsTabCurrentRows = [];
+  commitsTabCurrentErrors = [];
+  commitsTabCurrentView = commitsTabView;
+  if (!commitsTabFromDate) {
+    const from = new Date();
+    from.setDate(from.getDate() - 6);
+    commitsTabFromDate = activityFormatYmd(from);
+  }
+  if (!commitsTabToDate) commitsTabToDate = activityFormatYmd(new Date());
+  const from = normalizeDateInputValue(commitsTabFromDate) || new Date(Date.now() - 7 * 86400000);
+  const to = normalizeDateInputValue(commitsTabToDate, true) || new Date();
+  const fromDate = from.getTime() <= to.getTime() ? from : to;
+  const toDate = from.getTime() <= to.getTime() ? to : from;
+  const selectedProjectNames = [...new Set([...selectedProjects].map(key => String(key || '').split('::')[0].trim()).filter(Boolean))];
+  const projects = selectedProjectNames.length
+    ? selectedProjectNames
+    : [...new Set(allItems.map(item => workItemProject(item, '')).filter(Boolean))];
+
+  wrap.innerHTML = `<div style="height:100%;min-height:0;display:flex;flex-direction:column;">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;">
+      <label style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.78rem;font-family:'IBM Plex Mono',monospace;"><span>Från</span><input type="date" class="col-filter" value="${escHtml(commitsTabFromDate)}" onchange="commitsTabSetDate('from',this.value)"></label>
+      <label style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.78rem;font-family:'IBM Plex Mono',monospace;"><span>Till</span><input type="date" class="col-filter" value="${escHtml(commitsTabToDate)}" onchange="commitsTabSetDate('to',this.value)"></label>
+      <div class="status-right-tabs" role="tablist" aria-label="Commits-vy"${commitsTabView === 'linking' ? ' style="flex-wrap:wrap;max-width:100%;"' : ''}>
+        <button type="button" class="status-right-tab-btn${commitsTabView === 'commits' ? ' active' : ''}" id="commitsTabViewCommits" role="tab" aria-selected="${commitsTabView === 'commits'}" onclick="commitsTabSetView('commits')">Commits</button>
+        <button type="button" class="status-right-tab-btn${commitsTabView === 'prs' ? ' active' : ''}" id="commitsTabViewPrs" role="tab" aria-selected="${commitsTabView === 'prs'}" onclick="commitsTabSetView('prs')">PRs</button>
+        <button type="button" class="status-right-tab-btn${commitsTabView === 'stats' ? ' active' : ''}" id="commitsTabViewStats" role="tab" aria-selected="${commitsTabView === 'stats'}" onclick="commitsTabSetView('stats')">Stats</button>
+        <button type="button" class="status-right-tab-btn${commitsTabView === 'linking' ? ' active' : ''}" id="commitsTabViewLinking" role="tab" aria-selected="${commitsTabView === 'linking'}" onclick="commitsTabSetView('linking')">Ticket-länkning</button>
+      </div>
+      <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:.72rem;" onclick="commitsTabRefresh()" title="Uppdatera listan">↻</button>
+      ${commitsTabView !== 'stats' ? `<button id="commitsTabExportButton" class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:.72rem;white-space:nowrap;" onclick="commitsTabExportCsv()" disabled>${commitsTabView === 'linking' ? 'Exportera olänkade .csv' : 'Exportera .csv'}</button>` : ''}
+      <span id="commitsTabStatus" style="margin-left:auto;color:var(--muted);font-size:.76rem;">Läser Git-data…</span>
+    </div>
+    <div id="commitsTabTable" style="flex:1;min-height:0;overflow:auto;padding:12px 16px;"></div>
+  </div>`;
+
+  let result;
+  try {
+    if (commitsTabView === 'stats') {
+      const [commitResult, pullRequestResult] = await Promise.all([
+        commitsTabFetchFilteredCommits(projects, fromDate, toDate),
+        commitsTabFetchPullRequests(projects, fromDate, toDate),
+      ]);
+      const noiseResult = commitResult.filtered;
+      const repositories = [...new Map([...(commitResult.repositories || []), ...(pullRequestResult.repositories || [])]
+        .map(entry => [`${entry.project}::${entry.repository?.id || entry.repository?.name || ''}`, entry])).values()];
+      const statsTable = commitsTabRenderStatsTable(noiseResult.rows, pullRequestResult.rows, fromDate, toDate, repositories);
+      const statsOverview = commitsTabRenderStatsOverview(noiseResult.rows, pullRequestResult.rows, fromDate, toDate);
+      result = {
+        rows: noiseResult.rows,
+        errors: [...commitResult.errors, ...pullRequestResult.errors],
+        repositoryCount: Math.max(commitResult.repositoryCount, pullRequestResult.repositoryCount),
+        filteredCommitCount: noiseResult.rows.length,
+        rawCommitCount: commitResult.rows.length,
+        noiseCount: noiseResult.noiseCount,
+        pullRequestCount: pullRequestResult.rows.length,
+        statsTable,
+        statsOverview,
+      };
+    } else {
+      result = commitsTabView === 'prs'
+        ? await commitsTabFetchPullRequests(projects, fromDate, toDate)
+        : commitsTabView === 'linking'
+        ? await commitsTabFetchCommits(projects, fromDate, toDate)
+        : await commitsTabFetchFilteredCommits(projects, fromDate, toDate);
+    }
+  } catch (error) {
+    result = { rows: [], errors: [String(error?.message || error)], repositoryCount: 0 };
+  }
+  if (renderSeq !== commitsTabRenderSeq || activeTab !== 'commits') return;
+  const linkingAnalysis = commitsTabView === 'linking' ? commitsTabBuildLinkingAnalysis(result.rows) : null;
+  const noiseResult = commitsTabView === 'stats' || commitsTabView === 'linking'
+    ? { rows: result.rows, noiseCount: result.noiseCount || 0, noiseByReason: new Map() }
+    : commitsTabView !== 'prs'
+    ? result.filtered || commitsTabFilterNoise(result.rows)
+    : { rows: result.rows, noiseCount: 0, noiseByReason: new Map() };
+  const visibleRows = noiseResult.rows;
+  commitsTabCurrentRows = linkingAnalysis ? linkingAnalysis.unlinked : commitsTabView === 'stats' ? [] : visibleRows;
+  commitsTabCurrentErrors = result.errors;
+  const status = document.getElementById('commitsTabStatus');
+  if (status) {
+    if (commitsTabView === 'stats') {
+      const countStatus = `${result.repositoryCount} repos · ${result.filteredCommitCount} commits (${result.noiseCount} brus dolda) · ${result.pullRequestCount} PRs · ${result.statsTable?.rowCount || 0} repo-rader · ${result.statsTable?.peopleCount || 0} personer`;
+      status.textContent = result.errors.length ? `${result.errors.join(' · ')} · ${countStatus}` : countStatus;
+      status.title = status.textContent;
+    } else if (linkingAnalysis) {
+      const countStatus = `${linkingAnalysis.total.total} slutförda PR:er · ${linkingAnalysis.unlinked.length} olänkade`;
+      status.textContent = result.errors.length ? `${result.errors.join(' · ')} · ${countStatus}` : countStatus;
+      status.title = status.textContent;
+    } else if (commitsTabView === 'commits') {
+      const countStatus = `Visar ${visibleRows.length} av ${result.rows.length} commits (${noiseResult.noiseCount} brus dolda)`;
+      status.textContent = result.errors.length ? `${result.errors.join(' · ')} · ${countStatus}` : countStatus;
+      status.title = [...noiseResult.noiseByReason.entries()].map(([reason, count]) => `${reason}: ${count}`).join('\n') || status.textContent;
+    } else {
+      status.textContent = result.errors.length
+        ? result.errors.join(' · ')
+        : `${result.repositoryCount} Git-repon · ${result.rows.length} ${commitsTabView === 'prs' ? 'PRs' : 'commits'}`;
+      status.title = status.textContent;
+    }
+    status.style.color = result.errors.length ? 'var(--danger)' : 'var(--muted)';
+  }
+  const exportButton = document.getElementById('commitsTabExportButton');
+  if (exportButton) exportButton.disabled = !commitsTabCurrentRows.length || result.errors.length > 0;
+  const table = document.getElementById('commitsTabTable');
+  if (!table) return;
+  if (linkingAnalysis) {
+    table.innerHTML = commitsTabRenderLinking(linkingAnalysis);
+    return;
+  }
+  if (commitsTabView === 'stats') {
+    if (!result.statsTable?.repositoryCount) {
+      table.innerHTML = `<div style="padding:16px;color:${result.errors.length ? 'var(--danger)' : 'var(--muted)'};">${result.errors.length ? 'Kunde inte läsa Git-statistik.' : 'Inga commits eller PRs i valt datumintervall.'}</div>`;
+      return;
+    }
+    table.innerHTML = `${result.statsTable.selector}${result.statsOverview || ''}${result.statsTable.html}`;
+    return;
+  }
+  if (!visibleRows.length) {
+    table.innerHTML = `<div style="padding:16px;color:${result.errors.length ? 'var(--danger)' : 'var(--muted)'};">${result.errors.length ? `Kunde inte läsa ${commitsTabView === 'prs' ? 'PRs' : 'commits'} från Git.` : `Inga ${commitsTabView === 'prs' ? 'PRs' : 'commits'} i valt datumintervall.`}</div>`;
+    return;
+  }
+  if (commitsTabView === 'prs') {
+    table.innerHTML = commitsTabRenderPrTable(visibleRows);
+    return;
+  }
+  const headers = ['Datum', 'Projekt', 'Repository', 'Commit', 'Författare', 'Work items', 'Ticket', 'Ticket-källa', 'Meddelande'];
+  const gridStyle = 'display:grid;grid-template-columns:160px 150px 180px 120px 190px 180px 110px 130px minmax(320px,1fr);min-width:1540px;';
+  const header = `<div style="${gridStyle}position:sticky;top:0;z-index:1;background:var(--surface2);border-bottom:2px solid var(--border);font-size:.7rem;font-family:'IBM Plex Mono',monospace;color:var(--muted);text-transform:uppercase;">${headers.map(label => `<div style="padding:10px 8px;">${label}</div>`).join('')}</div>`;
+  const rows = visibleRows.map(entry => {
+    const commit = entry.commit || {};
+    const author = commit.author || commit.committer || {};
+    const dateText = author.date || commit.committer?.date || '';
+    const date = Date.parse(dateText);
+    const displayDate = Number.isFinite(date) ? new Date(date).toLocaleString('sv-SE') : '–';
+    const commitId = String(commit.commitId || '');
+    const shortId = commitId.slice(0, 8) || '–';
+    const commitUrl = `https://dev.azure.com/${ORG}/${encodeURIComponent(entry.project)}/_git/${encodeURIComponent(entry.repository?.name || '')}/commit/${encodeURIComponent(commitId)}`;
+    const workItemsHtml = (commit.workItems || []).map(reference => {
+      const workItemId = Number(reference?.id || String(reference?.url || '').match(/workItems\/(\d+)/i)?.[1] || 0);
+      if (!workItemId) return '';
+      const workItemUrl = `https://dev.azure.com/${ORG}/${encodeURIComponent(entry.project)}/_workitems/edit/${workItemId}`;
+      return `<a href="${escHtml(workItemUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent2);text-decoration:none;margin-right:6px;">#${workItemId}</a>`;
+    }).join('') || '–';
+    const ticketInfo = commitsTabTicketInfo(commit);
+    const rowValues = [
+      displayDate,
+      entry.project,
+      entry.repository?.name || '–',
+      `<a href="${escHtml(commitUrl)}" target="_blank" rel="noopener noreferrer" title="${escHtml(commitId)}" style="font-family:'IBM Plex Mono',monospace;color:var(--accent2);text-decoration:none;">${escHtml(shortId)}</a>`,
+      author.name || '–',
+      workItemsHtml,
+      ticketInfo.ids.join(';') || '–',
+      ticketInfo.source || '–',
+      commit.comment || '–',
+    ];
+    return `<div style="${gridStyle}border-bottom:1px solid rgba(125,133,144,.12);font-size:.8rem;">${rowValues.map((value, index) => `<div style="padding:9px 8px;${index === 8 ? 'white-space:pre-wrap;overflow-wrap:anywhere;' : 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'}">${index === 3 || index === 5 ? value : escHtml(value)}</div>`).join('')}</div>`;
+  }).join('');
+  table.innerHTML = `<div style="border:1px solid var(--border);border-radius:8px;overflow:auto;background:var(--surface);"><div style="min-width:1540px;">${header}${rows}</div></div>`;
+}
+
+function activityVisibleEpics(items = allItems, includeCompleted = showCompletedEpics) {
+  return getEpicItems(items).filter(epic => {
+    const isCompleted = EXCLUDED_STATES.some(state => workItemStateLower(epic).includes(state));
+    if (!isCompleted) return true;
+    if (!includeCompleted) return false;
+    const changedAt = Date.parse(epic?.fields?.['System.ChangedDate'] || '');
+    return Number.isFinite(changedAt) && (Date.now() - changedAt) / 86400000 <= 180;
+  });
+}
+
+async function activityFetchEpicTicketRevisions(epics) {
+  const epicIds = new Set(epics.map(epic => Number(epic.id)));
+  const itemById = new Map(allItems.map(item => [Number(item?.id || 0), item]));
+  const ticketRows = allItems.filter(statusEpicFilterTypeAllowed).map(item => {
+    let parentId = Number(workItemParentId(item) || 0);
+    let epic = null;
+    for (let depth = 0; parentId && depth < 10; depth += 1) {
+      if (epicIds.has(parentId)) {
+        epic = itemById.get(parentId) || null;
+        break;
+      }
+      parentId = Number(workItemParentId(itemById.get(parentId)) || 0);
+    }
+    return epic ? { item, epic } : null;
+  }).filter(Boolean);
+
+  let nextIndex = 0;
+  const revisionResults = new Array(ticketRows.length);
+  const workerCount = Math.min(8, ticketRows.length);
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (nextIndex < ticketRows.length) {
+      const index = nextIndex++;
+      const row = ticketRows[index];
+      try {
+        revisionResults[index] = { ...row, revisions: await activityFetchRevisions(row.item) };
+      } catch (error) {
+        debugWarn('activityFetchEpicTicketRevisions', error, { itemId: row.item.id, project: workItemProject(row.item, '') });
+        revisionResults[index] = { ...row, revisions: [], error: String(error?.message || error) };
+      }
+    }
+  }));
+
+  return revisionResults.filter(Boolean);
+}
+
+let portfolioActiveEpicsFromDate = '';
+let portfolioActiveEpicsToDate = '';
+let portfolioActiveEpicsRenderSeq = 0;
+
+function portfolioActiveEpicsSetDate(field, value) {
+  if (field === 'from') portfolioActiveEpicsFromDate = String(value || '').trim();
+  else portfolioActiveEpicsToDate = String(value || '').trim();
+  renderPortfolioActiveEpics();
+}
+
+function portfolioActiveEpicsOverviewHtml(rows) {
+  return `<style>
+    .portfolio-epic-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;row-gap:26px;padding:20px 16px 30px;}
+    .portfolio-epic-summary{min-width:0;}
+    .portfolio-epic-summary header{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 12px;padding:0 0 8px;border-bottom:1px solid var(--border);background:none;}
+    .portfolio-epic-summary h3{flex:1 1 180px;min-width:0;margin:0;font-size:1.04rem;line-height:1.35;overflow-wrap:anywhere;}
+    .portfolio-epic-summary h3 a{color:var(--text);text-decoration:none;}
+    .portfolio-epic-summary h3 a:hover{text-decoration:underline;}
+    .portfolio-epic-labels{display:flex;flex-wrap:wrap;gap:6px;max-width:100%;}
+    .portfolio-epic-labels span{max-width:100%;white-space:normal;overflow-wrap:anywhere;border-radius:4px;padding:3px 8px;font-size:.7rem;}
+    .portfolio-epic-area{background:var(--surface2);color:var(--muted);}
+    .portfolio-epic-description{margin:10px 0 18px;font-size:.82rem;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere;}
+    .portfolio-epic-meta{margin:0;font-size:.76rem;line-height:1.5;overflow-wrap:anywhere;}
+    .portfolio-epic-list-heading{margin:0;padding:12px 16px;border-top:1px solid var(--border);font-size:.9rem;}
+    @media(max-width:800px){.portfolio-epic-overview{grid-template-columns:minmax(0,1fr);row-gap:24px;}}
+  </style><section class="portfolio-epic-overview" aria-label="Översikt aktiva epics">${rows.map(({ item }) => {
+    const fields = item.fields || {};
+    const state = workItemState(item);
+    const area = String(fields[AFFARSOM_FIELD_CONST] || '').trim();
+    const description = htmlToPlainText(fields['System.Description'] || '');
+    const rawHours = fields[PRIO_TIME_SAVE_INT_FIELD];
+    const hours = rawHours == null || rawHours === '' ? null : Number(rawHours);
+    const savings = Number.isFinite(hours) ? `${hours.toLocaleString('sv-SE')} h/år` : htmlToPlainText(fields[PRIO_TIME_SAVE_TEXT_FIELD] || '') || 'Ej angivet';
+    const milestone = String(fields['Custom.Milestone'] || '').trim();
+    const targetTs = Date.parse(fields['Microsoft.VSTS.Scheduling.TargetDate'] || '');
+    const delivery = [milestone, Number.isFinite(targetTs) ? new Date(targetTs).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' }) : ''].filter(Boolean).join(' · ') || 'Ej angivet';
+    const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(workItemProject(item, ''))}/_workitems/edit/${Number(item.id)}`;
+    return `<article class="portfolio-epic-summary" data-portfolio-summary-id="${Number(item.id)}">
+      <header><h3><a href="${escHtml(url)}" target="_blank" rel="noopener">${escHtml(fields['System.Title'] || `#${item.id}`)}</a></h3><div class="portfolio-epic-labels">${area ? `<span class="portfolio-epic-area">${escHtml(area)}</span>` : ''}<span class="badge ${stateBadgeClass(state)}">${escHtml(state)}</span></div></header>
+      <p class="portfolio-epic-description">${escHtml(description || 'Beskrivning saknas.')}</p>
+      <p class="portfolio-epic-meta"><strong>Estimerade frigjorda timmar:</strong> ${escHtml(savings)}<br><strong>Planerad leverans:</strong> ${escHtml(delivery)}</p>
+    </article>`;
+  }).join('')}</section>`;
+}
+
+async function renderPortfolioActiveEpics() {
+  const wrap = document.getElementById('tableWrap');
+  if (!wrap) return;
+  const renderSeq = ++portfolioActiveEpicsRenderSeq;
+  if (!portfolioActiveEpicsToDate) portfolioActiveEpicsToDate = activityFormatYmd(new Date());
+  if (!portfolioActiveEpicsFromDate) {
+    const start = new Date();
+    start.setDate(start.getDate() - 29);
+    portfolioActiveEpicsFromDate = activityFormatYmd(start);
+  }
+  const first = normalizeDateInputValue(portfolioActiveEpicsFromDate) || normalizeDateInputValue(portfolioActiveEpicsToDate) || new Date();
+  const last = normalizeDateInputValue(portfolioActiveEpicsToDate, true) || new Date();
+  const from = first.getTime() <= last.getTime() ? first : normalizeDateInputValue(activityFormatYmd(last));
+  const to = first.getTime() <= last.getTime() ? last : normalizeDateInputValue(activityFormatYmd(first), true);
+  wrap.innerHTML = `<div style="height:100%;min-height:0;display:flex;flex-direction:column;">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--border);">
+      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Från<input type="date" class="col-filter" value="${escHtml(portfolioActiveEpicsFromDate)}" onchange="portfolioActiveEpicsSetDate('from',this.value)"></label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Till<input type="date" class="col-filter" value="${escHtml(portfolioActiveEpicsToDate)}" onchange="portfolioActiveEpicsSetDate('to',this.value)"></label>
+      <span id="portfolioActiveEpicsStatus" role="status" style="font-size:.76rem;color:var(--muted);">Läser ticketaktivitet…</span>
+    </div><div id="portfolioActiveEpicsList" style="flex:1;min-height:0;overflow:auto;"></div>
+  </div>`;
+  const epics = activityVisibleEpics(allItems, true).filter(epic => !workItemStateLower(epic).includes('archived'));
+  try {
+    const results = await activityFetchEpicTicketRevisions(epics);
+    if (renderSeq !== portfolioActiveEpicsRenderSeq || activeTab !== 'aktiva-epics') return;
+    const activeEpics = new Map();
+    results.forEach(result => {
+      const transitions = activityTransitionsInRange(result.revisions, from, to);
+      if (!transitions.length) return;
+      const epicId = Number(result.epic.id);
+      if (!activeEpics.has(epicId)) activeEpics.set(epicId, { item: result.epic, tickets: new Set(), latest: 0 });
+      const row = activeEpics.get(epicId);
+      row.tickets.add(Number(result.item.id));
+      row.latest = Math.max(row.latest, ...transitions.map(event => event.ts));
+    });
+    const rows = [...activeEpics.values()].sort((firstRow, secondRow) => secondRow.latest - firstRow.latest || Number(firstRow.item.id) - Number(secondRow.item.id));
+    const failed = results.filter(result => result.error).length;
+    const status = document.getElementById('portfolioActiveEpicsStatus');
+    status.textContent = `${rows.length} aktiva epics${failed ? ` · Aktivitet kunde inte läsas för ${failed} tickets; listan kan vara ofullständig.` : ''}`;
+    status.style.color = failed ? 'var(--danger)' : 'var(--muted)';
+    const list = document.getElementById('portfolioActiveEpicsList');
+    if (!rows.length) {
+      list.innerHTML = `<div style="padding:20px;color:var(--muted);">${allItems.length ? 'Inga epics med aktiva tickets i valt datumintervall.' : 'Hämta data för att visa aktiva epics.'}</div>`;
+      return;
+    }
+    list.innerHTML = `${portfolioActiveEpicsOverviewHtml(rows)}<h3 class="portfolio-epic-list-heading">Aktiva epics · lista</h3><div style="overflow-x:auto;"><table style="width:100%;min-width:760px;border-collapse:collapse;font-size:.82rem;"><thead><tr>${['ID', 'Projekt', 'Epic', 'State', 'Aktiva tickets', 'Senast aktivitet'].map(label => `<th scope="col" style="padding:10px 12px;text-align:left;">${label}</th>`).join('')}</tr></thead><tbody>${rows.map(row => {
+      const item = row.item;
+      const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(workItemProject(item, ''))}/_workitems/edit/${Number(item.id)}`;
+      return `<tr data-portfolio-epic-id="${Number(item.id)}"><td style="padding:10px 12px;">#${Number(item.id)}</td><td style="padding:10px 12px;">${escHtml(workItemProject(item, ''))}</td><td style="padding:10px 12px;overflow-wrap:anywhere;"><a href="${escHtml(url)}" target="_blank" rel="noopener">${escHtml(item.fields?.['System.Title'] || '')}</a></td><td style="padding:10px 12px;">${escHtml(workItemState(item))}</td><td style="padding:10px 12px;">${row.tickets.size}</td><td style="padding:10px 12px;white-space:nowrap;">${new Date(row.latest).toLocaleDateString('sv-SE')}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
+  } catch (error) {
+    if (renderSeq !== portfolioActiveEpicsRenderSeq || activeTab !== 'aktiva-epics') return;
+    document.getElementById('portfolioActiveEpicsStatus').textContent = 'Kunde inte läsa aktiva epics.';
+    document.getElementById('portfolioActiveEpicsList').innerHTML = `<div style="padding:20px;color:var(--danger);" role="alert">${escHtml(String(error?.message || error))}</div>`;
+  }
+}
+
+async function activityDownloadActiveCsv() {
+  const { from, to } = activitySelectedDateRange();
+  const epics = activityVisibleEpics();
+  const epicIds = new Set(epics.map(epic => Number(epic.id)));
+  const itemById = new Map(allItems.map(item => [Number(item?.id || 0), item]));
+  const revisionResults = await activityFetchEpicTicketRevisions(epics);
+  const exportEventsByItemId = activityAggregateEvents(revisionResults);
+  const recentEpicIds = activityHideInactive
+    ? new Set(epics.filter(epic => activityHasRecentActivity(exportEventsByItemId.get(Number(epic.id)), Date.now())).map(epic => Number(epic.id)))
+    : epicIds;
+  const csvEscape = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const headers = ['ID', 'Projekt', 'Affärsområde', 'Epic ID', 'Epic', 'Titel', 'Description', 'Sparade timmar (h/år)', 'Typ', 'State', 'Roadmap', 'Sprint', 'Aktivitet', 'Senast aktivitet', 'URL'];
+  const exportItems = new Map();
+  revisionResults.filter(Boolean).forEach(result => {
+    if (!recentEpicIds.has(Number(result.epic.id))) return;
+    if (activityExportExcludedIds.has(Number(result.item.id))) return;
+    const transitions = activityTransitionsInRange(result.revisions, from, to);
+    if (transitions.length) exportItems.set(Number(result.item.id), { ...result, transitions });
+  });
+  const activeEpicIds = new Set([...exportItems.values()].map(result => Number(result.epic.id)));
+  revisionResults.filter(Boolean).forEach(result => {
+    if (!activeEpicIds.has(Number(result.epic.id)) || activityExportExcludedIds.has(Number(result.item.id))) return;
+    exportItems.set(Number(result.item.id), { ...result, transitions: activityTransitionsInRange(result.revisions, from, to) });
+  });
+  [...exportItems.values()].forEach(result => {
+    const seen = new Set([Number(result.item.id)]);
+    let parentId = Number(workItemParentId(result.item) || 0);
+    while (parentId && !seen.has(parentId)) {
+      seen.add(parentId);
+      const parent = itemById.get(parentId);
+      if (!parent) break;
+      if (['Feature', 'Epic'].includes(workItemType(parent)) && !exportItems.has(parentId)) {
+        exportItems.set(parentId, { item: parent, epic: workItemType(parent) === 'Epic' ? parent : result.epic, transitions: [] });
+      }
+      parentId = Number(workItemParentId(parent) || 0);
+    }
+  });
+  const rows = [...exportItems.values()].filter(result => !activityExportExcludedIds.has(Number(result.item.id))).map(result => {
+    const transitions = result.transitions;
+    const item = result.item;
+    const project = workItemProject(item, '');
+    const iterationPath = String(item?.fields?.['System.IterationPath'] || '').trim();
+    const iteration = iterationPath ? sprintColumnMetaForPath(iterationPath).name || iterationPath.split('\\').pop() : '';
+    const activity = transitions.map(event => `${new Date(event.ts).toLocaleDateString('sv-SE')} ${event.state}`).join(' | ');
+    const lastActivity = transitions[transitions.length - 1];
+    const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_workitems/edit/${item.id}`;
+    return [
+      item.id,
+      project,
+      item?.fields?.[AFFARSOM_FIELD_CONST] || '',
+      result.epic.id,
+      result.epic?.fields?.['System.Title'] || '',
+      item?.fields?.['System.Title'] || '',
+      htmlToPlainText(item?.fields?.['System.Description'] || ''),
+      item?.fields?.[PRIO_TIME_SAVE_INT_FIELD] ?? '',
+      workItemType(item),
+      workItemState(item),
+      roadmapValue(item, ''),
+      iteration,
+      activity,
+      lastActivity ? new Date(lastActivity.ts).toLocaleDateString('sv-SE') : '',
+      url,
+    ].map(csvEscape).join(',');
+  });
+  const csv = ['\uFEFF' + headers.map(csvEscape).join(','), ...rows].join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = `aktiva_tickets_${activityTabFromDate || 'fran'}_${activityTabToDate || 'till'}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+  if (!rows.length) showToast('Inga aktiva tickets i valt datumintervall.');
+}
+
+async function activityFetchRevisions(item) {
+  const itemId = Number(item?.id || 0);
+  const project = workItemProject(item, '');
+  const cacheKey = `${project || ''}::${itemId}`;
+  if (statusRevisionCache.has(cacheKey)) return statusRevisionCache.get(cacheKey);
+  if (activityRevisionInFlight.has(cacheKey)) return activityRevisionInFlight.get(cacheKey);
+  const request = statusFetchWorkItemRevisions(itemId, project);
+  activityRevisionInFlight.set(cacheKey, request);
+  try {
+    return await request;
+  } finally {
+    if (activityRevisionInFlight.get(cacheKey) === request) activityRevisionInFlight.delete(cacheKey);
+  }
+}
+
+function activityStateTransitions(revisions) {
+  const points = (revisions || []).map((revision, index) => {
+    const state = String(kanbanRevisionFieldValue(revision?.fields?.['System.State']) || '').trim();
+    const changedAt = String(
+      revision?.revisedDate
+      || kanbanRevisionFieldValue(revision?.fields?.['System.ChangedDate'])
+      || revision?.changedDate
+      || ''
+    ).trim();
+    const ts = Date.parse(changedAt);
+    if (!state || !Number.isFinite(ts)) return null;
+    const revisionNumber = Number(revision?.rev || revision?.revisionNumber || 0);
+    return { state, ts, revisionNumber, index };
+  }).filter(Boolean).sort((a, b) => {
+    if (a.ts !== b.ts) return a.ts - b.ts;
+    if (a.revisionNumber !== b.revisionNumber) return a.revisionNumber - b.revisionNumber;
+    return a.index - b.index;
+  });
+
+  const transitions = [];
+  for (let index = 1; index < points.length; index += 1) {
+    const point = points[index];
+    const previous = points[index - 1];
+    const stateKey = point.state.toLowerCase();
+    if (stateKey === previous.state.toLowerCase()) continue;
+    transitions.push({
+      state: point.state,
+      ts: point.ts,
+      isQualifying: ['in progress', 'in production', 'completed'].includes(stateKey),
+      isDone: stateKey === 'in production' || stateKey === 'completed',
+    });
+  }
+  return transitions;
+}
+
+function activityTransitionsInRange(revisions, from, to) {
+  return activityStateTransitions(revisions)
+    .filter(transition => transition.isQualifying && transition.ts >= from.getTime() && transition.ts <= to.getTime())
+    .map(transition => ({
+      ...transition,
+      color: transition.state.toLowerCase() === 'in progress' ? '#f0c040' : '#6bdb78',
+    }));
+}
+
+function activityAggregateEvents(revisionResults) {
+  const eventsByItemId = new Map();
+  const itemById = new Map(allItems.map(item => [Number(item?.id || 0), item]));
+  revisionResults.forEach(result => {
+    const sourceItemId = Number(result.item?.id || 0);
+    const events = activityStateTransitions(result.revisions).map(event => ({
+      ...event,
+      sourceItemId,
+    }));
+    if (!events.length) return;
+    let current = result.item;
+    for (let depth = 0; current && depth < 10; depth += 1) {
+      const currentId = Number(current.id || 0);
+      if (!eventsByItemId.has(currentId)) eventsByItemId.set(currentId, []);
+      eventsByItemId.get(currentId).push(...events);
+      current = itemById.get(Number(workItemParentId(current) || 0));
+    }
+  });
+  return eventsByItemId;
+}
+
+function activityHasRecentActivity(events, nowTs) {
+  const latestTs = (events || []).filter(event => event.isQualifying)
+    .reduce((latest, event) => Math.max(latest, event.ts), 0);
+  return latestTs > 0 && nowTs - latestTs < 14 * 86400000;
+}
+
+function activityBuildCompletionByItemId(roots, weeks, revisionResults, items = allItems, rangeEndTs = Date.now()) {
+  const childrenByParent = new Map();
+  const historyByItemId = new Map();
+  (items || []).forEach(item => {
+    const parentId = Number(workItemParentId(item) || 0);
+    if (parentId) {
+      if (!childrenByParent.has(parentId)) childrenByParent.set(parentId, []);
+      childrenByParent.get(parentId).push(item);
+    }
+  });
+  (revisionResults || []).forEach(result => {
+    const history = (result.revisions || []).map((revision, index) => {
+      const state = String(kanbanRevisionFieldValue(revision?.fields?.['System.State']) || '').trim();
+      const changedAt = String(
+        revision?.revisedDate
+        || kanbanRevisionFieldValue(revision?.fields?.['System.ChangedDate'])
+        || revision?.changedDate
+        || ''
+      ).trim();
+      const ts = Date.parse(changedAt);
+      if (!state || !Number.isFinite(ts)) return null;
+      const revisionNumber = Number(revision?.rev || revision?.revisionNumber || 0);
+      return { state, ts, revisionNumber, index };
+    }).filter(Boolean).sort((a, b) => {
+      if (a.ts !== b.ts) return a.ts - b.ts;
+      if (a.revisionNumber !== b.revisionNumber) return a.revisionNumber - b.revisionNumber;
+      return a.index - b.index;
+    });
+    historyByItemId.set(Number(result.item?.id || 0), history);
+  });
+
+  const completionByItemId = new Map();
+  (roots || []).forEach(root => {
+    const seen = new Set([Number(root?.id || 0)]);
+    const queue = [...(childrenByParent.get(Number(root?.id || 0)) || [])];
+    const ticketItems = [];
+    while (queue.length) {
+      const item = queue.shift();
+      const itemId = Number(item?.id || 0);
+      if (!itemId || seen.has(itemId)) continue;
+      seen.add(itemId);
+      if (statusEpicFilterTypeAllowed(item)) ticketItems.push(item);
+      queue.push(...(childrenByParent.get(itemId) || []));
+    }
+    completionByItemId.set(Number(root.id), weeks.map(week => {
+      const asOfTs = Math.min(week.endTs - 1, rangeEndTs, Date.now());
+      let done = 0;
+      ticketItems.forEach(item => {
+        const history = historyByItemId.get(Number(item.id)) || [];
+        let state = '';
+        for (const point of history) {
+          if (point.ts > asOfTs) break;
+          state = point.state;
+        }
+        if (statusLaneKeyForState(state) === 'done') done += 1;
+      });
+      const total = ticketItems.length;
+      return { total, done, percent: total ? Math.round((done / total) * 100) : 0 };
+    }));
+  });
+  return completionByItemId;
+}
+
+function activityBuildStoryCompletionByEpicId(epics, items = allItems) {
+  const childrenByParent = new Map();
+  (items || []).forEach(item => {
+    const parentId = Number(workItemParentId(item) || 0);
+    if (!parentId) return;
+    if (!childrenByParent.has(parentId)) childrenByParent.set(parentId, []);
+    childrenByParent.get(parentId).push(item);
+  });
+  const completionByEpicId = new Map();
+  (epics || []).forEach(epic => {
+    const seen = new Set([Number(epic.id)]);
+    const queue = [...(childrenByParent.get(Number(epic.id)) || [])];
+    let total = isWorkItemType(epic, WI_TYPE_STORY) ? 1 : 0;
+    let done = total && statusLaneKeyForState(workItemState(epic)) === 'done' ? 1 : 0;
+    while (queue.length) {
+      const item = queue.shift();
+      const itemId = Number(item?.id || 0);
+      if (!itemId || seen.has(itemId)) continue;
+      seen.add(itemId);
+      if (isWorkItemType(item, WI_TYPE_STORY)) {
+        total += 1;
+        if (statusLaneKeyForState(workItemState(item)) === 'done') done += 1;
+      }
+      queue.push(...(childrenByParent.get(itemId) || []));
+    }
+    completionByEpicId.set(Number(epic.id), { total, done });
+  });
+  return completionByEpicId;
+}
+
+function activityListRowsHtml(rows, features, stories) {
+  const LIST_W = 700;
+  const TITLE_W = 330;
+  const STATE_W = 110;
+  const ROADMAP_W = 105;
+  const SPRINT_W = LIST_W - TITLE_W - STATE_W - ROADMAP_W;
+  const ROW_H = 38;
+  const GROUP_H = 30;
+  return (rows || []).map(row => {
+    if (row.type === 'group') {
+      return `<div style="height:${GROUP_H}px;display:flex;align-items:center;background:var(--surface);border-bottom:1px solid var(--border);box-sizing:border-box;">${hierarchyGroupRowLeadHtml(row.label, { width: `${LIST_W}px`, height: GROUP_H, borderRight: 'none', prefix: '▸ ' })}</div>`;
+    }
+    const item = row.item;
+    const state = workItemState(item) || '–';
+    const roadmap = roadmapValue(item, '–') || '–';
+    const iterationPath = String(item?.fields?.['System.IterationPath'] || '').trim();
+    const iterationMeta = iterationPath ? sprintColumnMetaForPath(iterationPath) : null;
+    const sprint = iterationPath ? (iterationMeta?.name || iterationPath.split('\\').pop()) : '–';
+    const cell = (value, width) => `<div title="${escHtml(value)}" style="width:${width}px;flex-shrink:0;box-sizing:border-box;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:.72rem;color:${value === '–' ? 'var(--muted)' : 'var(--text)'};height:${ROW_H}px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid rgba(125,133,144,.08);">${escHtml(value)}</div>`;
+    return `<div style="height:${ROW_H}px;display:flex;align-items:center;box-sizing:border-box;">
+      ${hierarchyListCellHtml(item, {
+        type: row.type,
+        width: `${TITLE_W}px`,
+        height: ROW_H,
+        borderRight: 'none',
+        rowExtraStyle: 'border-bottom:1px solid rgba(125,133,144,.08);overflow:hidden;',
+        hasChildren: hierarchyRowHasChildren(item, row.type, features, stories),
+      })}
+      ${cell(state, STATE_W)}${cell(roadmap, ROADMAP_W)}${cell(sprint, SPRINT_W)}
+    </div>`;
+  }).join('');
+}
+
+function activityFeatureForWorkItemId(itemId, featureIds, itemById) {
+  let current = itemById.get(Number(itemId)) || null;
+  for (let depth = 0; current && depth < 10; depth += 1) {
+    const currentId = Number(current.id || 0);
+    if (featureIds.has(currentId)) return currentId;
+    current = itemById.get(Number(workItemParentId(current) || 0)) || null;
+  }
+  return null;
+}
+
+function activityGitParentId(item) {
+  const parentId = Number(workItemParentId(item) || 0);
+  if (parentId) return parentId;
+  const parentRelation = (item?.relations || []).find(relation => relation.rel === 'System.LinkTypes.Hierarchy-Reverse');
+  return Number(String(parentRelation?.url || '').match(/\/workItems\/(\d+)(?:[/?#]|$)/i)?.[1] || 0);
+}
+
+async function activityFetchLinkedWorkItemAncestors(entries, itemById) {
+  const errors = [];
+  let pendingIds = new Set();
+  (entries || []).flatMap(entry => entry.workItemIds || []).forEach(itemId => {
+    let currentId = Number(itemId);
+    for (let depth = 0; currentId && depth < 10; depth += 1) {
+      const item = itemById.get(currentId);
+      if (!item) {
+        pendingIds.add(currentId);
+        break;
+      }
+      const parentId = activityGitParentId(item);
+      if (!parentId && !['Feature', 'Epic'].includes(item.fields?.['System.WorkItemType'])) {
+        pendingIds.add(currentId);
+        break;
+      }
+      currentId = parentId;
+    }
+  });
+  const batchUrl = `https://dev.azure.com/${ORG}/_apis/wit/workitemsbatch?api-version=7.1`;
+
+  for (let depth = 0; pendingIds.size && depth < 10; depth += 1) {
+    const ids = [...pendingIds];
+    pendingIds = new Set();
+    for (let start = 0; start < ids.length; start += 200) {
+      const batch = ids.slice(start, start + 200);
+      try {
+        const response = await apiPost(batchUrl, { ids: batch, '$expand': 'Relations', errorPolicy: 'Omit' });
+        if (!response.ok) {
+          let detail = '';
+          try { detail = String(await response.text() || '').replace(/\s+/g, ' ').trim().slice(0, 180); } catch (_) {}
+          throw new Error(`HTTP ${response.status}${detail ? ` - ${detail}` : ''}`);
+        }
+        const data = await response.json();
+        const returnedIds = new Set();
+        (data?.value || []).forEach(item => {
+          const itemId = Number(item?.id || item?.fields?.['System.Id'] || 0);
+          if (!itemId) return;
+          returnedIds.add(itemId);
+          itemById.set(itemId, item);
+          const parentId = activityGitParentId(item);
+          if (parentId && !itemById.has(parentId)) pendingIds.add(parentId);
+        });
+        const missingIds = batch.filter(id => !returnedIds.has(id));
+        if (missingIds.length) errors.push(`Work items ${missingIds.slice(0, 10).map(id => `#${id}`).join(', ')}${missingIds.length > 10 ? ', …' : ''} returnerades inte av Azure DevOps. Kontrollera att de finns och att PAT-användaren har åtkomst samt Work Items (Read). Featurekopplingarna är ofullständiga.`);
+      } catch (error) {
+        errors.push(`Work-item-länkar: ${error?.message || error}`);
+      }
+    }
+  }
+  return errors;
+}
+
+function activityBuildWeeks(from, to) {
+  const start = new Date(Date.UTC(from.getFullYear(), from.getMonth(), from.getDate()));
+  start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+  const end = new Date(Date.UTC(to.getFullYear(), to.getMonth(), to.getDate()));
+  end.setUTCDate(end.getUTCDate() - ((end.getUTCDay() + 6) % 7));
+  const weeks = [];
+  for (const cursor = new Date(start); cursor <= end; cursor.setUTCDate(cursor.getUTCDate() + 7)) {
+    const thursday = new Date(cursor);
+    thursday.setUTCDate(thursday.getUTCDate() + 3);
+    const year = thursday.getUTCFullYear();
+    const firstThursday = new Date(Date.UTC(year, 0, 4));
+    firstThursday.setUTCDate(firstThursday.getUTCDate() - ((firstThursday.getUTCDay() + 6) % 7) + 3);
+    const week = 1 + Math.round((thursday.getTime() - firstThursday.getTime()) / (7 * 86400000));
+    weeks.push({ startTs: cursor.getTime(), endTs: cursor.getTime() + 7 * 86400000, week, year });
+  }
+  return weeks;
+}
+
+function activityHeatmapCellsHtml(row, events, weeklyCompletion, weeks) {
+  const ROW_H = 38;
+  const WEEK_W = 86;
+  const columnBase = 'flex-shrink:0;box-sizing:border-box;border-right:1px solid rgba(125,133,144,.08);';
+    const color = row.type === 'epic' ? ACTIVITY_EPIC_HEAT_COLOR : ACTIVITY_FEATURE_HEAT_COLOR;
+    return weeks.map(week => {
+      const weekEvents = events.filter(event => event.ts >= week.startTs && event.ts < week.endTs);
+      const count = weekEvents.filter(event => event.isQualifying).length;
+      const completion = weeklyCompletion[weeks.indexOf(week)] || { total: 0, done: 0, percent: 0 };
+      const strength = count >= 6 ? 82 : count >= 3 ? 55 : count > 0 ? 28 : 0;
+      const background = strength
+        ? `color-mix(in srgb, ${color} ${strength}%, var(--surface))`
+        : 'var(--surface2)';
+      const titleParts = [`${count} statusbyten`];
+      if (count > 0 && completion.total) titleParts.push(`${completion.done}/${completion.total} tickets klara (${completion.percent}%)`);
+      const allDone = completion.total > 0 && completion.done === completion.total;
+      const progressText = count > 0 && completion.total ? (allDone ? '✓' : `${completion.percent}%`) : '';
+      const textColor = strength >= 55 ? '#fff' : color;
+      return `<div title="${escHtml(titleParts.join(' · '))}" style="${columnBase}width:${WEEK_W - 3}px;height:${ROW_H - 5}px;margin:2.5px 1.5px;border:0;border-radius:5px;background:${background};display:flex;align-items:center;justify-content:center;position:relative;">
+        <span style="color:${textColor};font-size:.68rem;font-weight:700;line-height:1;">${progressText}</span>
+      </div>`;
+    }).join('');
+}
+
+function activityTicketsTableHtml(rows, eventsByItemId, storyCompletionByItemId, weeks, nowTs, completionByItemId = new Map()) {
+  const GROUP_H = 30;
+  const ROW_H = 38;
+  const ACTIVITY_W = weeks.length * 86;
+  const LATEST_W = 160;
+  const STORIES_W = 210;
+  const STATUS_W = 150;
+  const EXCLUDE_W = 150;
+  const totalWidth = ACTIVITY_W + LATEST_W + STORIES_W + STATUS_W + EXCLUDE_W;
+  const header = `<div style="height:42px;width:${totalWidth}px;display:flex;align-items:center;background:var(--surface2);border-bottom:2px solid var(--border);box-sizing:border-box;font-size:.72rem;color:var(--muted);font-weight:600;">
+    <div style="width:${ACTIVITY_W}px;flex-shrink:0;display:flex;box-sizing:border-box;">${weeks.map(week => `<span style="width:86px;flex-shrink:0;text-align:center;" title="${week.year}">v${week.week}</span>`).join('')}</div>
+    <span style="width:${LATEST_W}px;padding-left:10px;box-sizing:border-box;">Senast aktiv</span>
+    <span style="width:${STORIES_W}px;padding-left:10px;box-sizing:border-box;">Klara stories</span>
+    <span style="width:${STATUS_W}px;padding-left:10px;box-sizing:border-box;">Status</span>
+    <span style="width:${EXCLUDE_W}px;padding-left:10px;box-sizing:border-box;">Exkludera export</span>
+  </div>`;
+  const rowHtml = (rows || []).map(row => {
+    if (row.type === 'group') {
+      return `<div style="height:${GROUP_H}px;width:${totalWidth}px;background:var(--surface);border-bottom:1px solid var(--border);box-sizing:border-box;"></div>`;
+    }
+    const epic = row.item;
+    const events = eventsByItemId.get(Number(epic.id)) || [];
+    const weeklyCounts = weeks.map(week => events.filter(event => event.isQualifying && event.ts >= week.startTs && event.ts < week.endTs).length);
+    const maxCount = Math.max(1, ...weeklyCounts);
+    const plotWidth = ACTIVITY_W;
+    const plotHeight = 34;
+    const points = weeklyCounts.map((count, index) => {
+      const x = (index + 0.5) * 86;
+      const y = plotHeight - 5 - (count / maxCount) * (plotHeight - 10);
+      return { x, y, count, week: weeks[index] };
+    });
+    const pointText = points.map(point => `${point.x},${point.y}`).join(' ');
+    const color = row.type === 'epic' ? ACTIVITY_EPIC_HEAT_COLOR : ACTIVITY_FEATURE_HEAT_COLOR;
+    const pointMarkers = points.map((point, index) => `<circle cx="${point.x}" cy="${point.y}" r="${index === points.length - 1 ? 3.2 : 1.8}" fill="${color}"><title>v${point.week.week}: ${point.count} statusbyten</title></circle>`).join('');
+    const sparkline = `<svg viewBox="0 0 ${plotWidth} ${plotHeight}" role="img" aria-label="Aktivitetskurva ${escHtml(String(epic?.fields?.['System.Title'] || 'Epic'))}" style="display:block;width:${plotWidth}px;height:34px;overflow:visible;">
+      ${pointText ? `<polyline points="${pointText}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>${pointMarkers}` : ''}
+    </svg>`;
+    const latestTs = events.filter(event => event.isQualifying).reduce((latest, event) => Math.max(latest, event.ts), 0);
+    const daysSince = latestTs ? Math.max(0, Math.floor((nowTs - latestTs) / 86400000)) : null;
+    const latestLabel = daysSince == null ? 'Ingen aktivitet' : daysSince === 0 ? 'Idag' : `${daysSince} ${daysSince === 1 ? 'dag' : 'dagar'} sedan`;
+    const latestColor = daysSince != null && daysSince >= 30 ? 'var(--danger)' : 'var(--text)';
+    const storyCompletion = storyCompletionByItemId.get(Number(epic.id)) || { total: 0, done: 0 };
+    const storyPercent = storyCompletion.total ? Math.round((storyCompletion.done / storyCompletion.total) * 100) : 0;
+    const isActive = activityHasRecentActivity(events, nowTs);
+    const statusText = isActive ? 'Aktiv' : 'Stillastående';
+    const statusColor = isActive ? 'var(--success)' : 'var(--danger)';
+    const statusBackground = isActive ? 'color-mix(in srgb,var(--success) 18%,transparent)' : 'color-mix(in srgb,var(--danger) 15%,transparent)';
+    const activityHtml = activityTicketMode === 'heatmap' ? activityHeatmapCellsHtml(row, events, completionByItemId.get(Number(epic.id)) || [], weeks) : sparkline;
+    return `<div data-ticket-row-id="${Number(epic.id)}" style="height:${ROW_H}px;width:${totalWidth}px;display:flex;align-items:center;border-bottom:1px solid rgba(125,133,144,.12);box-sizing:border-box;">
+      <div style="width:${ACTIVITY_W}px;flex-shrink:0;display:flex;align-items:center;box-sizing:border-box;">${activityHtml}</div>
+      <div style="width:${LATEST_W}px;padding-left:10px;box-sizing:border-box;font-size:.82rem;color:${latestColor};">${escHtml(latestLabel)}</div>
+      <div style="width:${STORIES_W}px;padding-left:10px;box-sizing:border-box;display:flex;align-items:center;gap:10px;">
+        <div title="${storyCompletion.done}/${storyCompletion.total} stories klara" style="width:124px;height:9px;border-radius:6px;background:var(--surface2);overflow:hidden;">
+          <div style="width:${storyPercent}%;height:100%;background:var(--success);"></div>
+        </div>
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:.78rem;color:var(--text);white-space:nowrap;">${storyCompletion.total ? `${storyCompletion.done}/${storyCompletion.total}` : '–'}</span>
+      </div>
+      <div style="width:${STATUS_W}px;padding-left:10px;box-sizing:border-box;"><span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:${statusBackground};color:${statusColor};font-size:.78rem;font-weight:600;white-space:nowrap;">${isActive ? '⌁' : 'Ⅱ'} ${statusText}</span></div>
+      <div style="width:${EXCLUDE_W}px;flex-shrink:0;padding-left:10px;box-sizing:border-box;"><input type="checkbox" aria-label="Exkludera export ${Number(epic.id)}" ${activityExportExcludedIds.has(Number(epic.id)) ? 'checked' : ''} onchange="if(this.checked)activityExportExcludedIds.add(${Number(epic.id)});else activityExportExcludedIds.delete(${Number(epic.id)})"></div>
+    </div>`;
+  }).join('');
+  return { header, rows: rowHtml, width: totalWidth };
+}
+
+async function activityBuildGitHeatmap(from, to, metric = activityGitMetric) {
+  const isPullRequest = metric === 'prs';
+  const selectedProjectNames = [...new Set([...selectedProjects].map(key => String(key || '').split('::')[0].trim()).filter(Boolean))];
+  const projects = selectedProjectNames.length ? selectedProjectNames : [...new Set(allItems.map(item => workItemProject(item, '')).filter(Boolean))];
+  const result = isPullRequest
+    ? await commitsTabFetchPullRequests(projects, from, to)
+    : await commitsTabFetchFilteredCommits(projects, from, to);
+  const entries = (isPullRequest ? result.rows : result.filtered.rows).map(entry => {
+    if (!isPullRequest) return { ...entry, workItemIds: commitsTabTicketInfo(entry.commit).ids.map(Number), activityId: entry.commit?.commitId, activityTs: Date.parse(entry.commit?.author?.date || entry.commit?.committer?.date || ''), activityText: entry.commit?.comment || '' };
+    const pr = entry.pullRequest || {};
+    const source = String(pr.sourceRefName || '').replace(/^refs\/heads\//, '');
+    const target = String(pr.targetRefName || '').replace(/^refs\/heads\//, '');
+    const fallbackIds = [
+      ...commitsTabTicketInfo({ comment: pr.title || '' }).ids,
+      ...commitsTabTicketInfo({ comment: `Merge pull request ${pr.pullRequestId} from ${source} into ${target}` }).ids,
+    ].map(Number);
+    const workItemIds = [...new Set((entry.workItemIds?.length ? entry.workItemIds : fallbackIds).map(Number).filter(Boolean))];
+    return { ...entry, workItemIds, activityId: pr.pullRequestId, activityTs: Date.parse(pr.creationDate || ''), activityText: `PR #${pr.pullRequestId}: ${pr.title || ''}` };
+  });
+  const itemById = new Map(allItems.map(item => [Number(item.id), item]));
+  const linkErrors = await activityFetchLinkedWorkItemAncestors(entries, itemById);
+  const visibleEpicIds = new Set(activityVisibleEpics([...itemById.values()]).map(item => Number(item.id)));
+  const weeks = activityBuildWeeks(from, to);
+  const features = new Map();
+  let withoutTicket = 0;
+  let unmapped = 0;
+  let mapped = 0;
+  let hidden = 0;
+  const findFeature = ticketId => {
+    let item = itemById.get(ticketId);
+    for (let depth = 0; item && depth < 10; depth += 1) {
+      if (item.fields?.['System.WorkItemType'] === 'Feature') return item;
+      item = itemById.get(activityGitParentId(item));
+    }
+    return null;
+  };
+  const featureVisible = feature => {
+    let item = itemById.get(activityGitParentId(feature));
+    for (let depth = 0; item && depth < 10; depth += 1) {
+      if (item.fields?.['System.WorkItemType'] === 'Epic') return visibleEpicIds.has(Number(item.id));
+      item = itemById.get(activityGitParentId(item));
+    }
+    return true;
+  };
+  entries.forEach(entry => {
+    const timestamp = entry.activityTs;
+    const weekIndex = weeks.findIndex(week => timestamp >= week.startTs && timestamp < week.endTs);
+    if (!entry.activityId || !Number.isFinite(timestamp) || timestamp < from.getTime() || timestamp > to.getTime() || weekIndex < 0) return;
+    if (!entry.workItemIds.length) {
+      withoutTicket += 1;
+      return;
+    }
+    const linkedFeatures = new Map();
+    entry.workItemIds.forEach(ticketId => {
+      const feature = findFeature(ticketId);
+      if (!feature) return;
+      if (!linkedFeatures.has(Number(feature.id))) linkedFeatures.set(Number(feature.id), { feature, tickets: new Set() });
+      linkedFeatures.get(Number(feature.id)).tickets.add(ticketId);
+    });
+    if (!linkedFeatures.size) {
+      unmapped += 1;
+      return;
+    }
+    let included = false;
+    linkedFeatures.forEach(({ feature, tickets }, featureId) => {
+      if (!featureVisible(feature)) return;
+      included = true;
+      if (!features.has(featureId)) features.set(featureId, { item: feature, weeks: weeks.map(() => new Map()), latest: 0 });
+      const row = features.get(featureId);
+      const key = JSON.stringify([entry.repository?.id || entry.project, entry.activityId]);
+      row.weeks[weekIndex].set(key, { entry, tickets });
+      row.latest = Math.max(row.latest, timestamp);
+    });
+    if (included) mapped += 1;
+    else hidden += 1;
+  });
+  return { weeks, features: [...features.values()], items: [...itemById.values()], mapped, withoutTicket, unmapped, hidden, entryCount: entries.length, metric, metricLabel: isPullRequest ? 'PRs' : 'commits', noiseCount: result.filtered?.noiseCount || 0, errors: [...result.errors, ...linkErrors] };
+}
+
+function activityGitHeatmapTableHtml(data) {
+  const items = data.items.map(item => ({ ...item, fields: { ...item.fields, 'System.Parent': activityGitParentId(item) || null } }));
+  const itemById = new Map(items.map(item => [Number(item.id), item]));
+  const belongsTo = (itemId, ancestorId) => {
+    let item = itemById.get(Number(itemId));
+    for (let depth = 0; item && depth < 10; depth += 1) {
+      if (Number(item.id) === Number(ancestorId)) return true;
+      item = itemById.get(Number(workItemParentId(item) || 0));
+    }
+    return false;
+  };
+  const activeFeatureIds = new Set(data.features.filter(row => row.latest >= Date.now() - 14 * 86400000).map(row => Number(row.item.id)));
+  const epics = activityVisibleEpics(items).filter(epic => !activityHideInactive || [...activeFeatureIds].some(id => belongsTo(id, epic.id)));
+  const belongsToEpic = item => epics.some(epic => belongsTo(item.id, epic.id));
+  const features = getFeatureItems(items).filter(item => belongsToEpic(item) && (!activityHideInactive || activeFeatureIds.has(Number(item.id))));
+  const stories = getStoryItems(items).filter(item => belongsToEpic(item) && (!activityHideInactive || features.some(feature => belongsTo(item.id, feature.id))));
+  const rows = standardBuildGroupedHierarchyRows(epics, features, stories, { groupMode: activityGroupMode, includeStories: true });
+  const chartWidth = data.weeks.length * 96 + 70;
+  const chartRows = rows.map(row => {
+    if (row.type === 'group') return `<div style="height:30px;width:${chartWidth}px;background:var(--surface);border-bottom:1px solid var(--border);box-sizing:border-box;"></div>`;
+    const weeklyCommits = data.weeks.map(() => new Map());
+    data.features.forEach(feature => {
+      feature.weeks.forEach((commits, weekIndex) => commits.forEach((value, key) => {
+        const matches = row.type === 'epic' ? belongsTo(feature.item.id, row.item.id)
+          : row.type === 'feature' ? Number(feature.item.id) === Number(row.item.id)
+          : [...value.tickets].some(ticketId => belongsTo(ticketId, row.item.id));
+        if (matches) weeklyCommits[weekIndex].set(key, value);
+      }));
+    });
+    const color = row.type === 'epic' ? ACTIVITY_EPIC_HEAT_COLOR : ACTIVITY_FEATURE_HEAT_COLOR;
+    const cells = weeklyCommits.map((commits, weekIndex) => {
+      const count = commits.size;
+      const strength = count >= 6 ? 82 : count >= 3 ? 55 : count ? 28 : 0;
+      const background = strength ? `color-mix(in srgb,${color} ${strength}%,var(--surface))` : 'var(--surface2)';
+      const details = [...commits.values()].map(({ entry, tickets }) => `${entry.repository?.name || ''} · ${[...tickets].map(id => `#${id}`).join(', ')} · ${entry.activityText || ''}`).join('\n');
+      const tooltip = `v${data.weeks[weekIndex].week}: ${count} ${data.metricLabel}${details ? `\n${details}` : ''}`;
+      return `<div style="width:96px;flex-shrink:0;padding:4px;box-sizing:border-box;"><div class="activity-git-cell" data-activity-count="${count}" data-metric="${data.metric}" title="${escHtml(tooltip)}" style="background:${background};color:${strength >= 55 ? '#fff' : 'var(--text)'};">${count || ''}</div></div>`;
+    }).join('');
+    const total = weeklyCommits.reduce((sum, commits) => sum + commits.size, 0);
+    return `<div data-item-id="${Number(row.item.id)}" data-row-type="${row.type}" style="display:flex;height:38px;width:${chartWidth}px;box-sizing:border-box;border-bottom:1px solid var(--border);">${cells}<div style="width:70px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.75rem;">${total || '–'}</div></div>`;
+  }).join('');
+  const listActions = standardHierarchyListActionsHtml({ allExpanded: epics.length > 0 && epics.every(item => expandedEpicIds.has(item.id)), showCreate: false, showRefresh: true, refreshHandler: 'commitsTabCache.clear();renderActivityTab()' });
+  const listHeader = `<div style="height:42px;display:flex;align-items:center;background:var(--surface2);border-bottom:2px solid var(--border);box-sizing:border-box;font-family:'IBM Plex Mono',monospace;font-size:.64rem;text-transform:uppercase;color:var(--muted);"><div style="width:330px;flex-shrink:0;">${standardHierarchyListMainHeaderHtml({ listActions, label: 'Ticket', padding: '0 8px', gap: '5px', labelStyle: 'flex:1;min-width:0;' })}</div><span style="width:110px;flex-shrink:0;text-align:center;">State</span><span style="width:105px;flex-shrink:0;text-align:center;">Roadmap</span><span style="width:155px;flex-shrink:0;text-align:center;">Sprint</span></div>`;
+  const chartHeader = `<div style="height:42px;display:flex;align-items:center;background:var(--surface2);border-bottom:2px solid var(--border);box-sizing:border-box;font-family:'IBM Plex Mono',monospace;font-size:.68rem;color:var(--muted);">${data.weeks.map(week => `<div style="width:96px;flex-shrink:0;text-align:center;" title="${week.year}">v${week.week}</div>`).join('')}<div style="width:70px;flex-shrink:0;text-align:center;">Totalt</div></div>`;
+  let emptyMessage = '';
+  if (!data.entryCount) emptyMessage = `Inga ${data.metricLabel} i valt datumintervall.`;
+  else if (!data.features.length) emptyMessage = `Inga featurekopplingar: ${data.withoutTicket} ${data.metricLabel} utan Ticket, ${data.unmapped} med Ticket utan feature och ${data.hidden} dolda av epic-filtret.`;
+  else if (!rows.length) emptyMessage = activityHideInactive ? `Inga features med ${data.metricLabel} under de senaste 14 dagarna. Dölj inaktiva är aktiverat.` : 'Inga synliga epics i den ordinarie hierarkin.';
+  return `<style>
+    .activity-git-cell{height:30px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-weight:700;}
+    .activity-git-empty{padding:20px 16px;color:var(--muted);font-size:.82rem;}
+  </style>${emptyMessage ? `<div class="activity-git-empty" role="status">${escHtml(emptyMessage)}</div>` : ''}<div class="tl-body" style="min-width:0;"><div style="position:sticky;left:0;z-index:3;flex-shrink:0;width:700px;background:var(--surface);border-right:1px solid var(--border);">${listHeader}<div id="activityListRows">${activityListRowsHtml(rows, features, stories)}</div></div><div style="position:relative;flex-shrink:0;width:${chartWidth}px;">${chartHeader}<div id="activityChartRows">${chartRows}</div></div></div>`;
+}
+
+async function renderActivityGitHeatmap(wrap, renderSeq) {
+  if (!activityTabFromDate) activityTabFromDate = commitsTabFromDate || activityFormatYmd(new Date(Date.now() - 6 * 86400000));
+  if (!activityTabToDate) activityTabToDate = commitsTabToDate || activityFormatYmd(new Date());
+  const { from, to } = activitySelectedDateRange();
+  const grouping = standardHierarchyGroupingToolbarHtml({ groupMode: activityGroupMode, modeVarName: 'activityGroupMode', renderFnName: 'renderActivityTab', className: 'tl-toolbar' });
+  wrap.innerHTML = `<div style="height:100%;min-height:0;display:flex;flex-direction:column;">
+    ${grouping}
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--border);">
+      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Från<input type="date" class="col-filter" value="${escHtml(activityTabFromDate)}" onchange="activitySetDate('from',this.value)"></label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Till<input type="date" class="col-filter" value="${escHtml(activityTabToDate)}" onchange="activitySetDate('to',this.value)"></label>
+      <div class="status-right-tabs" role="group" aria-label="Aktivitetsvy" style="flex-wrap:wrap;max-width:100%;">
+        <button type="button" class="status-right-tab-btn" id="activityViewTabTickets" aria-pressed="false" onclick="activitySetView('tickets')">Tickets</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:5px;font-size:.76rem;"><input type="checkbox" ${activityHideInactive ? 'checked' : ''} onchange="activityHideInactive=this.checked;renderActivityTab()">Dölj inaktiva</label>
+      <div style="display:inline-flex;align-items:center;gap:14px;max-width:100%;">
+        <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:.72rem;white-space:nowrap;" onclick="activityDownloadActiveCsv()" title="Exportera aktiva tickets i valt datumintervall">Aktiva -&gt; .csv</button>
+        <span aria-hidden="true" style="padding:0 6px;color:var(--border);">|</span>
+        <div class="status-right-tabs"><button type="button" class="status-right-tab-btn active" id="activityViewTabCommits" aria-pressed="true" onclick="activitySetView('commits')">GIT</button></div>
+      </div>
+      <button type="button" class="activity-mode-switch" role="switch" aria-label="Visa PRs" aria-checked="${activityGitMetric === 'prs'}" onclick="activitySetGitMetric(activityGitMetric === 'commits' ? 'prs' : 'commits')"><span>Commits</span><span class="toggle-track" aria-hidden="true"></span><span>PRs</span></button>
+      <button class="btn btn-outline" style="width:auto;padding:5px 8px;" title="Uppdatera Git-data" aria-label="Uppdatera Git-data" onclick="commitsTabCache.clear();renderActivityTab()">↻</button>
+      <span id="activityCommitsStatus" style="font-size:.72rem;color:var(--muted);overflow-wrap:anywhere;min-width:0;max-width:100%;" role="status">Läser Git-data…</span>
+    </div><div id="activityGitHeatmap" style="display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;"></div>
+  </div>`;
+  try {
+    const data = await activityBuildGitHeatmap(from, to);
+    if (renderSeq !== activityRenderSeq || activeTab !== 'aktivitet' || activityView !== 'commits') return;
+    const status = document.getElementById('activityCommitsStatus');
+    const summary = `${data.entryCount} ${data.metricLabel}${data.metric === 'commits' ? ` efter brusfilter (${data.noiseCount} dolda)` : ''} · ${data.mapped} featurekopplade · ${data.withoutTicket} utan Ticket · ${data.unmapped} utan feature · ${data.features.length} features${data.hidden ? ` · ${data.hidden} dolda av epic-filtret` : ''}`;
+    status.textContent = data.errors.length ? `${summary} · ${data.errors.join(' · ')}` : summary;
+    status.title = status.textContent;
+    status.style.color = data.errors.length ? 'var(--danger)' : 'var(--muted)';
+    document.getElementById('activityGitHeatmap').innerHTML = activityGitHeatmapTableHtml(data);
+  } catch (error) {
+    if (renderSeq !== activityRenderSeq || activeTab !== 'aktivitet' || activityView !== 'commits') return;
+    document.getElementById('activityCommitsStatus').textContent = 'Kunde inte läsa Git-data.';
+    document.getElementById('activityGitHeatmap').innerHTML = `<div style="padding:20px;color:var(--danger);" role="alert">${escHtml(String(error?.message || error))}</div>`;
+  }
+}
+
+async function renderActivityTab() {
+  const wrap = document.getElementById('tableWrap');
+  if (!wrap) return;
+  const renderSeq = ++activityRenderSeq;
+  if (activityView === 'commits') {
+    await renderActivityGitHeatmap(wrap, renderSeq);
+    return;
+  }
+  if (!activityTabFromDate) {
+    const defaultFrom = new Date();
+    defaultFrom.setDate(defaultFrom.getDate() - 6);
+    activityTabFromDate = activityFormatYmd(defaultFrom);
+  }
+  if (!activityTabToDate) activityTabToDate = activityFormatYmd(new Date());
+  const { from, to } = activitySelectedDateRange();
+  const weeks = activityBuildWeeks(from, to);
+  const epics = activityVisibleEpics();
+  const epicIds = new Set(epics.map(item => Number(item.id)));
+  const itemById = new Map(allItems.map(item => [Number(item?.id || 0), item]));
+  const belongsToEpic = item => {
+    if (epicIds.has(Number(item?.id || 0))) return true;
+    let parentId = Number(workItemParentId(item) || 0);
+    for (let depth = 0; parentId && depth < 10; depth += 1) {
+      if (epicIds.has(parentId)) return true;
+      parentId = Number(workItemParentId(itemById.get(parentId)) || 0);
+    }
+    return false;
+  };
+  const features = getFeatureItems(allItems).filter(belongsToEpic);
+  const stories = getStoryItems(allItems).filter(belongsToEpic);
+  const rows = standardBuildGroupedHierarchyRows(epics, features, stories, { groupMode: activityGroupMode, includeStories: true });
+  const trackedItems = [...new Map([...epics, ...features, ...allItems.filter(statusEpicFilterTypeAllowed)].map(item => [Number(item.id), item])).values()];
+  const LIST_W = 700;
+  const TITLE_W = 330;
+  const STATE_W = 110;
+  const ROADMAP_W = 105;
+  const SPRINT_W = LIST_W - TITLE_W - STATE_W - ROADMAP_W;
+  const ROW_H = 38;
+  const GROUP_H = 30;
+  const chartWidth = weeks.length * 86 + 160 + 210 + 150 + 150;
+  const nowTs = Date.now();
+  const allExpanded = epics.length > 0 && epics.every(item => expandedEpicIds.has(item.id));
+  const listActions = standardHierarchyListActionsHtml({
+    allExpanded,
+    showCreate: false,
+    showRefresh: true,
+    refreshHandler: 'renderActivityTab()',
+  });
+  const viewTabs = `<div class="status-right-tabs" role="group" aria-label="Aktivitetsvy" style="padding:0;">
+    <button type="button" class="status-right-tab-btn active" id="activityViewTabTickets" aria-pressed="true" onclick="activitySetView('tickets')">Tickets</button>
+  </div>`;
+  const groupingToolbar = standardHierarchyGroupingToolbarHtml({
+    groupMode: activityGroupMode,
+    modeVarName: 'activityGroupMode',
+    renderFnName: 'renderActivityTab',
+    className: 'tl-toolbar',
+    labelClass: 'timeline-toolbar-label',
+    styleExtra: 'flex-wrap:wrap;',
+  });
+  const listHeader = `<div style="height:42px;flex-shrink:0;display:flex;align-items:center;background:var(--surface2);border-bottom:2px solid var(--border);font-family:'IBM Plex Mono',monospace;font-size:.64rem;text-transform:uppercase;color:var(--muted);">
+    <div style="width:${TITLE_W}px;flex-shrink:0;">${standardHierarchyListMainHeaderHtml({ listActions, label: 'Ticket', padding: '0 8px', gap: '5px', labelStyle: 'flex:1;min-width:0;' })}</div>
+    <span style="width:${STATE_W}px;text-align:center;flex-shrink:0;">State</span>
+    <span style="width:${ROADMAP_W}px;text-align:center;flex-shrink:0;">Roadmap</span>
+    <span style="width:${SPRINT_W}px;text-align:center;flex-shrink:0;">Sprint</span>
+  </div>`;
+  const listRows = activityListRowsHtml(rows, features, stories);
+  const initialChartRows = rows.map(row => `<div style="height:${row.type === 'group' ? GROUP_H : ROW_H}px;${row.type === 'group' ? 'background:var(--surface);border-bottom:1px solid var(--border);' : 'border-bottom:1px solid rgba(125,133,144,.08);'}box-sizing:border-box;"></div>`).join('');
+  const legend = `<span style="display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:.72rem;">Statusbyten per vecka:
+    <i style="width:12px;height:12px;border-radius:3px;background:color-mix(in srgb,${ACTIVITY_FEATURE_HEAT_COLOR} 28%,var(--surface));"></i>1–2
+    <i style="width:12px;height:12px;border-radius:3px;background:color-mix(in srgb,${ACTIVITY_FEATURE_HEAT_COLOR} 55%,var(--surface));"></i>3–5
+    <i style="width:12px;height:12px;border-radius:3px;background:color-mix(in srgb,${ACTIVITY_FEATURE_HEAT_COLOR} 82%,var(--surface));"></i>6+
+  </span><span style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:.72rem;"><i style="width:12px;height:12px;border-radius:3px;background:${ACTIVITY_EPIC_HEAT_COLOR};"></i>Epic<i style="width:12px;height:12px;border-radius:3px;background:${ACTIVITY_FEATURE_HEAT_COLOR};margin-left:4px;"></i>Feature</span>`;
+  const dateToolbar = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;">
+    <label style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.78rem;font-family:'IBM Plex Mono',monospace;"><span>Från</span><input type="date" class="col-filter" value="${escHtml(activityTabFromDate)}" onchange="activitySetDate('from',this.value)"></label>
+    <label style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.78rem;font-family:'IBM Plex Mono',monospace;"><span>Till</span><input type="date" class="col-filter" value="${escHtml(activityTabToDate)}" onchange="activitySetDate('to',this.value)"></label>
+    <span aria-hidden="true" style="color:var(--border);font-size:1.1rem;line-height:1;padding:0 2px;">|</span>
+    ${viewTabs}
+    <button type="button" class="activity-mode-switch" role="switch" aria-label="Visa aktivitet som sparkline" aria-checked="${activityTicketMode === 'sparkline'}" onclick="activitySetTicketMode(activityTicketMode === 'heatmap' ? 'sparkline' : 'heatmap')"><span>Heatmap</span><span class="toggle-track" aria-hidden="true"></span><span>Sparkline</span></button>
+    <label style="display:flex;align-items:center;gap:5px;color:var(--muted);font-size:.76rem;white-space:nowrap;">
+      <input type="checkbox" ${activityHideInactive ? 'checked' : ''} onchange="activityHideInactive=this.checked;renderActivityTab()">
+      <span>Dölj inaktiva</span>
+    </label>
+    <div style="display:inline-flex;align-items:center;gap:14px;max-width:100%;">
+      <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:.72rem;line-height:1.1;white-space:nowrap;" onclick="activityDownloadActiveCsv()" title="Exportera aktiva tickets i valt datumintervall">Aktiva -&gt; .csv</button>
+      <span aria-hidden="true" style="padding:0 6px;color:var(--border);">|</span>
+      <div class="status-right-tabs"><button type="button" class="status-right-tab-btn" id="activityViewTabCommits" aria-pressed="false" onclick="activitySetView('commits')">GIT</button></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;margin-left:auto;flex-wrap:wrap;">${activityTicketMode === 'heatmap' ? legend : ''}</div>
+  </div>`;
+
+  wrap.innerHTML = `<div class="tl-wrap">
+    <style>@media(max-width:600px){.activity-ticket-list{position:static!important;}}</style>
+    ${groupingToolbar}
+    ${dateToolbar}
+    <div class="tl-body" style="min-width:0;">
+      <div class="activity-ticket-list" style="position:sticky;left:0;z-index:3;flex-shrink:0;width:${LIST_W}px;background:var(--surface);border-right:1px solid var(--border);">
+        ${listHeader}<div id="activityListRows">${listRows}</div>
+      </div>
+      <div style="position:relative;flex-shrink:0;width:${chartWidth}px;">
+        <div style="height:42px;position:sticky;top:0;z-index:2;" id="activityTicketsHeader"></div>
+        <div id="activityChartRows" style="position:relative;width:${chartWidth}px;">${initialChartRows}</div>
+      </div>
+    </div>
+  </div>`;
+
+  let nextIndex = 0;
+  const revisionResults = new Array(trackedItems.length);
+  const workerCount = Math.min(8, trackedItems.length);
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (nextIndex < trackedItems.length) {
+      const index = nextIndex++;
+      const item = trackedItems[index];
+      try {
+        revisionResults[index] = { item, revisions: await activityFetchRevisions(item) };
+      } catch (error) {
+        debugWarn('renderActivityTab.revisions', error, { itemId: item.id, project: workItemProject(item, '') });
+        revisionResults[index] = { item, revisions: [] };
+      }
+    }
+  }));
+  if (renderSeq !== activityRenderSeq || activeTab !== 'aktivitet') return;
+  const results = revisionResults.filter(Boolean);
+  const eventsByItemId = activityAggregateEvents(results);
+  const visibleEpics = activityHideInactive
+    ? epics.filter(epic => activityHasRecentActivity(eventsByItemId.get(Number(epic.id)), nowTs))
+    : epics;
+  const visibleEpicIds = new Set(visibleEpics.map(epic => Number(epic.id)));
+  const visibleFeatures = features.filter(feature => {
+    let parentId = Number(workItemParentId(feature) || 0);
+    for (let depth = 0; parentId && depth < 10; depth += 1) {
+      if (visibleEpicIds.has(parentId)) return true;
+      parentId = Number(workItemParentId(itemById.get(parentId)) || 0);
+    }
+    return false;
+  });
+  const visibleRows = activityHideInactive
+    ? standardBuildGroupedHierarchyRows(visibleEpics, visibleFeatures, stories, { groupMode: activityGroupMode, includeStories: true })
+    : rows;
+  if (activityHideInactive) {
+    const listContainer = document.getElementById('activityListRows');
+    if (listContainer) listContainer.innerHTML = activityListRowsHtml(visibleRows, visibleFeatures, stories);
+  }
+  const completionByItemId = activityBuildCompletionByItemId([...visibleEpics, ...visibleFeatures], weeks, results, allItems, to.getTime());
+  const ticketRows = visibleRows.filter(row => row.item).map(row => row.item);
+  const tickets = activityTicketsTableHtml(visibleRows, eventsByItemId, activityBuildStoryCompletionByEpicId(ticketRows), weeks, nowTs, completionByItemId);
+  const header = document.getElementById('activityTicketsHeader');
+  if (header) header.innerHTML = tickets.header;
+  const chartRows = document.getElementById('activityChartRows');
+  if (chartRows) chartRows.innerHTML = tickets.rows;
 }
 
 function tlCreateBar(itemId) {
@@ -18413,7 +20495,26 @@ function renderKostnadMapping() {
 
 // Analys view
 // ──────────────────────────────────────────
-function renderAnalys() {
+let analysMissingFieldKey = '';
+
+function analysShowMissingField(fieldKey) {
+  analysMissingFieldKey = analysMissingFieldKey === fieldKey ? '' : fieldKey;
+  renderAnalys('quality');
+}
+
+function saveAnalysRgtTarget(key, value) {
+  let target;
+  try {
+    target = JSON.parse(localStorage.getItem('devops_analys_rgt') || '{"run":70,"grow":20,"transform":10}');
+  } catch (_) {
+    target = { run: 70, grow: 20, transform: 10 };
+  }
+  target[key] = Number(value);
+  localStorage.setItem('devops_analys_rgt', JSON.stringify(target));
+  renderAnalys();
+}
+
+function renderAnalys(view = activeTab === 'portfolio-analys' ? 'portfolio' : 'quality') {
   const wrap = document.getElementById('tableWrap');
   const AFFARSOM_FIELD = 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14';
   const LS_CAP = 'devops_analys_capacity';
@@ -18432,11 +20533,7 @@ function renderAnalys() {
     return base != null ? +(base * qaMult).toFixed(1) : null;
   };
 
-  const epics    = getEpicItems(allItems);
-  const features = getFeatureItems(allItems);
-  const stories  = getStoryItems(allItems);
-  const epicIds  = new Set(epics.map(e => e.id));
-  const featureIds = new Set(features.map(e => e.id));
+  const epics = getEpicItems(allItems).filter(epic => view === 'portfolio' || !['archived', 'closed'].includes(workItemState(epic).trim().toLowerCase()));
 
   // ── Section 1: Completeness ──
   const COMPLETE_FIELDS = [
@@ -18463,28 +20560,35 @@ function renderAnalys() {
   const scoreColor = s => s >= 80 ? '#6bdb78' : s >= 50 ? '#f0c040' : '#ff8a80';
 
   // Missing field breakdown
-  const missingCounts = {};
-  COMPLETE_FIELDS.forEach(f => { missingCounts[f.label] = 0; });
+  const isMissingFieldValue = value => !value || String(value).trim() === '' || String(value).trim() === '<div></div>';
+  const missingCounts = new Map(COMPLETE_FIELDS.map(field => [field.key, 0]));
   epicsWithScore.forEach(({ep}) => {
     COMPLETE_FIELDS.forEach(f => {
       const v = ep.fields[f.key];
-      if (!v || String(v).trim() === '' || String(v).trim() === '<div></div>') missingCounts[f.label]++;
+      if (isMissingFieldValue(v)) missingCounts.set(f.key, missingCounts.get(f.key) + 1);
     });
   });
 
   const completeRows = [...epicsWithScore].sort((a,b) => a.score - b.score).slice(0, 10).map(({ep, score}) =>
-    `<tr><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;">${ep.fields['System.Title']||'#'+ep.id}</td>
-    <td style="text-align:right;padding-right:16px;color:${scoreColor(score)};font-weight:700;">${score}%</td>
-    <td style="min-width:120px;"><div class="analys-score-bar"><div class="analys-score-fill" style="width:${score}%;background:${scoreColor(score)};"></div></div></td></tr>`
+    `<tr><td style="padding:3px 10px 3px 0;vertical-align:middle;"><a href="#" onclick="openWorkItemModal(${Number(ep.id)});return false;">${escHtml(ep.fields['System.Title']||'#'+ep.id)}</a></td>
+    <td style="padding:3px 10px 3px 0;text-align:right;vertical-align:middle;color:${scoreColor(score)};font-weight:700;">${score}%</td>
+    <td style="min-width:120px;padding:3px 10px 3px 0;vertical-align:middle;"><div class="analys-score-bar"><div class="analys-score-fill" style="width:${score}%;background:${scoreColor(score)};"></div></div></td></tr>`
   ).join('');
 
-  const missingHtml = Object.entries(missingCounts).sort((a,b)=>b[1]-a[1]).map(([label, n]) =>
-    `<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">
-      <span style="font-size:0.84rem;color:var(--text);min-width:100px;">${label}</span>
-      <div class="analys-score-bar" style="width:100px;"><div class="analys-score-fill" style="width:${Math.round(n/epics.length*100)}%;background:#ff8a80;"></div></div>
-      <span style="font-size:0.7rem;font-family:'IBM Plex Mono',monospace;color:var(--muted);">${n} saknas</span>
-    </div>`
-  ).join('');
+  const missingHtml = [...COMPLETE_FIELDS].sort((a,b)=>missingCounts.get(b.key)-missingCounts.get(a.key)).map(field => {
+    const count = missingCounts.get(field.key);
+    const selected = analysMissingFieldKey === field.key;
+    return `<button type="button" aria-expanded="${selected}" onclick="analysShowMissingField('${escHtml(field.key)}')" style="width:100%;display:flex;align-items:center;gap:8px;margin:0 0 5px;padding:2px 4px;border:0;border-radius:4px;background:${selected?'var(--surface2)':'transparent'};text-align:left;cursor:pointer;color:var(--text);">
+      <span style="font-size:0.84rem;min-width:100px;">${escHtml(field.label)}</span>
+      <span class="analys-score-bar" style="width:100px;"><span class="analys-score-fill" style="display:block;width:${epics.length?Math.round(count/epics.length*100):0}%;background:#ff8a80;"></span></span>
+      <span style="font-size:0.7rem;font-family:'IBM Plex Mono',monospace;color:var(--muted);">${count} saknas</span>
+    </button>`;
+  }).join('');
+  const selectedMissingField = COMPLETE_FIELDS.find(field => field.key === analysMissingFieldKey);
+  const missingEpicTable = selectedMissingField ? `<div class="analys-missing-epics" style="flex-basis:100%;margin-top:16px;">
+    <div style="font-size:.76rem;color:var(--muted);margin-bottom:6px;">${escHtml(selectedMissingField.label)} saknas · ${missingCounts.get(selectedMissingField.key)} epics</div>
+    <table class="analys-table analys-quality-table"><thead><tr><th>ID</th><th>Epic</th><th>Projekt</th></tr></thead><tbody>${epics.filter(epic => isMissingFieldValue(epic.fields?.[selectedMissingField.key])).map(epic => `<tr data-missing-field-epic-id="${Number(epic.id)}"><td>#${Number(epic.id)}</td><td><a href="#" onclick="openWorkItemModal(${Number(epic.id)});return false;">${escHtml(epic.fields?.['System.Title'] || `#${epic.id}`)}</a></td><td>${escHtml(workItemProject(epic, ''))}</td></tr>`).join('') || '<tr><td colspan="3">Inga epics saknar fältet.</td></tr>'}</tbody></table>
+  </div>` : '';
 
   const completenessHtml = `<div class="analys-section">
     <div class="analys-section-title">Backlog Completeness</div>
@@ -18509,30 +20613,9 @@ function renderAnalys() {
       </div>
       <div>
         <div style="font-size:0.6rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;text-transform:uppercase;margin-bottom:8px;">Lägst score (top 10)</div>
-        <table class="analys-table"><tbody>${completeRows}</tbody></table>
+        <table class="analys-table analys-quality-table"><tbody>${completeRows}</tbody></table>
       </div>
-    </div>
-  </div>`;
-
-  // ── Section 2: Hierarchy health ──
-  const epicsNoFeatures = epics.filter(ep => !features.some(f => workItemParentId(f) === ep.id));
-  const featuresNoStories = features.filter(f => !stories.some(s => workItemParentId(s) === f.id));
-  const epicsNoRoadmap = epics.filter(ep => !roadmapValue(ep, ''));
-  const epicsNoEffort  = epics.filter(ep => { const e = workItemEffort(ep); return e == null && !ep.fields['Custom.Tshirt']; });
-
-  const hierCard = (label, n, total, color) => `<div class="analys-card">
-    <div class="analys-card-label">${label}</div>
-    <div class="analys-card-val" style="color:${n===0?'#6bdb78':color};">${n}</div>
-    <div style="font-size:0.86rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;">${Math.round(n/total*100)}% av ${total}</div>
-  </div>`;
-
-  const hierHtml = `<div class="analys-section">
-    <div class="analys-section-title">Hierarki-hälsa</div>
-    <div class="analys-grid">
-      ${hierCard('Epics utan Features', epicsNoFeatures.length, epics.length, '#f0c040')}
-      ${hierCard('Features utan Stories', featuresNoStories.length, features.length, '#f0c040')}
-      ${hierCard('Epics utan Roadmap', epicsNoRoadmap.length, epics.length, '#ff8a80')}
-      ${hierCard('Epics utan Effort/T-shirt', epicsNoEffort.length, epics.length, '#ff8a80')}
+      ${missingEpicTable}
     </div>
   </div>`;
 
@@ -18582,7 +20665,7 @@ function renderAnalys() {
         const labels=['Run','Grow','Transform'];
         return `<label style="display:flex;align-items:center;gap:4px;">${labels[i]}<input type="number" min="0" max="100" step="5" value="${rgtTarget[k]}"
           style="width:48px;background:var(--surface2);border:1px solid var(--border);border-radius:3px;color:var(--accent2);font-family:'IBM Plex Mono',monospace;font-size:0.88rem;padding:2px 5px;outline:none;text-align:right;"
-          onchange="const t=JSON.parse(localStorage.getItem('devops_analys_rgt')||'{\"run\":70,\"grow\":20,\"transform\":10}');t['${k}']=Number(this.value);localStorage.setItem('devops_analys_rgt',JSON.stringify(t));renderAnalys()">%</label>`;
+          onchange="saveAnalysRgtTarget('${k}',this.value)">%</label>`;
       }).join('')}
     </div>
   </div>`;
@@ -18666,11 +20749,7 @@ function renderAnalys() {
   </div>`;
 
   wrap.innerHTML = `<div class="analys-wrap">
-    ${completenessHtml}
-    ${hierHtml}
-    ${rgtHtml}
-    ${capHtml}
-    ${concHtml}
+    ${view === 'portfolio' ? `${rgtHtml}${capHtml}${concHtml}` : completenessHtml}
   </div>`;
 }
 
@@ -24924,6 +27003,20 @@ function statusToggleEpicFilter(epicId) {
   renderStatusTab();
 }
 
+function statusProjectEpicIds(projectName) {
+  return allItems
+    .filter(item => isWorkItemType(item, WI_TYPE_EPIC) && workItemProject(item, '–') === projectName)
+    .map(item => item.id);
+}
+
+function statusToggleProjectEpicFilter(projectName, checked) {
+  statusProjectEpicIds(projectName).forEach(epicId => {
+    if (checked) statusSelectedEpicIds.add(epicId);
+    else statusSelectedEpicIds.delete(epicId);
+  });
+  renderStatusTab();
+}
+
 function statusToggleSprintFilter(checked) {
   statusFilterBySprint = Boolean(checked);
   if (statusFilterBySprint) {
@@ -25073,7 +27166,7 @@ async function renderStatusTab() {
     <div class="status-left">
       <section class="board-pane" style="flex:1;min-height:0;">
         <div class="board-pane-head">
-          <span>Välj epic(s) att se status på med 🔍</span>
+          <span>Välj epics för att se status</span>
           <div style="display:flex;gap:6px;">
             <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:.72rem;line-height:1.1;" onclick="statusRefresh()" title="Uppdatera listan">↻</button>
           </div>
@@ -25180,6 +27273,9 @@ async function renderStatusTab() {
     </div>
   </div>`;
 
+  wrap.querySelectorAll('#statusLeftBody input[data-indeterminate="true"]').forEach(input => {
+    input.indeterminate = true;
+  });
   statusSetRightTab(statusRightTab);
   statusApplyLaneFocusUI();
 
