@@ -4634,7 +4634,7 @@
 <header>
   <div class="logo-mark"><img src="getsitelogo.png" alt="BDO logo" /></div>
   <div>
-    <h1>DevOps GUI <span>/ v2.4</span></h1>
+    <h1>DevOps GUI <span>/ v2.5</span></h1>
   </div>
   <div class="top-section-switch" aria-label="Sektioner">
     <button class="top-section-btn active" id="section-backlog" onclick="setTopSection('backlog')">Planering</button>
@@ -16164,7 +16164,7 @@ function renderImporterTab() {
       <button class="btn btn-outline" style="width:auto;padding:5px 10px;font-size:0.76rem;" onclick="showTab('settings')" title="Tillbaka till Inställningar">← Tillbaka</button>
       <span style="font-size:0.86rem;color:var(--muted);">📥 Importer — skapa tickets från CSV/Excel</span>
     </div>
-    <iframe id="importerFrame" src="Importer.html" style="flex:1;border:none;width:100%;background:var(--surface);"></iframe>
+    <iframe id="importerFrame" src="Importer.html?v=${Date.now()}" style="flex:1;border:none;width:100%;background:var(--surface);"></iframe>
   </div>`;
 }
 
@@ -16227,10 +16227,7 @@ function renderTshirtCalc() {
       </div>
       <div style="display:flex;justify-content:flex-start;gap:16px;">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.84rem;color:var(--text);">
-          <input type="radio" name="themeRadio" value="light" ${getActiveTheme() === 'light' ? 'checked' : ''} onchange="setTheme('light')" /> ☀️ Ljust
-        </label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.84rem;color:var(--text);">
-          <input type="radio" name="themeRadio" value="bdo" ${getActiveTheme() === 'bdo' ? 'checked' : ''} onchange="setTheme('bdo')" /> 🔴 BDO-style
+          <input type="radio" name="themeRadio" value="bdo" ${getActiveTheme() === 'bdo' ? 'checked' : ''} onchange="setTheme('bdo')" /> 🔴 Ljust läge
         </label>
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.84rem;color:var(--text);">
           <input type="radio" name="themeRadio" value="dark" ${getActiveTheme() === 'dark' ? 'checked' : ''} onchange="setTheme('dark')" /> 🌙 Mörkt
@@ -16396,7 +16393,7 @@ function applyTheme(theme) {
 
 function loadTheme() {
   const saved = localStorage.getItem(LS_THEME);
-  applyTheme(saved === 'dark' ? 'dark' : saved === 'bdo' ? 'bdo' : 'light');
+  applyTheme(saved === 'dark' ? 'dark' : 'bdo');
 }
 
 function setTheme(theme) {

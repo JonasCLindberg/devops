@@ -373,6 +373,16 @@
       gap: 12px;
     }
 
+    #step1 .dropzone-box {
+      min-height: 108px;
+      padding: 14px;
+      gap: 7px;
+    }
+
+    #step1 .table-wrap {
+      max-height: 190px;
+    }
+
     .dropzone-box:hover {
       background: color-mix(in srgb, var(--accent2) 6%, transparent);
       border-color: var(--accent2);
@@ -404,7 +414,7 @@
   <div class="shell">
     <section class="hero">
       <h1>Importer</h1>
-      <p>Skapa tickets i DevOps via csv eller excel fil</p>
+      <p>Skapa tickets från CSV eller Excel · Mappning: Tags, Priority, Priority level och Estimat</p>
     </section>
 
 
@@ -443,7 +453,7 @@
     </section>
 
     <section class="panel" id="step2">
-      <h2>Steg 2 - Välj ticket namn och description</h2>
+      <h2>Steg 2 - Mappa CSV-kolumner</h2>
       <div class="grid">
         <div class="c6">
           <label for="titleColumn">Kolumn för ticket-namn</label>
@@ -452,6 +462,30 @@
         <div class="c6">
           <label for="descriptionColumn">Kolumn för description</label>
           <select id="descriptionColumn"></select>
+        </div>
+        <div class="c3">
+          <label for="featureColumn">Feature (parent för Story)</label>
+          <select id="featureColumn"></select>
+        </div>
+        <div class="c12" style="padding-top:2px;border-top:1px solid var(--border);">
+          <strong style="display:block;margin:8px 0 2px;font-size:.84rem;color:var(--text);">Övriga fält (valfritt)</strong>
+          <span class="muted">Mappa CSV-kolumner till separata DevOps-fält på ticketen.</span>
+        </div>
+        <div class="c3">
+          <label for="tagsColumn">Tags (kommaseparerad lista)</label>
+          <select id="tagsColumn"></select>
+        </div>
+        <div class="c3">
+          <label for="priorityColumn">Priority</label>
+          <select id="priorityColumn"></select>
+        </div>
+        <div class="c3">
+          <label for="priorityLevelColumn">Priority level</label>
+          <select id="priorityLevelColumn"></select>
+        </div>
+        <div class="c3">
+          <label for="estimateColumn">Estimat</label>
+          <select id="estimateColumn"></select>
         </div>
         <div class="c12">
           <label style="display:inline-flex;align-items:center;gap:8px;color:var(--text)">
@@ -567,6 +601,10 @@
         <strong style="display:block;margin-bottom:6px">Description</strong>
         <pre id="ticketModalDescriptionValue"></pre>
       </div>
+      <div class="ticket-preview-box" id="ticketModalMappingsBox" style="display:none;margin-top:10px">
+        <strong style="display:block;margin-bottom:6px">Fältmappning</strong>
+        <pre id="ticketModalMappingsValue"></pre>
+      </div>
       <div class="btn-row" style="justify-content:flex-end;margin-top:12px">
         <button id="closeTicketModalBtn" class="btn-main">Stäng</button>
       </div>
@@ -606,10 +644,16 @@
       projects: [],
       epics: [],
       descriptionFieldCache: new Map(),
+      priorityLevelFieldCache: new Map(),
       duplicatesByRow: new Map(),
       settings: {
         titleColumn: "",
         descriptionColumn: "",
+        featureColumn: "",
+        tagsColumn: "",
+        priorityColumn: "",
+        priorityLevelColumn: "",
+        estimateColumn: "",
         includeOtherColumns: false,
         project: "",
         workItemType: "User Story",
@@ -630,6 +674,11 @@
       csvPreviewWrap: document.getElementById("csvPreviewWrap"),
       titleColumn: document.getElementById("titleColumn"),
       descriptionColumn: document.getElementById("descriptionColumn"),
+      featureColumn: document.getElementById("featureColumn"),
+      tagsColumn: document.getElementById("tagsColumn"),
+      priorityColumn: document.getElementById("priorityColumn"),
+      priorityLevelColumn: document.getElementById("priorityLevelColumn"),
+      estimateColumn: document.getElementById("estimateColumn"),
       includeOtherColumns: document.getElementById("includeOtherColumns"),
       selectAllRowsBtn: document.getElementById("selectAllRowsBtn"),
       clearRowsBtn: document.getElementById("clearRowsBtn"),
@@ -662,7 +711,9 @@
       ticketModalEpic: document.getElementById("ticketModalEpic"),
       ticketModalRow: document.getElementById("ticketModalRow"),
       ticketModalTitleValue: document.getElementById("ticketModalTitleValue"),
-      ticketModalDescriptionValue: document.getElementById("ticketModalDescriptionValue")
+      ticketModalDescriptionValue: document.getElementById("ticketModalDescriptionValue"),
+      ticketModalMappingsBox: document.getElementById("ticketModalMappingsBox"),
+      ticketModalMappingsValue: document.getElementById("ticketModalMappingsValue")
     };
 
     function logLine(message, isError = false) {
@@ -688,6 +739,11 @@
     function saveSettings() {
       state.settings.titleColumn = el.titleColumn.value;
       state.settings.descriptionColumn = el.descriptionColumn.value;
+      state.settings.featureColumn = el.featureColumn.value;
+      state.settings.tagsColumn = el.tagsColumn.value;
+      state.settings.priorityColumn = el.priorityColumn.value;
+      state.settings.priorityLevelColumn = el.priorityLevelColumn.value;
+      state.settings.estimateColumn = el.estimateColumn.value;
       state.settings.includeOtherColumns = !!el.includeOtherColumns.checked;
       state.settings.project = el.projectSelect.value;
       state.settings.workItemType = el.workItemTypeSelect.value;
@@ -925,6 +981,24 @@
       const options = state.headers.map(h => `<option value="${escHtml(h)}">${escHtml(h)}</option>`).join("");
       el.titleColumn.innerHTML = `<option value="">-- välj kolumn --</option>${options}`;
       el.descriptionColumn.innerHTML = `<option value="">-- välj kolumn --</option>${options}`;
+      el.featureColumn.innerHTML = `<option value="">-- ingen feature-parent --</option>${options}`;
+      const savedFeatureColumn = state.settings.featureColumn;
+      el.featureColumn.value = savedFeatureColumn && state.headers.includes(savedFeatureColumn)
+        ? savedFeatureColumn
+        : guessColumn(["feature", "funktion"]);
+      state.settings.featureColumn = el.featureColumn.value;
+      const optionalMappings = [
+        { key: "tagsColumn", select: el.tagsColumn, guess: ["tags", "taggar"] },
+        { key: "priorityColumn", select: el.priorityColumn, guess: ["priority", "prioritet"], exactOnly: true },
+        { key: "priorityLevelColumn", select: el.priorityLevelColumn, guess: ["priority level", "prioritylevel", "prioritetsnivå", "prioritetsniva"] },
+        { key: "estimateColumn", select: el.estimateColumn, guess: ["estimat", "estimate", "effort", "uppskattning"] },
+      ];
+      optionalMappings.forEach(mapping => {
+        mapping.select.innerHTML = `<option value="">-- mappa inte --</option>${options}`;
+        const saved = state.settings[mapping.key];
+        mapping.select.value = saved && state.headers.includes(saved) ? saved : guessColumn(mapping.guess, mapping.exactOnly);
+        state.settings[mapping.key] = mapping.select.value;
+      });
 
       const pickTitle = state.settings.titleColumn && state.headers.includes(state.settings.titleColumn)
         ? state.settings.titleColumn
@@ -939,11 +1013,12 @@
       saveSettings();
     }
 
-    function guessColumn(candidates) {
+    function guessColumn(candidates, exactOnly = false) {
       const byNorm = new Map(state.headers.map(h => [normalizeKey(h), h]));
       for (const c of candidates) {
         if (byNorm.has(c)) return byNorm.get(c);
       }
+      if (exactOnly) return "";
       for (const h of state.headers) {
         const norm = normalizeKey(h);
         if (candidates.some(c => norm.includes(c))) return h;
@@ -978,7 +1053,8 @@
         const row = state.rows[rowIndex];
         const checked = state.selectedRows.has(rowIndex) ? "checked" : "";
         const duplicate = state.duplicatesByRow.get(rowIndex);
-        const dupBadge = duplicate ? `<span class='badge bad'>Dubblett: #${duplicate.id}</span>` : "";
+        const duplicateUrl = duplicate ? `https://dev.azure.com/${ORG}/${encodeURIComponent(el.projectSelect.value)}/_workitems/edit/${Number(duplicate.id)}` : "";
+        const dupBadge = duplicate ? `<a class='badge bad' href='${escHtml(duplicateUrl)}' target='_blank' rel='noopener' title='Öppna befintlig ticket #${Number(duplicate.id)}' onclick='event.stopPropagation()'>Dubblett: #${Number(duplicate.id)}</a>` : "";
         return `<tr>
           <td><input type="checkbox" data-row="${rowIndex}" ${checked}></td>
           <td>${rowIndex + 2}</td>
@@ -1178,6 +1254,50 @@
       return duplicates;
     }
 
+    async function fetchFeaturesForEpic(project, epicId) {
+      const safeProject = String(project || '').replace(/'/g, "''");
+      const query = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = '${safeProject}' AND [System.WorkItemType] = 'Feature' AND [System.Parent] = ${Number(epicId)} ORDER BY [System.Title] ASC`;
+      const wiqlResponse = await apiPost(`https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/wiql?api-version=7.1`, { query });
+      if (!wiqlResponse.ok) {
+        const detail = await wiqlResponse.text().catch(() => '');
+        throw new Error(`Kunde inte läsa Features i Epic #${epicId} (${wiqlResponse.status}): ${detail.slice(0, 180)}`);
+      }
+      const wiqlData = await wiqlResponse.json();
+      const ids = (wiqlData.workItems || []).map(item => Number(item.id)).filter(Number.isFinite);
+      const features = new Map();
+      for (let start = 0; start < ids.length; start += 200) {
+        const response = await apiPost(`https://dev.azure.com/${ORG}/_apis/wit/workitemsbatch?api-version=7.1`, {
+          ids: ids.slice(start, start + 200),
+          fields: ['System.Id', 'System.Title', 'System.WorkItemType', 'System.Parent'],
+        });
+        if (!response.ok) throw new Error(`Kunde inte läsa Feature-detaljer för Epic #${epicId} (${response.status}).`);
+        const data = await response.json();
+        (data.value || []).forEach(item => {
+          if (String(item.fields?.['System.WorkItemType'] || '') !== 'Feature') return;
+          const title = String(item.fields?.['System.Title'] || '').trim();
+          const key = normalizeKey(title);
+          if (key && !features.has(key)) features.set(key, { id: Number(item.id), title });
+        });
+      }
+      return features;
+    }
+
+    async function createFeature(project, title, epicId) {
+      const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/workitems/$${encodeURIComponent('Feature')}?api-version=7.1`;
+      const ops = [
+        { op: 'add', path: '/fields/System.Title', value: title },
+        { op: 'add', path: '/fields/System.AreaPath', value: project },
+        { op: 'add', path: '/relations/-', value: { rel: 'System.LinkTypes.Hierarchy-Reverse', url: `https://dev.azure.com/${ORG}/_apis/wit/workItems/${Number(epicId)}` } },
+      ];
+      const response = await witCreate(url, ops);
+      if (!response.ok) {
+        const detail = await response.text().catch(() => '');
+        throw new Error(`Feature '${title}' kunde inte skapas (${response.status}): ${detail.slice(0, 180)}`);
+      }
+      const created = await response.json();
+      return { id: Number(created.id), title };
+    }
+
     async function createEpic(project, title, description) {
       const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/workitems/$${encodeURIComponent("Epic")}?api-version=7.1`;
       const ops = [
@@ -1195,7 +1315,7 @@
       return res.json();
     }
 
-    async function createTicket(project, typeName, title, description, epicId) {
+    async function createTicket(project, typeName, title, description, parentId, mapped = {}) {
       const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/workitems/$${encodeURIComponent(typeName)}?api-version=7.1`;
       const ops = [{ op: "add", path: "/fields/System.Title", value: title }];
       if (description) {
@@ -1206,15 +1326,30 @@
           logLine(`Ingen kompatibel beskrivningsfield hittades för ${typeName}. Description hoppas över.`, true);
         }
       }
-      if (epicId) {
+      if (parentId) {
         ops.push({
           op: "add",
           path: "/relations/-",
           value: {
             rel: "System.LinkTypes.Hierarchy-Reverse",
-            url: `https://dev.azure.com/${ORG}/_apis/wit/workItems/${epicId}`
+            url: `https://dev.azure.com/${ORG}/_apis/wit/workItems/${parentId}`
           }
         });
+      }
+
+      if (mapped.tags?.length) {
+        ops.push({ op: "add", path: "/fields/System.Tags", value: mapped.tags.join("; ") });
+      }
+      if (mapped.priority != null) {
+        ops.push({ op: "add", path: "/fields/Microsoft.VSTS.Common.Priority", value: mapped.priority });
+      }
+      if (mapped.estimate != null) {
+        ops.push({ op: "add", path: "/fields/Microsoft.VSTS.Scheduling.RemainingWork", value: mapped.estimate });
+        ops.push({ op: "add", path: "/fields/Microsoft.VSTS.Scheduling.OriginalEstimate", value: mapped.estimate });
+      }
+      if (mapped.priorityLevel) {
+        const fieldRef = await resolvePriorityLevelFieldRef(project, typeName);
+        ops.push({ op: "add", path: `/fields/${fieldRef}`, value: mapped.priorityLevel });
       }
 
       const res = await witCreate(url, ops);
@@ -1223,6 +1358,31 @@
         throw new Error(`Ticket '${title}' misslyckades (${res.status}): ${err.slice(0, 220)}`);
       }
       return res.json();
+    }
+
+    async function resolvePriorityLevelFieldRef(project, typeName) {
+      const cacheKey = `${String(project || '').trim()}::${String(typeName || '').trim()}`;
+      if (state.priorityLevelFieldCache.has(cacheKey)) return state.priorityLevelFieldCache.get(cacheKey);
+      const fallback = "Custom.Prioritylevel";
+      try {
+        const url = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/workitemtypes/${encodeURIComponent(typeName)}/fields?api-version=7.1`;
+        const response = await apiGet(url);
+        if (response.ok) {
+          const data = await response.json();
+          const references = new Set((data.value || []).map(field => String(field?.referenceName || '').trim()));
+          const match = ["Custom.Prioritylevel", "Custom.PriorityLevel"].find(reference => references.has(reference));
+          if (match) {
+            state.priorityLevelFieldCache.set(cacheKey, match);
+            return match;
+          }
+          throw new Error(`Tickettypen ${typeName} saknar fältet Priority level (Custom.Prioritylevel/Custom.PriorityLevel).`);
+        }
+      } catch (error) {
+        if (String(error?.message || error).includes('saknar fältet Priority level')) throw error;
+        logLine(`Kunde inte verifiera Priority level-fältet för ${typeName}; försöker med ${fallback}.`, true);
+      }
+      state.priorityLevelFieldCache.set(cacheKey, fallback);
+      return fallback;
     }
 
     function currentEpicMode() {
@@ -1254,8 +1414,17 @@
       if (!el.includeOtherColumns.checked) return descriptionText;
 
       const lines = [];
+      const mappedColumns = new Set([
+        titleCol,
+        descCol,
+        el.tagsColumn.value,
+        el.priorityColumn.value,
+        el.priorityLevelColumn.value,
+        el.estimateColumn.value,
+        el.featureColumn.value,
+      ].filter(Boolean));
       state.headers.forEach((header, index) => {
-        if (header === titleCol || header === descCol) return;
+        if (mappedColumns.has(header)) return;
         const value = String(row?.[header] || "");
         lines.push(`${header}: ${value}`);
       });
@@ -1264,6 +1433,41 @@
       const base = String(descriptionText || "").trim();
       if (!base) return `---\n${lines.join("\n")}`;
       return `${base}\n\n---\n${lines.join("\n")}`;
+    }
+
+    function parseMappedNumber(value, label, rowIndex, integer = false) {
+      const raw = String(value == null ? "" : value).trim();
+      if (!raw) return null;
+      let normalized = raw.replace(/\s/g, "");
+      if (normalized.includes(",") && !normalized.includes(".")) normalized = normalized.replace(",", ".");
+      else normalized = normalized.replace(/,/g, "");
+      const number = Number(normalized);
+      if (!Number.isFinite(number) || number < 0 || (integer && !Number.isInteger(number))) {
+        throw new Error(`Rad ${rowIndex + 2}: ${label} måste vara ${integer ? 'ett positivt heltal' : 'ett tal'} som är minst 0.`);
+      }
+      if (integer && number === 0) throw new Error(`Rad ${rowIndex + 2}: ${label} måste vara större än 0.`);
+      return number;
+    }
+
+    function parseMappedTags(value) {
+      const seen = new Set();
+      return String(value == null ? "" : value).split(",").map(tag => tag.trim()).filter(tag => {
+        const key = normalizeKey(tag);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
+
+    function mappedFieldsForRow(row, rowIndex) {
+      const valueFrom = column => column ? row?.[column] : "";
+      return {
+        featureTitle: String(valueFrom(el.featureColumn.value) || "").trim(),
+        tags: parseMappedTags(valueFrom(el.tagsColumn.value)),
+        priority: parseMappedNumber(valueFrom(el.priorityColumn.value), "Priority", rowIndex, true),
+        priorityLevel: String(valueFrom(el.priorityLevelColumn.value) || "").trim(),
+        estimate: parseMappedNumber(valueFrom(el.estimateColumn.value), "Estimat", rowIndex),
+      };
     }
 
     function buildSelectedItemsWithoutDuplicateCheck() {
@@ -1277,12 +1481,20 @@
           return {
             rowIndex: i,
             title: String(row?.[titleCol] || "").trim(),
-            description: buildDescriptionWithOtherColumns(row, baseDescription, titleCol, descCol)
+            description: buildDescriptionWithOtherColumns(row, baseDescription, titleCol, descCol),
+            mappedFields: mappedFieldsForRow(row, i)
           };
         })
         .filter(x => x.title);
 
       if (!selected.length) throw new Error("Inga valda rader innehåller ticket-namn.");
+      if (el.workItemTypeSelect.value === "User Story" && el.featureColumn.value) {
+        const missingFeature = selected.filter(item => !item.mappedFields.featureTitle);
+        if (missingFeature.length) {
+          const rowNumbers = missingFeature.map(item => item.rowIndex + 2).join(", ");
+          throw new Error(`Feature saknas på CSV-rad ${rowNumbers}. Fyll i Feature-kolumnen för alla valda stories.`);
+        }
+      }
       return selected;
     }
 
@@ -1293,6 +1505,15 @@
       el.ticketModalRow.textContent = preview.csvRowLabel || "-";
       el.ticketModalTitleValue.textContent = preview.title || "";
       el.ticketModalDescriptionValue.textContent = preview.description || "";
+      const mapped = preview.mappedFields || {};
+      const mappedLines = [];
+      if (mapped.tags?.length) mappedLines.push(`Tags: ${mapped.tags.join('; ')}`);
+      if (mapped.priority != null) mappedLines.push(`Priority: ${mapped.priority}`);
+      if (mapped.priorityLevel) mappedLines.push(`Priority level: ${mapped.priorityLevel}`);
+      if (mapped.estimate != null) mappedLines.push(`Estimat: ${mapped.estimate} (Remaining Work + Original Estimate)`);
+      if (mapped.featureTitle) mappedLines.push(`Feature parent: ${mapped.featureTitle} (återanvänds eller skapas i vald Epic)`);
+      el.ticketModalMappingsValue.textContent = mappedLines.join("\n");
+      el.ticketModalMappingsBox.style.display = mappedLines.length ? "block" : "none";
       el.ticketModalBackdrop.classList.add("open");
       el.ticketModalBackdrop.setAttribute("aria-hidden", "false");
     }
@@ -1316,7 +1537,8 @@
         epicLabel,
         csvRowLabel: `Rad ${Number(first.rowIndex) + 2}`,
         title: first.title,
-        description: first.description
+        description: first.description,
+        mappedFields: first.mappedFields
       });
     }
 
@@ -1336,19 +1558,18 @@
       });
 
       renderRowSelectionTable();
-
-      if (duplicateCount) {
-        throw new Error(`${duplicateCount} dubbletter hittades i projektet. Avmarkera eller ändra dessa rader innan import.`);
-      }
+      if (duplicateCount) logLine(`VARNING: ${duplicateCount} möjliga dubbletter hittades. De är markerade med länkar; importen fortsätter om du väljer Importera.`);
 
       const epicMode = currentEpicMode();
       return {
         project: el.projectSelect.value,
         typeName: el.workItemTypeSelect.value,
+        featureParentEnabled: el.workItemTypeSelect.value === "User Story" && Boolean(el.featureColumn.value),
         epicMode,
         newEpicTitle: el.newEpicTitle.value.trim(),
         newEpicDescription: el.newEpicDescription.value.trim(),
         existingEpicId: epicMode === "existing" ? Number(el.epicSelect.value) : null,
+        duplicateCount,
         items: selected
       };
     }
@@ -1363,8 +1584,14 @@
       if (plan.epicMode === "new") logLine(`Ny Epic kommer skapas: ${plan.newEpicTitle}`);
       else logLine(`Befintlig Epic: #${plan.existingEpicId}`);
       logLine(`Antal tickets som skulle skapas: ${plan.items.length}`);
+      if (plan.featureParentEnabled) {
+        const featureNames = [...new Set(plan.items.map(item => normalizeKey(item.mappedFields.featureTitle)))];
+        logLine(`${featureNames.length} unika Feature-namn mappade; befintliga Features i Epic återanvänds och saknade skapas.`);
+      }
 
-      el.importSummary.textContent = `Testkörning klar: ${plan.items.length} tickets, inga dubbletter.`;
+      el.importSummary.textContent = plan.duplicateCount
+        ? `Testkörning klar: ${plan.items.length} tickets. Varning: ${plan.duplicateCount} möjliga dubbletter; import är tillåten.`
+        : `Testkörning klar: ${plan.items.length} tickets, inga dubbletter.`;
       return plan;
     }
 
@@ -1384,12 +1611,44 @@
           logLine(`Epic skapad: #${epicId}`, false);
         }
 
+        const featureIdsByName = new Map();
+        const featureErrorsByName = new Map();
+        if (plan.featureParentEnabled) {
+          const featuresByName = await fetchFeaturesForEpic(plan.project, epicId);
+          const uniqueFeatureNames = new Map();
+          plan.items.forEach(item => uniqueFeatureNames.set(normalizeKey(item.mappedFields.featureTitle), item.mappedFields.featureTitle));
+          for (const [key, featureTitle] of uniqueFeatureNames) {
+            const existing = featuresByName.get(key);
+            if (existing) {
+              featureIdsByName.set(key, existing.id);
+              logLine(`Återanvänder Feature #${existing.id}: ${existing.title}`);
+              continue;
+            }
+            try {
+              const feature = await createFeature(plan.project, featureTitle, epicId);
+              featureIdsByName.set(key, feature.id);
+              logLine(`Feature skapad #${feature.id}: ${featureTitle}`);
+            } catch (error) {
+              const message = String(error?.message || error);
+              featureErrorsByName.set(key, message);
+              logLine(message, true);
+            }
+          }
+        }
+
         let success = 0;
         let failed = 0;
         for (let i = 0; i < plan.items.length; i += 1) {
           const item = plan.items[i];
           try {
-            const created = await createTicket(plan.project, plan.typeName, item.title, item.description, epicId);
+            const featureKey = normalizeKey(item.mappedFields.featureTitle);
+            const parentId = plan.featureParentEnabled
+              ? featureIdsByName.get(featureKey)
+              : epicId;
+            if (plan.featureParentEnabled && !parentId) {
+              throw new Error(featureErrorsByName.get(featureKey) || `Feature '${item.mappedFields.featureTitle}' kunde inte hittas eller skapas i Epic #${epicId}.`);
+            }
+            const created = await createTicket(plan.project, plan.typeName, item.title, item.description, parentId, item.mappedFields);
             success += 1;
             logLine(`(${i + 1}/${plan.items.length}) Skapad #${created.id}: ${item.title}`);
           } catch (e) {
@@ -1398,7 +1657,7 @@
           }
         }
 
-        el.importSummary.textContent = `Import klar. Skapade: ${success}, fel: ${failed}.`;
+        el.importSummary.textContent = `Import klar. Skapade: ${success}, fel: ${failed}.${plan.duplicateCount ? ` Varning: ${plan.duplicateCount} möjliga dubbletter hittades.` : ''}`;
         logLine(`Import slutförd. Skapade ${success}, fel ${failed}.`);
       } catch (e) {
         const msg = String(e.message || e);
@@ -1629,6 +1888,8 @@
 
       el.titleColumn.addEventListener("change", () => { saveSettings(); updateWizard(); });
       el.descriptionColumn.addEventListener("change", () => { saveSettings(); updateWizard(); });
+      el.featureColumn.addEventListener("change", saveSettings);
+      [el.tagsColumn, el.priorityColumn, el.priorityLevelColumn, el.estimateColumn].forEach(select => select.addEventListener("change", saveSettings));
       el.includeOtherColumns.addEventListener("change", saveSettings);
 
       el.rowFilter.addEventListener("input", () => renderRowSelectionTable());
