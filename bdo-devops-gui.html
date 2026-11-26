@@ -131,6 +131,11 @@
   body.bdo-mode .badge-type-bug     { background: rgba(196,0,32,.12);   color: #c40020; }
   body.bdo-mode tr.epic-row td.title-cell a { color: #c40020; }
   body.bdo-mode .epic-link          { color: #c40020; }
+  body.bdo-mode .tshirt-xs          { background:rgba(100,110,120,.12); color:#3a3f47; }
+  body.bdo-mode .tshirt-s           { background:rgba(27,94,32,.12);    color:#1b5e20; }
+  body.bdo-mode .tshirt-m           { background:rgba(13,71,161,.12);   color:#0d47a1; }
+  body.bdo-mode .tshirt-l           { background:rgba(130,87,0,.12);    color:#825500; }
+  body.bdo-mode .tshirt-xl          { background:rgba(183,28,28,.12);   color:#b71c1c; }
   body.bdo-mode .tshirt-xxl         { background: rgba(0,96,184,.10);  color: #004a90; }
   body.bdo-mode .tshirt-xxxl        { background: rgba(0,60,140,.10);  color: #003080; }
   body.bdo-mode .roadmap-now        { background: rgba(27,122,58,.18);  color: #0f4726; }
@@ -1346,9 +1351,6 @@
       box-shadow: 0 0 0 1px rgba(0,0,0,.12), 0 0 0 2px rgba(0,0,0,.08) inset;
     }
     .kanban-card-updated-badge {
-      position: absolute;
-      top: 8px;
-      right: 8px;
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -1453,6 +1455,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
       min-width: 0;
     }
@@ -4451,9 +4454,34 @@
   body.bdo-mode .rm-col-continous .rm-col-header { color:#001d49; border-color:#001d49; background:rgba(0,60,140,.14); }
   body.bdo-mode .rm-col-completed .rm-col-header { color:#243442; border-color:#243442; background:rgba(100,124,144,.14); }
 
-  .rm-card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:10px 12px; cursor:pointer; transition:border-color .15s, box-shadow .15s; }
+  .rm-card { background:color-mix(in srgb, var(--surface) 85%, var(--rm-card-tint, #0060b8) 15%); border:1px solid var(--border); border-radius:8px; padding:10px 12px; cursor:pointer; transition:border-color .15s, box-shadow .15s; }
+  .rm-card.rm-col-now { --rm-card-tint:#3fb950; }
+  .rm-card.rm-col-next { --rm-card-tint:#58a6ff; }
+  .rm-card.rm-col-later { --rm-card-tint:#f85149; }
+  .rm-card.rm-col-finishing { --rm-card-tint:#d29922; }
+  .rm-card.rm-col-continous { --rm-card-tint:#a769da; }
+  .rm-card.rm-col-completed { --rm-card-tint:#7d8590; }
+  .rm-card.rm-col-ejsatt { --rm-card-tint:var(--muted); }
+  body.light-mode .rm-card.rm-col-now { --rm-card-tint:#1b5e20; }
+  body.light-mode .rm-card.rm-col-next { --rm-card-tint:#0d47a1; }
+  body.light-mode .rm-card.rm-col-later { --rm-card-tint:#b71c1c; }
+  body.light-mode .rm-card.rm-col-finishing { --rm-card-tint:#825500; }
+  body.light-mode .rm-card.rm-col-continous { --rm-card-tint:#6a1b9a; }
+  body.light-mode .rm-card.rm-col-completed { --rm-card-tint:#50463c; }
+  body.bdo-mode .rm-card.rm-col-now { --rm-card-tint:#1b7a3a; }
+  body.bdo-mode .rm-card.rm-col-next { --rm-card-tint:#0060b8; }
+  body.bdo-mode .rm-card.rm-col-later { --rm-card-tint:#c40020; }
+  body.bdo-mode .rm-card.rm-col-finishing { --rm-card-tint:#b06000; }
+  body.bdo-mode .rm-card.rm-col-continous { --rm-card-tint:#003c8c; }
+  body.bdo-mode .rm-card.rm-col-completed { --rm-card-tint:#647c90; }
   .rm-card:hover { border-color:var(--accent2); box-shadow:0 2px 12px rgba(0,0,0,.3); }
+  .rm-card-header { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; min-width:0; margin-bottom:6px; }
   .rm-card-title { font-size:0.8rem; font-weight:600; color:var(--text); margin-bottom:6px; line-height:1.3; }
+  .rm-card-header .rm-card-title { flex:1 1 auto; min-width:0; margin:0; }
+  .rm-card-chips { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:4px; min-width:0; }
+  .rm-card-chip { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:1px solid var(--border); border-radius:4px; padding:1px 5px; font-size:0.62rem; line-height:1.35; }
+  .rm-card-chip.rm-chip-project { border-color:color-mix(in srgb, var(--accent2) 34%, var(--border)); background:color-mix(in srgb, var(--accent2) 14%, var(--surface2)); color:var(--accent2); }
+  .rm-card-chip.rm-chip-area { border-color:color-mix(in srgb, var(--success) 34%, var(--border)); background:color-mix(in srgb, var(--success) 14%, var(--surface2)); color:var(--success); }
   .rm-card-meta { display:flex; flex-wrap:wrap; gap:4px; font-size:0.71rem; font-family:'IBM Plex Mono',monospace; color:var(--muted); }
   .rm-meta-chip { background:var(--surface2); border-radius:3px; padding:1px 5px; }
   .rm-meta-chip.highlight { color:var(--accent2); }
@@ -4729,11 +4757,11 @@
       <button class="tab-btn" id="tab-estimering" onclick="showTab('estimering')" disabled>📐 Estimering</button>
       <button class="tab-btn" id="tab-prioritering" onclick="showTab('prioritering')" disabled>⚡ Prioritering</button>
       <button class="tab-btn" id="tab-timeline" onclick="showTab('timeline')" disabled>📅 Timeline</button>
+      <button class="tab-btn" id="tab-kanban" onclick="showTab('kanban')" disabled>🗂 Kanban</button>
       <button class="tab-btn" id="tab-aktivitet" onclick="showTab('aktivitet')" disabled>▤ Aktivitet</button>
       <button class="tab-btn" id="tab-commits" onclick="showTab('commits')" disabled>🔀 GIT</button>
       <button class="tab-btn" id="tab-roadmap" onclick="showTab('roadmap')" disabled>🗺 Roadmap</button>
       <button class="tab-btn" id="tab-sprint" onclick="showTab('sprint')" disabled>🏁 Sprint</button>
-      <button class="tab-btn" id="tab-kanban" onclick="showTab('kanban')" disabled>🗂 Kanban</button>
       <button class="tab-btn" id="tab-status" onclick="showTab('status')" disabled>📈 Status</button>
       <button class="tab-btn" id="tab-board" onclick="showTab('board')" disabled>🧩 Board</button>
       <button class="tab-btn" id="tab-info" onclick="showTab('info')" disabled>ℹ️ Info</button>
@@ -7882,7 +7910,7 @@ function sprintDebug(eventName, data = {}) {
 
 const BACKLOG_SECTION_TABS = ['backlog','estimering','prioritering','timeline','roadmap','sprint','board','info'];
 const PORTFOLIO_SECTION_TABS = ['dashboard','aktiva-epics','portfolio-analys','kalkyl','kostnader'];
-const ANALYSIS_SECTION_TABS = ['aktivitet','commits','kanban','status','analys'];
+const ANALYSIS_SECTION_TABS = ['kanban','aktivitet','commits','status','analys'];
 const UTILITY_TABS = [];
 const NAV_TABS = [...BACKLOG_SECTION_TABS, ...PORTFOLIO_SECTION_TABS, ...ANALYSIS_SECTION_TABS, ...UTILITY_TABS];
 
@@ -8349,6 +8377,8 @@ function toggleEditMode() {
     renderStatusTab();
   } else if (activeTab === 'prioritering') {
     renderPrioritering();
+  } else if (activeTab === 'roadmap') {
+    renderRoadmapView();
   } else if (activeTab === 'timeline') {
     renderTimeline();
   } else if (activeTab === 'aktivitet') {
@@ -16227,7 +16257,7 @@ function renderTshirtCalc() {
       </div>
       <div style="display:flex;justify-content:flex-start;gap:16px;">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.84rem;color:var(--text);">
-          <input type="radio" name="themeRadio" value="bdo" ${getActiveTheme() === 'bdo' ? 'checked' : ''} onchange="setTheme('bdo')" /> 🔴 Ljust läge
+          <input type="radio" name="themeRadio" value="bdo" ${getActiveTheme() === 'bdo' ? 'checked' : ''} onchange="setTheme('bdo')" /> ☀️ Ljust läge
         </label>
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.84rem;color:var(--text);">
           <input type="radio" name="themeRadio" value="dark" ${getActiveTheme() === 'dark' ? 'checked' : ''} onchange="setTheme('dark')" /> 🌙 Mörkt
@@ -16506,7 +16536,8 @@ async function rmDropEpic(event, newRoadmapVal) {
   if (!item) return;
   const oldVal = roadmapValue(item, '');
   const normalizedTarget = newRoadmapVal === 'Ej satt' ? '' : normalizeRoadmapValue(newRoadmapVal, '');
-  if (oldVal === normalizedTarget) return;
+  const displayOldVal = !rmShowAll && ['Continous', 'Finishing'].includes(oldVal) ? 'Now' : oldVal;
+  if (displayOldVal === normalizedTarget) return;
   const proj = workItemProject(item, '');
   const body = !normalizedTarget
     ? [{ op: 'remove', path: '/fields/Custom.Roadmap' }]
@@ -16553,12 +16584,28 @@ function renderRoadmapView() {
   });
 
   const RM_COLS = rmShowAll ? RM_COLS_ALL : RM_COLS_BASE;
+  const epicRoadmapValue = epic => workItemStateLower(epic).includes('completed')
+    ? 'Completed'
+    : roadmapValue(epic, '');
+  const epicColumnValue = epic => {
+    const value = epicRoadmapValue(epic);
+    return !rmShowAll && ['Continous', 'Finishing'].includes(value) ? 'Now' : value;
+  };
+  const epicTintClass = epic => ({
+    Now: 'rm-col-now',
+    Next: 'rm-col-next',
+    Later: 'rm-col-later',
+    Finishing: 'rm-col-finishing',
+    Continous: 'rm-col-continous',
+    Completed: 'rm-col-completed',
+  }[epicRoadmapValue(epic)] || 'rm-col-ejsatt');
 
   // Get epics — when showing all, include Continous and Finishing too
   const rmColKeys = RM_COLS.map(c => c.key);
   const epics = getEpicItems(allItems).filter(i => {
-    const rm = roadmapValue(i, '');
-    if (!(rmColKeys.includes(rm) || (rmShowAll && !rm))) return false;
+    if (workItemStateLower(i).includes('archived')) return false;
+    const rm = epicColumnValue(i);
+    if (!(rmColKeys.includes(rm) || !rm)) return false;
     const superEpic = String(i?.fields?.['Custom.SuperEpic'] || '').trim();
     if (rmSwimBySuperEpic && !superEpic) return false;
     return true;
@@ -16575,15 +16622,31 @@ function renderRoadmapView() {
   // Collect all swim keys
   const swimKeys = [...new Set(epics.map(getSwimKey))].sort((a,b) => a === '–' ? 1 : b === '–' ? -1 : a.localeCompare(b));
 
+  const makeCardHeader = ep => {
+    const f = ep.fields || {};
+    const title = String(f['System.Title'] || `#${ep.id}`);
+    const showProject = roadmapSwimBy === 'ao';
+    const contextLabel = showProject ? 'Projekt' : 'Affärsområde';
+    const contextValue = showProject ? workItemProject(ep, '') : f[AFFARSOM_FIELD_RM];
+    const metadata = [
+      ['Typ', f['Custom.Typ'], `rm-chip-type customtyp-badge ${customTypClass(f['Custom.Typ'])}`],
+      ['T-shirt', f['Custom.Tshirt'], `rm-chip-size tshirt-badge ${tshirtClass(f['Custom.Tshirt'])}`],
+      [contextLabel, contextValue, showProject ? 'rm-chip-project' : 'rm-chip-area'],
+    ].map(([label, value, chipClass]) => [label, String(value ?? '').trim(), chipClass])
+      .filter(([, value]) => value)
+      .map(([label, value, chipClass]) => `<span class="rm-card-chip ${chipClass}" title="${escHtml(label)}: ${escHtml(value)}">${escHtml(value)}</span>`)
+      .join('');
+    return `<div class="rm-card-header">
+      <div class="rm-card-title">${escHtml(title)}</div>
+      <div class="rm-card-chips">${metadata}</div>
+    </div>`;
+  };
+
   // Build card HTML
   const makeCard = ep => {
     const f = ep.fields;
-    const title = f['System.Title'] || `#${ep.id}`;
-    const proj = workItemProject(ep, '');
     const ownE = workItemEffort(ep);
     const effort = (ownE != null && ownE !== '') ? Number(ownE) : (effortByEpic[ep.id] || null);
-    const tshirt = f['Custom.Tshirt'] || null;
-    const typ = f['Custom.Typ'] || null;
     const bv = f['Microsoft.VSTS.Common.BusinessValue'];
     const tc = f['Microsoft.VSTS.Common.TimeCriticality'];
     const rrRaw2 = f['Custom.RiskreductionOpportunityEnablement'];
@@ -16592,54 +16655,41 @@ function renderRoadmapView() {
     const wsjf = calcWsjf(bv, tc, rr, effortForWsjf);
     const nFeatures = featuresByEpic[ep.id] || 0;
     const nStories = storiesByEpic[ep.id] || 0;
-    const ao = f[AFFARSOM_FIELD_RM] || null;
     const superEpic = f['Custom.SuperEpic'] || null;
     const milestone = f['Custom.Milestone'] || null;
     const chip = (val, cls='') => val
       ? `<span class="rm-meta-chip ${cls}" style="min-width:0">${val}</span>`
-      : `<span class="rm-meta-chip" style="min-width:0;opacity:0.2">–</span>`;
-    const empty = `<span class="rm-meta-chip" style="min-width:0;opacity:0.2">–</span>`;
-    // Row 1: Effort | T-shirt | Typ
-    const row1 = `<div style="display:flex;gap:4px;width:100%;">
-      ${chip(effort != null ? 'Effort '+effort : null, 'highlight')}
-      ${tshirt ? `<span class="rm-meta-chip tshirt-badge ${tshirtClass(tshirt)}">${tshirt}</span>` : empty}
-      ${typ ? `<span class="rm-meta-chip customtyp-badge ${customTypClass(typ)}">${typ}</span>` : empty}
-    </div>`;
+      : '';
+    const row1 = effort != null
+      ? `<div style="display:flex;gap:4px;width:100%;">${chip('Effort '+effort, 'highlight')}</div>`
+      : '';
     // Row 2: WSJF | Features | Stories
-    const row2 = `<div style="display:flex;gap:4px;width:100%;">
-      ${chip(wsjf != null ? 'WSJF '+wsjf : null, 'highlight')}
-      ${chip(nFeatures ? nFeatures+' feat' : null)}
-      ${chip(nStories ? nStories+' stories' : null)}
-    </div>`;
-    // Row 3: AO or App (whichever is NOT the swimlane grouping)
-    const contextVal = roadmapSwimBy === 'ao' ? proj : ao;
-    const contextLabel = roadmapSwimBy === 'ao' ? 'App' : 'AO';
-    const contextClass = roadmapSwimBy === 'ao' ? '' : (ao ? 'ao-badge '+aoClass(ao) : '');
-    const row3 = `<div style="display:flex;gap:4px;width:100%;">
-      <span style="color:var(--muted);font-size:0.6rem;padding:1px 0;min-width:24px">${contextLabel}</span>
-      ${contextVal ? `<span class="rm-meta-chip ${contextClass}">${contextVal}</span>` : empty}
-    </div>`;
-    // Row 4: Super Epic | Milestone
+    const row2Content = [
+      chip(wsjf != null ? 'WSJF '+wsjf : null, 'highlight'),
+      chip(nFeatures ? nFeatures+' feat' : null),
+      chip(nStories ? nStories+' stories' : null),
+    ].join('');
+    const row2 = row2Content ? `<div style="display:flex;gap:4px;width:100%;">${row2Content}</div>` : '';
+    // Row 3: Super Epic | Milestone
     const row4 = (superEpic || milestone) ? `<div style="display:flex;gap:4px;width:100%;flex-wrap:wrap;">
       ${superEpic ? `<span class="rm-meta-chip" style="color:var(--accent2);">⬡ ${superEpic}</span>` : ''}
       ${milestone ? `<span class="rm-meta-chip" style="color:var(--accent2);">🏁 ${milestone}</span>` : ''}
     </div>` : '';
-    return `<div class="rm-card${globalEditMode ? ' rm-draggable' : ''}"
-      ${globalEditMode ? `draggable="true" ondragstart="event.dataTransfer.setData('epicId','${ep.id}')"` : `onclick="openWorkItemModal(${ep.id})"`}>
-      <div class="rm-card-title">${title}</div>
-      <div class="rm-card-meta" style="flex-direction:column;gap:5px;align-items:stretch;">
-        ${row1}${row2}${row3}${row4}
-      </div>
+    const metaContent = `${row1}${row2}${row4}`;
+    return `<div class="rm-card ${epicTintClass(ep)}${globalEditMode ? ' rm-draggable' : ''}"
+      onclick="openWorkItemModal(${ep.id})"
+      ${globalEditMode ? `draggable="true" ondragstart="event.dataTransfer.setData('epicId','${ep.id}')"` : ''}>
+      ${makeCardHeader(ep)}
+      ${metaContent ? `<div class="rm-card-meta" style="flex-direction:column;gap:5px;align-items:stretch;">${metaContent}</div>` : ''}
     </div>`;
   };
 
   // Simple list row (no chips)
   const makeSimpleRow = ep => {
-    const f = ep.fields;
-    const title = f['System.Title'] || `#${ep.id}`;
-    return `<div class="rm-simple-row${globalEditMode ? ' rm-draggable' : ''}"
-      ${globalEditMode ? `draggable="true" ondragstart="event.dataTransfer.setData('epicId','${ep.id}')"` : `onclick="openWorkItemModal(${ep.id})" title="#${ep.id} ${title}"`}>
-      <span class="rm-simple-title">${title}</span>
+    return `<div class="rm-card rm-simple-card ${epicTintClass(ep)}${globalEditMode ? ' rm-draggable' : ''}"
+      onclick="openWorkItemModal(${ep.id})"
+      ${globalEditMode ? `draggable="true" ondragstart="event.dataTransfer.setData('epicId','${ep.id}')"` : ''}>
+      ${makeCardHeader(ep)}
     </div>`;
   };
 
@@ -16669,7 +16719,7 @@ function renderRoadmapView() {
   });
   const seKeys = Object.keys(seMap).filter(k => k !== '(Ingen Super Epic)').sort((a,b) => a.localeCompare(b));
 
-  const seRmCols = RM_VALS2.filter(r => epics.some(e => roadmapValue(e, '') === r));
+  const seRmCols = RM_VALS2.filter(r => epics.some(e => epicRoadmapValue(e) === r));
 
   const seHeaderCols = seRmCols.map(r =>
     `<th style="text-align:right;white-space:nowrap;font-family:'IBM Plex Mono',monospace;font-size:0.55rem;color:${rmColors2[r]};padding:2px 5px;">${r}</th>`
@@ -16679,7 +16729,7 @@ function renderRoadmapView() {
     const eps = seMap[sk];
     const rmFTE = {};
     RM_VALS2.forEach(r => {
-      const sum = eps.filter(e => roadmapValue(e, '') === r)
+      const sum = eps.filter(e => epicRoadmapValue(e) === r)
         .reduce((s, e) => { const f = getFTE_RM(e); return s + (f||0); }, 0);
       if (sum > 0) rmFTE[r] = sum;
     });
@@ -16746,8 +16796,8 @@ function renderRoadmapView() {
     </div>`;
 
   const stateColumns = [
-    ...RM_COLS.map(col => ({ key: col.key, cls: col.cls, epics: epics.filter(e => roadmapValue(e, '') === col.key) })),
-    ...(rmShowAll ? [{ key: 'Ej satt', cls: 'rm-col-ejsatt', epics: epics.filter(e => !roadmapValue(e, '')) }] : [])
+    ...RM_COLS.map(col => ({ key: col.key, cls: col.cls, epics: epics.filter(e => epicColumnValue(e) === col.key) })),
+    { key: 'Ej satt', cls: 'rm-col-ejsatt', epics: epics.filter(e => !epicColumnValue(e)) },
   ];
 
   const gridTemplate = `repeat(${Math.max(1, stateColumns.length)}, minmax(0, 1fr))`;
@@ -24553,6 +24603,7 @@ async function boardRefreshIssueTreeFromDevOps() {
     'System.TeamProject',
     'System.AreaPath',
     'System.Parent',
+    'System.Description',
     'System.ChangedDate',
     'System.IterationPath',
     'Microsoft.VSTS.Scheduling.StartDate',
@@ -24764,6 +24815,14 @@ function kanbanStateSort(a, b) {
   const wb = kanbanStateOrderWeight(b);
   if (wa !== wb) return wa - wb;
   return String(a || '').localeCompare(String(b || ''), 'sv-SE', { numeric: true, sensitivity: 'base' });
+}
+
+function kanbanColumnState(state) {
+  const normalized = String(state || '').trim();
+  const stateKey = normalized.toLowerCase();
+  if (stateKey === 'proposed') return 'New';
+  if (['active', 'in progress'].includes(stateKey)) return 'In Progress';
+  return normalized;
 }
 
 const KANBAN_STATE_ORDER_CANONICAL = [
@@ -25818,7 +25877,11 @@ async function kanbanApplyDrop(targetState, beforeItemId = null) {
   for (let index = 0; index < movingItems.length; index++) {
     const movingItem = movingItems[index];
     const movingOps = [];
-    const resolvedStateValue = await kanbanResolveSupportedStateForItem(movingItem, stateValue);
+    const movingCurrentState = workItemState(movingItem);
+    const staysInSameColumn = kanbanColumnState(movingCurrentState) === kanbanColumnState(stateValue);
+    const resolvedStateValue = staysInSameColumn
+      ? movingCurrentState
+      : await kanbanResolveSupportedStateForItem(movingItem, stateValue);
     if (!resolvedStateValue) {
       const typeName = workItemType(movingItem) || 'work item';
       throw new Error(`State ${stateValue} stöds inte för ${typeName} i projektet ${workItemProject(movingItem, 'okänt projekt')}.`);
@@ -25882,6 +25945,49 @@ async function kanbanDropOnCard(event, state, beforeItemId) {
   }
 }
 
+function kanbanDescriptionText(html) {
+  const container = document.createElement('div');
+  container.innerHTML = html || '';
+  container.querySelectorAll('br, p, div, li, h1, h2, h3, h4, h5, h6, tr').forEach(element => {
+    if (element.tagName === 'BR') element.replaceWith(document.createTextNode('\n'));
+    else element.appendChild(document.createTextNode('\n'));
+  });
+  return (container.textContent || '').trim();
+}
+
+function kanbanDownloadCsv() {
+  const itemById = new Map(allItems.map(item => [Number(item.id), item]));
+  const items = [...document.querySelectorAll('#kanbanRightPane .kanban-card[data-item-id]')]
+    .map(card => itemById.get(Number(card.getAttribute('data-item-id'))))
+    .filter(Boolean);
+  if (!items.length) {
+    showToast('Inga tickets att exportera.');
+    return;
+  }
+
+  const csvEscape = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const headers = ['ID', 'Namn', 'Description', 'State', 'Type', 'Parent link'];
+  const rows = items.map(item => {
+    const parentId = Number(workItemParentId(item));
+    const parentLink = parentId > 0 ? `https://dev.azure.com/${ORG}/_workitems/edit/${parentId}` : '';
+    return [
+      item.id,
+      item.fields?.['System.Title'] || '',
+      kanbanDescriptionText(item.fields?.['System.Description']),
+      workItemState(item),
+      workItemType(item),
+      parentLink,
+    ].map(csvEscape).join(',');
+  });
+  const csv = ['\uFEFF' + headers.map(csvEscape).join(','), ...rows].join('\r\n');
+  const objectUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = `kanban_${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+}
+
 function renderKanbanTab() {
   const wrap = document.getElementById('tableWrap');
   if (!wrap) return;
@@ -25941,7 +26047,7 @@ function renderKanbanTab() {
     kanbanSelectionAnchorId = [...kanbanSelectedCardIds].slice(-1)[0] || null;
   }
 
-  const stateUniverse = [...new Set(typeScopedItems.map(item => String(workItemState(item) || '').trim()).filter(Boolean))]
+  const stateUniverse = [...new Set(typeScopedItems.map(item => kanbanColumnState(workItemState(item))).filter(Boolean))]
     .sort(kanbanStateSort);
 
   const states = kanbanShowEmptyColumns
@@ -25978,7 +26084,7 @@ function renderKanbanTab() {
 
   const columnsHtml = visibleStates.map((state, index) => {
     const stateItems = visibleItems
-      .filter(item => workItemState(item) === state)
+      .filter(item => kanbanColumnState(workItemState(item)) === state)
       .sort(kanbanSortByRank);
     const stateEsc = String(state).replace(/'/g, "\\'");
     const editControls = globalEditMode
@@ -26035,7 +26141,6 @@ function renderKanbanTab() {
             ondragover="kanbanDragOverCard(event, '${stateEsc}', ${item.id})"
             ondrop="kanbanDropOnCard(event, '${stateEsc}', ${item.id})"
             title="Klicka for detaljer. Dra for att flytta.">
-            ${updatedBadgeHtml}
             <div class="kanban-card-main">
               ${typeIconHtml}
               <div class="kanban-card-id">#${item.id}</div>
@@ -26084,6 +26189,7 @@ function renderKanbanTab() {
         <div class="kanban-right-head">
           <span>Tickets per state</span>
           <span style="font-size:0.68rem;color:var(--muted);">${kanbanSelectedSprintLabel()}</span>
+          <button class="btn btn-outline" type="button" style="width:auto;padding:4px 8px;font-size:0.72rem;" onclick="kanbanDownloadCsv()" title="Exportera visade tickets till CSV">Exportera CSV</button>
         </div>
         <div class="kanban-filter-bar">
           <div class="kanban-filter-row">
