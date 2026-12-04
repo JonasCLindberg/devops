@@ -1,0 +1,225 @@
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+from html.parser import HTMLParser
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+HARNESS_PATH = "/scripts/test_harness.html"
+MASTER_PATH = ROOT / "bdo-devops-gui.html"
+MASTER_MAX_BYTES = 900_000
+MASTER_MAX_LINES = 20_100
+CHROME_CANDIDATES = (
+    os.environ.get("CHROME_BIN"),
+    shutil.which("google-chrome"),
+    shutil.which("chromium"),
+    shutil.which("chromium-browser"),
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+)
+
+
+class QuietRequestHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(ROOT), **kwargs)
+
+    def log_message(self, _format, *args):
+        pass
+
+
+class TestResultParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.result = ""
+        self.report_parts = []
+        self.in_report = False
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == "body":
+            self.result = attributes.get("data-test-result", "")
+        if tag == "pre" and attributes.get("id") == "test-results":
+            self.in_report = True
+
+    def handle_endtag(self, tag):
+        if tag == "pre" and self.in_report:
+            self.in_report = False
+
+    def handle_data(self, data):
+        if self.in_report:
+            self.report_parts.append(data)
+
+
+def find_browser() -> str | None:
+    for candidate in CHROME_CANDIDATES:
+        if candidate and Path(candidate).is_file():
+            return candidate
+    return None
+
+
+def check_master_size() -> bool:
+    content = MASTER_PATH.read_bytes()
+    line_count = len(content.splitlines())
+    byte_count = len(content)
+    print(f"Master HTML size: {line_count} lines, {byte_count} bytes")
+    if line_count > MASTER_MAX_LINES or byte_count > MASTER_MAX_BYTES:
+        print(
+            f"Master HTML exceeds interim limits ({MASTER_MAX_LINES} lines, {MASTER_MAX_BYTES} bytes).",
+            file=sys.stderr,
+        )
+        return False
+    return True
+
+
+def main() -> int:
+    if not check_master_size():
+        return 1
+
+    browser = find_browser()
+    if not browser:
+        print("Chrome or Chromium not found. Set CHROME_BIN to its executable path.", file=sys.stderr)
+        return 2
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), QuietRequestHandler)
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread.start()
+    harness_url = f"http://localhost:{server.server_port}{HARNESS_PATH}"
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="devops-gui-tests-") as profile_dir:
+            command = [
+                browser,
+                "--headless=new",
+                "--disable-gpu",
+                "--disable-background-networking",
+                "--no-first-run",
+                "--no-default-browser-check",
+                f"--user-data-dir={profile_dir}",
+                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost",
+                "--virtual-time-budget=10000",
+                "--dump-dom",
+                harness_url,
+            ]
+            completed = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=45,
+                check=False,
+            )
+    except subprocess.TimeoutExpired:
+        print("Browser test run timed out.", file=sys.stderr)
+        return 1
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    parser = TestResultParser()
+    parser.feed(completed.stdout)
+    report_text = "".join(parser.report_parts)
+
+    if completed.returncode != 0 or not report_text:
+        print("Browser test harness did not return a result.", file=sys.stderr)
+        print(f"Browser exit code: {completed.returncode}", file=sys.stderr)
+        if completed.stdout:
+            print("Browser output (tail):", file=sys.stderr)
+            print(completed.stdout[-3000:], file=sys.stderr)
+        if completed.stderr:
+            print(completed.stderr[-3000:], file=sys.stderr)
+        return 1
+
+    try:
+        report = json.loads(report_text)
+    except json.JSONDecodeError:
+        print("Could not parse the browser test report:", report_text, file=sys.stderr)
+        return 1
+
+    if parser.result != "passed" or not report.get("ok"):
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 1
+
+    print("Domain tests: passed ({passed})".format(**report["domain"]))
+    print("UI smoke tests: passed ({passed})".format(**report["smoke"]))
+    print("Domain module tests: passed ({passed})".format(**report["domainModule"]))
+    print("API client tests: passed ({passed})".format(**report["apiClient"]))
+    print("Roadmap state tests: passed ({passed})".format(**report["roadmapState"]))
+    print("Roadmap view tests: passed ({passed})".format(**report["roadmapView"]))
+    print("Board native view tests: passed ({passed})".format(**report["boardNativeView"]))
+    print("Importer tab view tests: passed ({passed})".format(**report["importerTab"]))
+    print("Importer data tests: passed ({passed})".format(**report["importerData"]))
+    print("Info template data tests: passed ({passed})".format(**report["infoTemplateData"]))
+    print("Processmallar data tests: passed ({passed})".format(**report["processmallarData"]))
+    print("Sprint Goals view tests: passed ({passed})".format(**report["sprintGoalsView"]))
+    print("Prioritering view tests: passed ({passed})".format(**report["prioriteringView"]))
+    print("Prioritering data tests: passed ({passed})".format(**report["prioriteringData"]))
+    print("Audit view tests: passed ({passed})".format(**report["auditView"]))
+    print("Dashboard view tests: passed ({passed})".format(**report["dashboardView"]))
+    print("T-shirt table tests: passed ({passed})".format(**report["tshirtTables"]))
+    print("Kalkyl view tests: passed ({passed})".format(**report["kalkylView"]))
+    print("Roadmap card tests: passed ({passed})".format(**report["roadmapCards"]))
+    print("Kanban card tests: passed ({passed})".format(**report["kanbanCard"]))
+    print("Kostnad mapping row tests: passed ({passed})".format(**report["kostnadRows"]))
+    print("Kostnad mapping view tests: passed ({passed})".format(**report["kostnadView"]))
+    print("Kostnad report tests: passed ({passed})".format(**report["kostnadReport"]))
+    print("Kostnad import tests: passed ({passed})".format(**report["kostnadImport"]))
+    print("Portfolio active Epics tests: passed ({passed})".format(**report["portfolioActiveEpics"]))
+    print("Activity state tests: passed ({passed})".format(**report["activityState"]))
+    print("Activity calendar tests: passed ({passed})".format(**report["activityCalendar"]))
+    print("Activity progress tests: passed ({passed})".format(**report["activityProgress"]))
+    print("Activity event tests: passed ({passed})".format(**report["activityEvents"]))
+    print("Activity hierarchy tests: passed ({passed})".format(**report["activityHierarchy"]))
+    print("Activity date range tests: passed ({passed})".format(**report["activityDateRange"]))
+    print("Activity selection tests: passed ({passed})".format(**report["activitySelection"]))
+    print("Activity heatmap tests: passed ({passed})".format(**report["activityHeatmap"]))
+    print("Activity ticket table tests: passed ({passed})".format(**report["activityTicketTable"]))
+    print("Activity list row tests: passed ({passed})".format(**report["activityListRows"]))
+    print("Activity tab view tests: passed ({passed})".format(**report["activityTabView"]))
+    print("Activity Git table tests: passed ({passed})".format(**report["activityGitTable"]))
+    print("Activity Git data tests: passed ({passed})".format(**report["activityGitData"]))
+    print("Git ticket link tests: passed ({passed})".format(**report["gitTicketLinks"]))
+    print("Git linking analysis tests: passed ({passed})".format(**report["gitLinkingAnalysis"]))
+    print("Git commit noise tests: passed ({passed})".format(**report["gitCommitNoise"]))
+    print("Git linking view tests: passed ({passed})".format(**report["gitLinkingView"]))
+    print("Git pull request table tests: passed ({passed})".format(**report["gitPullRequestTable"]))
+    print("Git stats overview tests: passed ({passed})".format(**report["gitStatsOverview"]))
+    print("Git stats overview view tests: passed ({passed})".format(**report["gitStatsOverviewView"]))
+    print("Git stats table tests: passed ({passed})".format(**report["gitStatsTable"]))
+    print("Git stats table view tests: passed ({passed})".format(**report["gitStatsTableView"]))
+    print("Git export tests: passed ({passed})".format(**report["gitExport"]))
+    print("Git commit table tests: passed ({passed})".format(**report["gitCommitTable"]))
+    print("Git API read tests: passed ({passed})".format(**report["gitApiRead"]))
+    print("Git data fetch tests: passed ({passed})".format(**report["gitDataFetch"]))
+    print("Git toolbar tests: passed ({passed})".format(**report["gitToolbar"]))
+    print("Workflow rule tests: passed ({passed})".format(**report["workflowRules"]))
+    print("Status flow data tests: passed ({passed})".format(**report["statusFlowData"]))
+    print("Status view tests: passed ({passed})".format(**report["statusView"]))
+    print("Status flow chart view tests: passed ({passed})".format(**report["statusFlowCharts"]))
+    print("Status work chart view tests: passed ({passed})".format(**report["statusWorkCharts"]))
+    print("Status cycle data tests: passed ({passed})".format(**report["statusCycleData"]))
+    print("Status burndown data tests: passed ({passed})".format(**report["statusBurndownData"]))
+    print("Status feature data tests: passed ({passed})".format(**report["statusFeatureData"]))
+    print("Status feature PDF tests: passed ({passed})".format(**report["statusFeaturePdf"]))
+    print("Kanban sprint data tests: passed ({passed})".format(**report["kanbanSprintData"]))
+    print("Kanban ordering tests: passed ({passed})".format(**report["kanbanOrdering"]))
+    print("Backlog data tests: passed ({passed})".format(**report["backlogData"]))
+    print("Backlog table row tests: passed ({passed})".format(**report["backlogTableRows"]))
+    print("Timeline view tests: passed ({passed})".format(**report["timelineView"]))
+    print("Sprint Goals data tests: passed ({passed})".format(**report["sprintGoalsData"]))
+    print("Estimation data tests: passed ({passed})".format(**report["estimationData"]))
+    print("Estimation view tests: passed ({passed})".format(**report["estimationView"]))
+    print("Analysis view tests: passed ({passed})".format(**report["analysisView"]))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
