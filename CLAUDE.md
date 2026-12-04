@@ -40,7 +40,8 @@ python3 scripts/run_tests.py
 - Startar en lokal server, laddar `scripts/test_harness.html` i headless Chrome/Edge. Harnessen laddar appen
   i en iframe och kör alla `run*Tests`.
 - Ny modul: lägg till en `run<Namn>Tests(...)`-funktion i `test_harness.html`, anropa den i `handleAppLoad`,
-  ta med resultatet i `report` och i `ok`-uttrycket.
+  ta med resultatet i `report`. `report.ok` räknas fram från alla poster i `report`, så varje testgrupp
+  måste returnera ett objekt med `ok: true/false`.
 - `run_tests.py` har storleksgränser för huvudfilen (`MASTER_MAX_LINES`, `MASTER_MAX_BYTES`). Sänk dem
   när filen krympt så att koden inte växer tillbaka.
 - Kör även `git diff --check` före incheckning.
