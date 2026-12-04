@@ -85,6 +85,8 @@
         const estimationData = runEstimationDataTests(appWindow.DevOpsEstimationData);
         const estimationView = runEstimationViewTests(appWindow.DevOpsEstimationView);
         const analysisView = runAnalysisViewTests(appWindow.DevOpsAnalysisView);
+        const epicAnalysisData = runEpicAnalysisDataTests(appWindow.DevOpsEpicAnalysisData);
+        const epicAnalysisView = runEpicAnalysisViewTests(appWindow.DevOpsEpicAnalysisView, appWindow.DevOpsEpicAnalysisData, appWindow.escHtml);
         report = {
           domain,
           smoke,
@@ -156,6 +158,8 @@
           estimationData,
           estimationView,
           analysisView,
+          epicAnalysisData,
+          epicAnalysisView,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3217,6 +3221,97 @@
         completeness.indexOf('Beta') < completeness.indexOf('Alpha') && completeness.includes('Beta saknas · 1 epics'),
         completeness.includes('data-missing-field-epic-id="1"') && completeness.includes('>App A</td>') && completeness.includes('50%'),
         rgtDistribution.run === 40 && rgtDistribution.grow === 30 && rgtDistribution.transform === 30,
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function epicAnalysisFixture(nowMs) {
+      const daysAgo = days => new Date(nowMs - days * 86400000).toISOString();
+      const item = (id, type, state, parent, extra = {}) => ({
+        id,
+        fields: {
+          'System.WorkItemType': type,
+          'System.State': state,
+          'System.Title': ` ${type} ${id} `,
+          'System.Parent': parent,
+          'System.ChangedDate': daysAgo(extra.age ?? 1),
+          'System.AssignedTo': extra.who,
+          'System.IterationPath': extra.iter ?? 'P\\S1',
+          'Microsoft.VSTS.Scheduling.RemainingWork': extra.rw,
+          'System.Description': extra.desc,
+        },
+      });
+      return [
+        item(1, 'Epic', 'Active', undefined),
+        item(10, 'Feature', 'Active', 1, { who: { displayName: 'A' }, rw: 0 }),
+        item(11, 'Feature', 'Closed', 1, { who: 'B' }),
+        item(12, 'Feature', 'New', 1, { iter: '', age: 30 }),
+        item(100, 'User Story', 'In Progress', 10, { who: 'C', rw: 5, desc: '<p>Hej</p>' }),
+        item(101, 'Bug', 'Blocked', 10, { age: 20 }),
+        item(102, 'Task', 'Done', 100, { who: 'D' }),
+        item(103, 'User Story', 'Resolved', 11, { who: 'E' }),
+        item(2, 'Epic', 'Closed', undefined),
+        item(20, 'Feature', 'Done', 2, { who: 'F' }),
+        item(30, 'Task', 'Active', 31),
+        item(31, 'Task', 'Active', 30),
+      ];
+    }
+
+    function runEpicAnalysisDataTests(data) {
+      const nowMs = Date.UTC(2026, 0, 31);
+      const items = epicAnalysisFixture(nowMs);
+      const excludedStates = ['closed', 'done', 'resolved'];
+      const epic = items.find(item => item.id === 1);
+      const descendants = data.collectDescendants(items, 1).map(item => item.id);
+      const cyclic = data.collectDescendants(items, 30).map(item => item.id);
+      const analysis = data.buildAnalysis(epic, items, { excludedStates, nowMs });
+      const closedAnalysis = data.buildAnalysis(items.find(item => item.id === 2), items, { excludedStates, nowMs });
+      const hierarchy = data.buildHierarchy(epic, items, { priorityOf: item => `P${item.id}` });
+      const pdfRows = data.flattenHierarchyForPdf(hierarchy);
+      const excelRows = data.buildExcelRows(1, items, { priorityOf: () => 2, plainText: html => html.replace(/<[^>]+>/g, '') });
+      const checks = [
+        JSON.stringify(descendants) === JSON.stringify([10, 11, 12, 100, 101, 103, 102]),
+        JSON.stringify(cyclic) === JSON.stringify([31]),
+        data.isDoneState(items[2], excludedStates) && !data.isDoneState(items[1], excludedStates) && !data.isDoneState({ fields: {} }, excludedStates),
+        data.isBlockedState(items[5]) && data.isBlockedState({ fields: { 'System.State': 'On Hold' } }) && !data.isBlockedState(items[1]),
+        data.hasAssignee(items[1]) && data.hasAssignee(items[2]) && !data.hasAssignee(items[3]) && !data.hasAssignee({ fields: { 'System.AssignedTo': { displayName: ' ' } } }),
+        data.changedDaysAgo(items[3], nowMs) === 30 && data.changedDaysAgo({ fields: {} }, nowMs) === null,
+        analysis.totalChildren === 7 && analysis.doneCount === 3 && analysis.openCount === 4 && analysis.completionPct === 43,
+        analysis.blockedCount === 1 && analysis.missingSprintCount === 1 && analysis.missingAssigneeCount === 2 && analysis.staleCount === 2,
+        analysis.openFeatureCount === 2 && analysis.openStoryCount === 1 && analysis.openBugCount === 1,
+        analysis.title === 'Epic 1' && analysis.riskLines.length === 4 && analysis.nextStepLines.length === 4,
+        JSON.stringify(analysis.typeCounts) === JSON.stringify([['Bug', 1], ['Feature', 3], ['Task', 1], ['User Story', 2]]),
+        closedAnalysis.openCount === 0 && closedAnalysis.riskLines[0].startsWith('Epicen ser stängd') && closedAnalysis.nextStepLines[0].startsWith('Inget uppenbart'),
+        hierarchy.children.length === 3 && hierarchy.children[0].children.length === 2 && hierarchy.children[0].workRemaining === '0' && hierarchy.children[1].workRemaining === '–',
+        hierarchy.children[0].title === 'Feature 10' && hierarchy.children[0].prio === 'P10',
+        pdfRows.length === 6 && pdfRows[0].displayTitle === 'FEATURE 10' && pdfRows[1].displayTitle === '     User Story 100' && pdfRows[1].level === 2,
+        data.pdfRowTextColor(' In Progress ').join() === '36,99,235' && data.pdfRowTextColor('Completed').join() === '22,163,74' && data.pdfRowTextColor('New').join() === '0,0,0',
+        excelRows.length === 4 && excelRows[0]['Parent Feature'] === 'Feature 10' && excelRows[0].Beskrivning === 'Hej' && excelRows[0]['Återstående'] === 5,
+        excelRows[3]['Ticket ID'] === 12 && excelRows[3]['Parent Feature'] === '' && excelRows[3].Prio === 2,
+        data.exportFileName(7, 'Ny epic: åäö', 'pdf', new Date('2026-02-03T10:00:00Z')) === 'Epic_7_Ny_epic______2026-02-03.pdf',
+        data.EXCEL_HEADERS.length === data.EXCEL_COLUMN_WIDTHS.length,
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runEpicAnalysisViewTests(view, data, escHtml) {
+      const nowMs = Date.UTC(2026, 0, 31);
+      const items = epicAnalysisFixture(nowMs);
+      const epic = items.find(item => item.id === 1);
+      epic.fields['System.Title'] = 'Epic <b>1</b>';
+      const analysis = data.buildAnalysis(epic, items, { excludedStates: ['closed', 'done', 'resolved'], nowMs });
+      const html = view.renderAnalysisBody(analysis, escHtml);
+      const empty = view.renderAnalysisBody({ ...analysis, nonEpicTypeCounts: [] }, escHtml);
+      const checks = [
+        html.includes('#1 Epic &lt;b&gt;1&lt;/b&gt;'),
+        html.includes('7 underliggande tickets analyserade. 3 klara, 4 öppna.'),
+        html.includes('<strong>43%</strong><span>klargrad</span>') && html.includes('<strong>2</strong><span>utan assignee</span>'),
+        html.includes('<span class="epic-analysis-pill">Feature: 3</span>'),
+        html.includes('<li>1 blockerade eller pausade tickets behöver hanteras.</li>'),
+        html.includes('Open features: 2. Open stories: 1. Open bugs: 1.'),
+        empty.includes('<div class="epic-analysis-empty">Inga öppna typer</div>'),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };

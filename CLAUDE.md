@@ -51,6 +51,8 @@ python3 scripts/run_tests.py
 `.claude/launch.json` har konfigurationen `devops-gui` (`python3 -m http.server 8765`). Öppna
 `http://localhost:8765/bdo-devops-gui.html` och kontrollera att konsolen är fri från fel efter varje steg.
 Testharnessen kan också öppnas på `http://localhost:8765/scripts/test_harness.html`.
+`http.server` skickar inga cache-headers, så webbläsaren kan visa en gammal version av HTML-filen efter
+en ändring. Ladda med en ny query-parameter (t.ex. `?v=2`) och kontrollera att de nya `<script>`-taggarna finns.
 
 Appen sparar PAT och inställningar i `localStorage`. Läs eller ändra inte användarens PAT.
 

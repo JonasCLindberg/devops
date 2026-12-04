@@ -218,6 +218,8 @@ def main() -> int:
     print("Estimation data tests: passed ({passed})".format(**report["estimationData"]))
     print("Estimation view tests: passed ({passed})".format(**report["estimationView"]))
     print("Analysis view tests: passed ({passed})".format(**report["analysisView"]))
+    print("Epic analysis data tests: passed ({passed})".format(**report["epicAnalysisData"]))
+    print("Epic analysis view tests: passed ({passed})".format(**report["epicAnalysisView"]))
     return 0
 
 

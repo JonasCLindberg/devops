@@ -67,6 +67,8 @@
 <script src="scripts/views/audit-view.js"></script>
 <script src="scripts/views/dashboard.js"></script>
 <script src="scripts/views/analysis-view.js"></script>
+<script src="scripts/epic-analysis-data.js"></script>
+<script src="scripts/views/epic-analysis-view.js"></script>
 <script src="scripts/views/tshirt-tables.js"></script>
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
@@ -432,73 +434,8 @@ function closeEpicAnalysisModal() {
   document.getElementById('epicAnalysisOverlay')?.classList.remove('open');
 }
 
-function epicAnalysisCollectDescendants(rootId) {
-  const childrenByParent = new Map();
-  for (const item of allItems) {
-    const parentId = Number(workItemParentId(item) || 0);
-    if (!parentId) continue;
-    if (!childrenByParent.has(parentId)) childrenByParent.set(parentId, []);
-    childrenByParent.get(parentId).push(item);
-  }
-
-  const collected = [];
-  const seen = new Set([Number(rootId)]);
-  const queue = [Number(rootId)];
-
-  while (queue.length) {
-    const parentId = queue.shift();
-    const children = childrenByParent.get(parentId) || [];
-    for (const child of children) {
-      const childId = Number(child?.id || 0);
-      if (!childId || seen.has(childId)) continue;
-      seen.add(childId);
-      collected.push(child);
-      queue.push(childId);
-    }
-  }
-
-  return collected;
-}
-
-function epicAnalysisIsDoneState(item) {
-  const state = workItemStateLower(item);
-  if (!state) return false;
-  return EXCLUDED_STATES.some(ex => state.includes(ex));
-}
-
-function epicAnalysisIsBlockedState(item) {
-  const state = workItemStateLower(item);
-  return /block|imped|wip|hold/.test(state);
-}
-
-function epicAnalysisHasAssignee(item) {
-  const assignee = item?.fields?.['System.AssignedTo'];
-  if (!assignee) return false;
-  if (typeof assignee === 'object') {
-    return Boolean(String(assignee.displayName || assignee.name || assignee.uniqueName || '').trim());
-  }
-  return Boolean(String(assignee).trim());
-}
-
-function epicAnalysisChangedDaysAgo(item) {
-  const changed = item?.fields?.['System.ChangedDate'] || item?.fields?.['System.CreatedDate'];
-  const time = changed ? new Date(changed).getTime() : NaN;
-  if (!Number.isFinite(time)) return null;
-  return Math.max(0, Math.floor((Date.now() - time) / 86400000));
-}
-
-function epicAnalysisCountByType(items) {
-  const counts = new Map();
-  for (const item of items) {
-    const type = String(item?.fields?.['System.WorkItemType'] || 'Okänd').trim() || 'Okänd';
-    counts.set(type, (counts.get(type) || 0) + 1);
-  }
-  return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], 'sv-SE', { sensitivity: 'base' }));
-}
-
-function epicAnalysisRenderPills(items, formatter, emptyText = 'Inga träffar') {
-  if (!items.length) return `<div class="epic-analysis-empty">${escHtml(emptyText)}</div>`;
-  return `<div class="epic-analysis-pill-row">${items.map(item => `<span class="epic-analysis-pill">${escHtml(formatter(item))}</span>`).join('')}</div>`;
+function epicAnalysisTypes() {
+  return { epic: WI_TYPE_EPIC, feature: WI_TYPE_FEATURE, story: WI_TYPE_STORY, bug: WI_TYPE_BUG };
 }
 
 function openEpicHybridAnalysis(epicId) {
@@ -507,161 +444,12 @@ function openEpicHybridAnalysis(epicId) {
     showToast('Kunde inte hitta epic');
     return;
   }
-
-  const descendants = epicAnalysisCollectDescendants(epic.id);
-  const childItems = descendants;
-  const openItems = childItems.filter(item => !epicAnalysisIsDoneState(item));
-  const doneItems = childItems.filter(item => epicAnalysisIsDoneState(item));
-  const blockedItems = childItems.filter(item => epicAnalysisIsBlockedState(item));
-  const missingAssigneeItems = childItems.filter(item => !epicAnalysisHasAssignee(item));
-  const missingSprintItems = childItems.filter(item => !String(item?.fields?.['System.IterationPath'] || '').trim());
-  const staleItems = childItems.filter(item => {
-    const days = epicAnalysisChangedDaysAgo(item);
-    return days != null && days >= 14 && !epicAnalysisIsDoneState(item);
+  const analysis = DevOpsEpicAnalysisData.buildAnalysis(epic, allItems, {
+    excludedStates: EXCLUDED_STATES,
+    types: epicAnalysisTypes(),
   });
-  const typeCounts = epicAnalysisCountByType(childItems);
-  const totalChildren = childItems.length;
-  const completionPct = totalChildren ? Math.round((doneItems.length / totalChildren) * 100) : 0;
-  const openFeatureCount = childItems.filter(item => isWorkItemType(item, WI_TYPE_FEATURE) && !epicAnalysisIsDoneState(item)).length;
-  const openStoryCount = childItems.filter(item => isWorkItemType(item, WI_TYPE_STORY) && !epicAnalysisIsDoneState(item)).length;
-  const openBugCount = childItems.filter(item => isWorkItemType(item, WI_TYPE_BUG) && !epicAnalysisIsDoneState(item)).length;
-
-  const riskLines = [];
-  if (blockedItems.length) riskLines.push(`${blockedItems.length} blockerade eller pausade tickets behöver hanteras.`);
-  if (missingAssigneeItems.length) riskLines.push(`${missingAssigneeItems.length} tickets saknar assignee.`);
-  if (missingSprintItems.length) riskLines.push(`${missingSprintItems.length} tickets saknar sprint.`);
-  if (staleItems.length) riskLines.push(`${staleItems.length} tickets har inte ändrats på minst 14 dagar.`);
-  if (!riskLines.length && openItems.length) riskLines.push('Inga tydliga riskmönster hittades, men det finns fortfarande öppet arbete kvar.');
-  if (!riskLines.length) riskLines.push('Epicen ser stängd eller nära stängd ut utifrån nuvarande data.');
-
-  const nextStepLines = [];
-  if (blockedItems.length) nextStepLines.push('Rensa blockerare först och uppdatera status på de tickets som väntar.');
-  if (missingAssigneeItems.length) nextStepLines.push('Sätt assignee på osäkerägda tickets för att göra ägarskap tydligt.');
-  if (missingSprintItems.length) nextStepLines.push('Placera oplanerade tickets i rätt sprint om de ska levereras nu.');
-  if (staleItems.length) nextStepLines.push('Gå igenom tickets som inte uppdaterats på ett tag och avgör om de är färdiga, väntande eller blockerade.');
-  if (!nextStepLines.length && openItems.length) nextStepLines.push('Fortsätt stänga återstående arbete och verifiera att allt under epicen är på rätt plats.');
-  if (!nextStepLines.length) nextStepLines.push('Inget uppenbart kvarstående arbete hittades i den här epicen.');
-
-  const openByType = typeCounts.filter(([type]) => !['Epic'].includes(type));
-
-  document.getElementById('epicAnalysisBody').innerHTML = `
-    <div class="epic-analysis-hero">
-      <div class="epic-analysis-kicker">Hybrid: lokal fakta + regelbaserad sammanfattning</div>
-      <div class="epic-analysis-title">#${epic.id} ${escHtml(String(epic.fields?.['System.Title'] || '').trim() || '–')}</div>
-      <div class="epic-analysis-subtitle">${escHtml(String(totalChildren))} underliggande tickets analyserade. ${escHtml(String(doneItems.length))} klara, ${escHtml(String(openItems.length))} öppna.</div>
-    </div>
-    <div class="epic-analysis-grid">
-      <div class="epic-analysis-card">
-        <h4>Snabb bild</h4>
-        <div class="epic-analysis-stats">
-          <div class="epic-analysis-stat"><strong>${escHtml(String(completionPct))}%</strong><span>klargrad</span></div>
-          <div class="epic-analysis-stat"><strong>${escHtml(String(blockedItems.length))}</strong><span>blockerade</span></div>
-          <div class="epic-analysis-stat"><strong>${escHtml(String(missingSprintItems.length))}</strong><span>utan sprint</span></div>
-          <div class="epic-analysis-stat"><strong>${escHtml(String(missingAssigneeItems.length))}</strong><span>utan assignee</span></div>
-        </div>
-      </div>
-      <div class="epic-analysis-card">
-        <h4>Öppet arbete</h4>
-        ${epicAnalysisRenderPills(openByType.map(([type, count]) => ({ type, count })), item => `${item.type}: ${item.count}`, 'Inga öppna typer')}
-      </div>
-    </div>
-    <div class="epic-analysis-card">
-      <h4>Risker</h4>
-      <ul class="epic-analysis-list">${riskLines.map(line => `<li>${escHtml(line)}</li>`).join('')}</ul>
-    </div>
-    <div class="epic-analysis-card">
-      <h4>Rekommenderat nästa steg</h4>
-      <ul class="epic-analysis-list">${nextStepLines.map(line => `<li>${escHtml(line)}</li>`).join('')}</ul>
-    </div>
-    <div class="epic-analysis-card">
-      <h4>Fördelning per typ</h4>
-      <div class="epic-analysis-pill-row">${typeCounts.map(([type, count]) => `<span class="epic-analysis-pill">${escHtml(type)}: ${escHtml(String(count))}</span>`).join('')}</div>
-    </div>
-    <div class="epic-analysis-card">
-      <h4>Faktaunderlag</h4>
-      <div class="epic-analysis-empty">Open features: ${escHtml(String(openFeatureCount))}. Open stories: ${escHtml(String(openStoryCount))}. Open bugs: ${escHtml(String(openBugCount))}. Den här vyn är medvetet lokal och kan senare kopplas till en riktig AI-modell utan att UI-flödet behöver ändras.</div>
-    </div>
-  `;
-
+  document.getElementById('epicAnalysisBody').innerHTML = DevOpsEpicAnalysisView.renderAnalysisBody(analysis, escHtml);
   document.getElementById('epicAnalysisOverlay').classList.add('open');
-}
-
-function buildEpicHierarchy(epicItem) {
-  if (!epicItem) return null;
-
-  const getDisplayName = (name) => {
-    return String(name || '').trim() || '–';
-  };
-
-  const getRemainingWork = (item) => {
-    const remaining = item?.fields?.['Microsoft.VSTS.Scheduling.RemainingWork'];
-    if (remaining === null || remaining === undefined) return '–';
-    return String(remaining);
-  };
-
-  const buildNode = (item, level = 0) => {
-    return {
-      id: item.id,
-      title: getDisplayName(item.fields?.['System.Title']),
-      type: workItemType(item),
-      status: String(item.fields?.['System.State'] || '–').trim(),
-      prio: workItemPriorityLevel(item),
-      workRemaining: getRemainingWork(item),
-      level: level,
-      children: []
-    };
-  };
-
-  const epicNode = buildNode(epicItem, 0);
-
-  // Find all features that are direct children of this epic
-  const features = allItems.filter(item => 
-    workItemType(item) === WI_TYPE_FEATURE && 
-    workItemParentId(item) === epicItem.id
-  );
-
-  features.forEach(feature => {
-    const featureNode = buildNode(feature, 1);
-
-    // Find all stories and bugs that are children of this feature
-    const stories = allItems.filter(item =>
-      (workItemType(item) === WI_TYPE_STORY || workItemType(item) === WI_TYPE_BUG) &&
-      workItemParentId(item) === feature.id
-    );
-
-    stories.forEach(story => {
-      featureNode.children.push(buildNode(story, 2));
-    });
-
-    epicNode.children.push(featureNode);
-  });
-
-  return epicNode;
-}
-
-function flattenEpicHierarchyForPDF(node, rows = [], level = 0) {
-  if (level > 0) {
-    rows.push({
-      title: node.title,
-      type: node.type,
-      displayTitle: `${level > 1 ? '     ' : ''}${level === 1 ? String(node.title || '').toUpperCase() : node.title}`,
-      status: node.status,
-      prio: node.prio,
-      workRemaining: node.workRemaining,
-      level,
-    });
-  }
-
-  node.children.forEach(child => flattenEpicHierarchyForPDF(child, rows, level + 1));
-
-  return rows;
-}
-
-function epicPdfRowTextColor(status) {
-  const normalized = String(status || '').trim().toLowerCase();
-  if (normalized === 'in progress' || normalized === 'ready for test') return [36, 99, 235];
-  if (normalized === 'ready for deploy to production' || normalized === 'in production' || normalized === 'completed') return [22, 163, 74];
-  return [0, 0, 0];
 }
 
 function exportEpicToPDF(epicId) {
@@ -671,7 +459,10 @@ function exportEpicToPDF(epicId) {
     return;
   }
 
-  const hierarchy = buildEpicHierarchy(item);
+  const hierarchy = DevOpsEpicAnalysisData.buildHierarchy(item, allItems, {
+    priorityOf: workItemPriorityLevel,
+    types: epicAnalysisTypes(),
+  });
   if (!hierarchy) {
     showToast('Kunde inte bygga hierarki');
     return;
@@ -683,8 +474,8 @@ function exportEpicToPDF(epicId) {
   }
 
   const epicTitle = String(item.fields?.['System.Title'] || `Epic #${epicId}`).trim();
-  const fileName = `Epic_${epicId}_${epicTitle.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`;
-  const rows = flattenEpicHierarchyForPDF(hierarchy);
+  const fileName = DevOpsEpicAnalysisData.exportFileName(epicId, epicTitle, 'pdf');
+  const rows = DevOpsEpicAnalysisData.flattenHierarchyForPdf(hierarchy);
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -732,7 +523,7 @@ function exportEpicToPDF(epicId) {
     didParseCell: data => {
       if (data.section !== 'body') return;
       const level = Number(data.row.raw?.level || 0);
-      data.cell.styles.textColor = epicPdfRowTextColor(data.row.raw?.status);
+      data.cell.styles.textColor = DevOpsEpicAnalysisData.pdfRowTextColor(data.row.raw?.status);
       if (data.column.dataKey === 'title') {
         data.cell.text = [String(data.row.raw?.displayTitle || data.cell.text || '')];
         data.cell.styles.cellPadding.left = 10 + (level === 1 ? 0 : 6);
@@ -770,43 +561,10 @@ function exportEpicToExcel(epicId) {
     return;
   }
   const epicTitle = String(item.fields?.['System.Title'] || `Epic #${epicId}`).trim();
-
-  const rows = [];
-  const features = allItems.filter(i =>
-    workItemType(i) === WI_TYPE_FEATURE && workItemParentId(i) === epicId
-  );
-
-  features.forEach(feature => {
-    const featureTitle = String(feature.fields?.['System.Title'] || '').trim();
-    const stories = allItems.filter(i =>
-      (workItemType(i) === WI_TYPE_STORY || workItemType(i) === WI_TYPE_BUG) &&
-      workItemParentId(i) === feature.id
-    );
-    if (!stories.length) {
-      rows.push({
-        'Ticket ID': Number(feature?.id || 0),
-        Titel: featureTitle,
-        Typ: workItemType(feature),
-        Status: workItemState(feature),
-        'Parent Feature': '',
-        Prio: workItemPriorityLevel(feature),
-        Återstående: feature.fields?.['Microsoft.VSTS.Scheduling.RemainingWork'] ?? '',
-        Beskrivning: htmlToPlainText(feature.fields?.['System.Description'] || ''),
-      });
-    } else {
-      stories.forEach(story => {
-        rows.push({
-          'Ticket ID': Number(story?.id || 0),
-          Titel: String(story.fields?.['System.Title'] || '').trim(),
-          Typ: workItemType(story),
-          Status: workItemState(story),
-          'Parent Feature': featureTitle,
-          Prio: workItemPriorityLevel(story),
-          Återstående: story.fields?.['Microsoft.VSTS.Scheduling.RemainingWork'] ?? '',
-          Beskrivning: htmlToPlainText(story.fields?.['System.Description'] || ''),
-        });
-      });
-    }
+  const rows = DevOpsEpicAnalysisData.buildExcelRows(epicId, allItems, {
+    priorityOf: workItemPriorityLevel,
+    plainText: htmlToPlainText,
+    types: epicAnalysisTypes(),
   });
 
   if (!rows.length) {
@@ -814,21 +572,11 @@ function exportEpicToExcel(epicId) {
     return;
   }
 
-  const headers = ['Ticket ID', 'Titel', 'Typ', 'Status', 'Parent Feature', 'Prio', 'Återstående', 'Beskrivning'];
-  const ws = XLSX.utils.json_to_sheet(rows, { header: headers });
-  ws['!cols'] = [
-    { wch: 12 },  // Ticket ID
-    { wch: 60 },  // Titel
-    { wch: 14 },  // Typ
-    { wch: 26 },  // Status
-    { wch: 40 },  // Parent Feature
-    { wch: 12 },  // Prio
-    { wch: 14 },  // Återstående
-    { wch: 80 },  // Beskrivning
-  ];
+  const ws = XLSX.utils.json_to_sheet(rows, { header: [...DevOpsEpicAnalysisData.EXCEL_HEADERS] });
+  ws['!cols'] = DevOpsEpicAnalysisData.EXCEL_COLUMN_WIDTHS.map(wch => ({ wch }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Epic');
-  const fileName = `Epic_${epicId}_${epicTitle.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const fileName = DevOpsEpicAnalysisData.exportFileName(epicId, epicTitle, 'xlsx');
   XLSX.writeFile(wb, fileName);
   showToast(`Excel exporterad: ${fileName}`);
 }
