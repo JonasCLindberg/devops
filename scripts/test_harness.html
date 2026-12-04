@@ -86,7 +86,6 @@
         const estimationView = runEstimationViewTests(appWindow.DevOpsEstimationView);
         const analysisView = runAnalysisViewTests(appWindow.DevOpsAnalysisView);
         report = {
-          ok: domain.ok && smoke.ok && domainModule.ok && apiClient.ok && roadmapState.ok && roadmapView.ok && boardNativeView.ok && importerTab.ok && importerData.ok && infoTemplateData.ok && processmallarData.ok && sprintGoalsView.ok && prioriteringView.ok && auditView.ok && dashboardView.ok && tshirtTables.ok && kalkylView.ok && roadmapCards.ok && kanbanCard.ok && kostnadRows.ok && kostnadView.ok && kostnadReport.ok && portfolioActiveEpics.ok && activityState.ok && activityCalendar.ok && activityProgress.ok && activityEvents.ok && activityHierarchy.ok && activityDateRange.ok && activitySelection.ok && activityHeatmap.ok && activityTicketTable.ok && activityListRows.ok && activityGitTable.ok && activityGitData.ok && gitTicketLinks.ok && gitLinkingAnalysis.ok && gitCommitNoise.ok && gitLinkingView.ok && gitPullRequestTable.ok && gitStatsOverview.ok && gitStatsOverviewView.ok && gitStatsTable.ok && gitStatsTableView.ok && gitExport.ok && gitCommitTable.ok && gitApiRead.ok && gitDataFetch.ok && gitToolbar.ok && workflowRules.ok && statusFlowData.ok && statusView.ok && statusFlowCharts.ok && statusWorkCharts.ok && statusCycleData.ok && statusBurndownData.ok && statusFeatureData.ok && statusFeaturePdf.ok && kanbanSprintData.ok && kanbanOrdering.ok && backlogData.ok && backlogTableRows.ok && timelineView.ok && sprintGoalsData.ok && estimationData.ok,
           domain,
           smoke,
           domainModule,
@@ -162,7 +161,12 @@
         report = { ok: false, error: String(error?.stack || error) };
       }
 
-      report.ok = report.ok && report.estimationView?.ok === true && report.analysisView?.ok === true && report.activityTabView?.ok === true && report.kostnadImport?.ok === true && report.prioriteringData?.ok === true;
+      if (!report.error) {
+        // Every test group in the report must pass; new groups are included automatically.
+        report.ok = Object.entries(report)
+          .filter(([key]) => key !== 'ok')
+          .every(([, result]) => result?.ok === true);
+      }
       document.body.dataset.testResult = report.ok ? 'passed' : 'failed';
       const output = document.createElement('pre');
       output.id = 'test-results';
