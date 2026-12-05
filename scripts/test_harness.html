@@ -89,6 +89,8 @@
         const epicAnalysisView = runEpicAnalysisViewTests(appWindow.DevOpsEpicAnalysisView, appWindow.DevOpsEpicAnalysisData, appWindow.escHtml);
         const projectFavoritesData = runProjectFavoritesDataTests(appWindow.DevOpsProjectFavoritesData);
         const projectPanelView = runProjectPanelViewTests(appWindow.DevOpsProjectPanelView, appWindow.escHtml);
+        const tshirtSettingsData = runTshirtSettingsDataTests(appWindow.DevOpsTshirtSettingsData);
+        const settingsView = runSettingsViewTests(appWindow.DevOpsSettingsView);
         report = {
           domain,
           smoke,
@@ -164,6 +166,8 @@
           epicAnalysisView,
           projectFavoritesData,
           projectPanelView,
+          tshirtSettingsData,
+          settingsView,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3405,6 +3409,104 @@
         editor.includes("toggleFavoriteEntry('Alfa::Team 1', 'f2')") && editor.includes('class="cb-item checked" id="pcb-wrap-Alfa_3A_3ATeam_201"'),
         editor.includes('class="cb-item" id="pcb-wrap-Solo"'),
         editorEmpty.includes('Ladda projekt först'),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function memoryStorage(values = {}) {
+      const store = { ...values };
+      return {
+        getItem: key => (Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null),
+        setItem: (key, value) => { store[key] = String(value); },
+      };
+    }
+
+    function runTshirtSettingsDataTests(data) {
+      const keys = data.STORAGE_KEYS;
+      const empty = memoryStorage();
+      const stored = memoryStorage({
+        [keys.featureSizes]: JSON.stringify([{ size: 'S', veckor: 3, pers: 2 }]),
+        [keys.epicSizes]: JSON.stringify([{ size: 'M', fte: 6, kommentar: 'c' }, { size: 'L', fte: 0 }]),
+        [keys.qaPadding]: '35',
+        [keys.monthsPerYear]: '10',
+        [keys.maconomy]: JSON.stringify({ '10200': 'Projekt A' }),
+      });
+      const broken = memoryStorage({ [keys.featureSizes]: '{bad', [keys.epicSizes]: 'null' });
+      const throwing = { getItem: () => { throw new Error('blocked'); } };
+      const defaults = data.readFeatureSizes(empty);
+      defaults[0].veckor = 99;
+      const epicSizes = data.readEpicSizes(stored);
+      const lookup = data.fteLookup(epicSizes);
+      const updatedFeature = data.updateFeatureSize(data.FEATURE_SIZE_DEFAULTS, 1, 'veckor', '2.5');
+      const updatedEpic = data.updateEpicSize(epicSizes, 0, 'kommentar', 7);
+      const updatedEpicFte = data.updateEpicSize(epicSizes, 0, 'fte', '9');
+      const maconomy = data.parseMaconomyRows([['10200', ' Projekt A '], ['abc', 'Nej'], ['', 'Tom'], ['10300', ''], [10400, 'Nummer'], []]);
+      const checks = [
+        data.FEATURE_SIZE_DEFAULTS.length === 7 && data.EPIC_SIZE_DEFAULTS.length === 5 && Object.isFrozen(data.FEATURE_SIZE_DEFAULTS[0]),
+        data.FEATURE_SIZE_DEFAULTS[0].veckor === 1,
+        JSON.stringify(data.readEpicSizes(empty)) === JSON.stringify(data.EPIC_SIZE_DEFAULTS),
+        data.readFeatureSizes(stored)[0].veckor === 3 && epicSizes.length === 2,
+        data.readFeatureSizes(broken).length === 7 && data.readEpicSizes(broken).length === 5 && data.readEpicSizes(throwing).length === 5,
+        data.readQaPadding(empty) === 20 && data.readQaPadding(stored) === 35 && data.readQaPadding(throwing) === 20,
+        data.readMonthsPerYear(empty) === 11 && data.readMonthsPerYear(stored) === 10,
+        JSON.stringify(data.readMaconomyDb(empty)) === '{}' && data.readMaconomyDb(stored)['10200'] === 'Projekt A',
+        updatedFeature[1].veckor === 2.5 && data.FEATURE_SIZE_DEFAULTS[1].veckor === 2,
+        updatedEpic[0].kommentar === 7 && updatedEpicFte[0].fte === 9 && epicSizes[0].fte === 6,
+        lookup.M === 6 && lookup.L === 0 && lookup.XS === undefined,
+        data.tshirtManMonths({ fields: { 'Custom.Tshirt': 'M' } }, lookup) === 6,
+        data.tshirtManMonths({ fields: { 'Custom.Tshirt': 'L' } }, lookup) === 0,
+        data.tshirtManMonths({ fields: { 'Custom.Tshirt': 'XS' } }, lookup) === null && data.tshirtManMonths({ fields: {} }, lookup) === null && data.tshirtManMonths(null, lookup) === null,
+        data.qaMultiplier(20) === 1.2 && data.qaMultiplier(0) === 1,
+        maconomy.imported === 2 && maconomy.db['10200'] === 'Projekt A' && maconomy.db['10400'] === 'Nummer' && Object.keys(maconomy.db).length === 2,
+        data.maconomyName({ '10200': 'A' }, ' 10200 ') === 'A' && data.maconomyName({ '10200': 'A' }, '') === '' && data.maconomyName({}, '1') === '',
+        data.tshirtClass('xl') === 'tshirt-xl' && data.tshirtClass('XXXL') === 'tshirt-xxxl' && data.tshirtClass('') === 'tshirt-m' && data.tshirtClass('Q') === 'tshirt-m',
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runSettingsViewTests(view) {
+      const base = {
+        theme: 'dark',
+        infoTabVisible: true,
+        hasSelectedProjects: false,
+        portfolioHeaderVisible: false,
+        columns: [{ key: 'title', label: 'Titel' }, { key: 'state', label: 'State' }],
+        columnSettings: { normal: { title: true }, focus: { state: true } },
+        statusFilters: [{ key: 'active', label: 'Aktiva', match: ['active', 'in progress'] }],
+        selectedStatuses: new Set(['active']),
+        excludedStates: ['closed', 'done'],
+        featureRowsHtml: '<tr><td>FEATURE-ROWS</td></tr>',
+        epicRowsHtml: '<tr><td>EPIC-ROWS</td></tr>',
+        editMode: false,
+        qaPadding: 25,
+        monthsPerYear: 10,
+        maconomyDb: {},
+        maconomyStorageKey: 'devops_maconomy_db',
+      };
+      const html = view.renderSettingsPage(base);
+      const edit = view.renderSettingsPage({
+        ...base,
+        theme: 'bdo',
+        hasSelectedProjects: true,
+        editMode: true,
+        maconomyDb: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(i => [`1020${i}`, `Projekt ${i}`])),
+      });
+      const checks = [
+        html.includes('value="dark" checked') && !html.includes('value="bdo" checked') && edit.includes('value="bdo" checked'),
+        html.includes('id="settingsAuditBtn" onclick="showTab(\'audit\')" style="width:auto;padding:6px 16px;font-size:0.84rem;" disabled') && !edit.includes('font-size:0.84rem;" disabled>👥'),
+        html.includes('onchange="toggleColSetting(\'normal\',\'title\',this.checked)"> Titel') && html.includes('<input type="checkbox" checked onchange="toggleColSetting(\'normal\',\'title\''),
+        html.includes('<input type="checkbox"  onchange="toggleColSetting(\'focus\',\'title\'') && html.includes('<input type="checkbox" checked onchange="toggleColSetting(\'focus\',\'state\''),
+        html.includes("toggleStatusSetting('active',this.checked)\"> Aktiva") && html.includes('(active, in progress)'),
+        html.includes('Filtreras alltid bort:</span> closed, done'),
+        html.includes('<tbody><tr><td>FEATURE-ROWS</td></tr></tbody>') && html.includes('<tbody><tr><td>EPIC-ROWS</td></tr></tbody>'),
+        !html.includes('resetTshirtData()') && edit.includes('resetTshirtData()') && edit.includes('resetTshirt2Data()'),
+        html.includes('1.25x') && html.includes('value="25"') && html.includes('Manmånader / <strong style="color:var(--accent2);">10</strong>'),
+        html.includes('disabled\n            style=') && edit.includes('onchange="saveQaPadding(this.value);renderTshirtCalc()"'),
+        !html.includes('koder lagrade') && edit.includes('7 koder lagrade') && edit.includes("localStorage.removeItem('devops_maconomy_db')"),
+        edit.includes('… och 2 till') && edit.includes('Projekt 5') && !edit.includes('Projekt 6'),
+        html.includes('WSJF = (BV + TC + RR) / Effort'),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };

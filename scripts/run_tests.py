@@ -222,6 +222,8 @@ def main() -> int:
     print("Epic analysis view tests: passed ({passed})".format(**report["epicAnalysisView"]))
     print("Project favorites data tests: passed ({passed})".format(**report["projectFavoritesData"]))
     print("Project panel view tests: passed ({passed})".format(**report["projectPanelView"]))
+    print("T-shirt settings data tests: passed ({passed})".format(**report["tshirtSettingsData"]))
+    print("Settings view tests: passed ({passed})".format(**report["settingsView"]))
     return 0
 
 

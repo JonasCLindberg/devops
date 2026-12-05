@@ -71,6 +71,8 @@
 <script src="scripts/views/epic-analysis-view.js"></script>
 <script src="scripts/project-favorites-data.js"></script>
 <script src="scripts/views/project-panel-view.js"></script>
+<script src="scripts/tshirt-settings-data.js"></script>
+<script src="scripts/views/settings-view.js"></script>
 <script src="scripts/views/tshirt-tables.js"></script>
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
@@ -2871,17 +2873,7 @@ function customTypClass(val) {
 }
 
 function tshirtClass(val) {
-  if (!val) return 'tshirt-m';
-  switch(val.toUpperCase()) {
-    case 'XS':  return 'tshirt-xs';
-    case 'S':   return 'tshirt-s';
-    case 'M':   return 'tshirt-m';
-    case 'L':   return 'tshirt-l';
-    case 'XL':  return 'tshirt-xl';
-    case 'XXL': return 'tshirt-xxl';
-    case 'XXXL': return 'tshirt-xxxl';
-    default:    return 'tshirt-m';
-  }
+  return DevOpsTshirtSettingsData.tshirtClass(val);
 }
 
 const ROADMAP_CANONICAL_VALUES = ['Now', 'Next', 'Later', 'Finishing', 'Continous', 'Completed'];
@@ -9057,31 +9049,11 @@ function renderKalkyl() {
 
 // T-shirt kalkyl
 // ──────────────────────────────────────────
-const LS_TSHIRT_DATA = 'devops_tshirt_calc';
-
-const TSHIRT_DEFAULTS = [
-  { size:'XS',   veckor:1,  pers:1.0, fibonacci:5,  ticketSize:'0.1 - 0.2 (max en dag)',  kommentar:'Normalstor, typiskt för en user story' },
-  { size:'S',    veckor:2,  pers:1.0, fibonacci:8,  ticketSize:'1 - 2w',                  kommentar:'Stor, lite mer osäkerhet eller flera delar' },
-  { size:'M',    veckor:3,  pers:1.0, fibonacci:13, ticketSize:'2 - 2.5w',                kommentar:'Mycket stor, risk att den behöver brytas ner' },
-  { size:'L',    veckor:4,  pers:1.0, fibonacci:21, ticketSize:'3 - 4w',                  kommentar:'Väldigt stor/episk, bör nästan alltid delas upp' },
-  { size:'XL',   veckor:8,  pers:1.0, fibonacci:34, ticketSize:'2 mån',                   kommentar:'Litet projekt' },
-  { size:'XXL',  veckor:10, pers:2.0, fibonacci:55, ticketSize:'2-3 mån för 2 pers',      kommentar:'Stort projekt' },
-  { size:'XXXL', veckor:16, pers:3.0, fibonacci:89, ticketSize:'4 mån för 3 pers',        kommentar:'Jättestort projekt' },
-];
-
-const LS_TSHIRT2_DATA = 'devops_tshirt2_calc';
-
-const TSHIRT2_DEFAULTS = [
-  { size: 'XS', fte: 0.25, kommentar: 'Ca en 1 vecka' },
-  { size: 'S',  fte: 1,    kommentar: '<1 mån' },
-  { size: 'M',  fte: 5,    kommentar: '1-3 mån' },
-  { size: 'L',  fte: 8,    kommentar: '3-6 mån' },
-  { size: 'XL', fte: 13,   kommentar: '6+ mån' },
-];
+const LS_TSHIRT_DATA = DevOpsTshirtSettingsData.STORAGE_KEYS.featureSizes;
+const LS_TSHIRT2_DATA = DevOpsTshirtSettingsData.STORAGE_KEYS.epicSizes;
 
 function loadTshirt2Data() {
-  try { return JSON.parse(localStorage.getItem(LS_TSHIRT2_DATA)) || TSHIRT2_DEFAULTS.map(r => ({...r})); }
-  catch(e) { return TSHIRT2_DEFAULTS.map(r => ({...r})); }
+  return DevOpsTshirtSettingsData.readEpicSizes(localStorage);
 }
 
 function saveTshirt2Data(data) {
@@ -9089,9 +9061,7 @@ function saveTshirt2Data(data) {
 }
 
 function updateTshirt2Field(idx, field, value) {
-  const data = loadTshirt2Data();
-  data[idx][field] = field === 'fte' ? Number(value) : value;
-  saveTshirt2Data(data);
+  saveTshirt2Data(DevOpsTshirtSettingsData.updateEpicSize(loadTshirt2Data(), idx, field, value));
   renderTshirtCalc();
 }
 
@@ -9101,8 +9071,7 @@ function resetTshirt2Data() {
 }
 
 function loadTshirtData() {
-  try { return JSON.parse(localStorage.getItem(LS_TSHIRT_DATA)) || TSHIRT_DEFAULTS.map(r => ({...r})); }
-  catch(e) { return TSHIRT_DEFAULTS.map(r => ({...r})); }
+  return DevOpsTshirtSettingsData.readFeatureSizes(localStorage);
 }
 
 function saveTshirtData(data) {
@@ -9116,181 +9085,27 @@ function renderImporterTab() {
   wrap.innerHTML = window.DevOpsImporterTabView.renderHtml();
 }
 
+// Renders the Settings tab (theme, columns, states, T-shirt tables, overhead, Maconomy, WSJF).
 function renderTshirtCalc() {
-  const data = loadTshirtData();
-  const wrap = document.getElementById('tableWrap');
   const tshirtTables = window.DevOpsTshirtTables;
-  const rows = tshirtTables.renderFeatureRows(data, globalEditMode);
-  const rows2 = tshirtTables.renderEpicRows(loadTshirt2Data(), globalEditMode);
-
-  const colNormal = colSettings.normal;
-  const colFocus  = colSettings.focus;
-  const colRowsNormal = ALL_COLUMNS.map(c =>
-    `<label class="settings-col-row"><input type="checkbox" ${colNormal[c.key] ? 'checked' : ''} onchange="toggleColSetting('normal','${c.key}',this.checked)"> ${c.label}</label>`
-  ).join('');
-  const colRowsFocus = ALL_COLUMNS.map(c =>
-    `<label class="settings-col-row"><input type="checkbox" ${colFocus[c.key] ? 'checked' : ''} onchange="toggleColSetting('focus','${c.key}',this.checked)"> ${c.label}</label>`
-  ).join('');
-  const statusRows = STATUS_FILTERS.map(sf =>
-    `<label class="settings-col-row"><input type="checkbox" ${selectedStatuses.has(sf.key) ? 'checked' : ''} onchange="toggleStatusSetting('${sf.key}',this.checked)"> ${sf.label} <span style="color:var(--muted);font-size:0.72rem;">(${sf.match.join(', ')})</span></label>`
-  ).join('');
-
-  wrap.innerHTML = `<div class="tsc-wrap">
-    <div style="margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid var(--border);">
-      <div style="margin-bottom:10px;">
-        <div style="font-size:0.88rem;font-weight:700;color:var(--text);">Utseende</div>
-        <div style="font-size:0.86rem;color:var(--muted);">Välj tema</div>
-      </div>
-      <div style="display:flex;justify-content:flex-start;gap:16px;">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.84rem;color:var(--text);">
-          <input type="radio" name="themeRadio" value="bdo" ${getActiveTheme() === 'bdo' ? 'checked' : ''} onchange="setTheme('bdo')" /> ☀️ Ljust läge
-        </label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.84rem;color:var(--text);">
-          <input type="radio" name="themeRadio" value="dark" ${getActiveTheme() === 'dark' ? 'checked' : ''} onchange="setTheme('dark')" /> 🌙 Mörkt
-        </label>
-      </div>
-    </div>
-    <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:2px solid var(--border);">
-      <div class="tsc-section-title">Flikar</div>
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.84rem;color:var(--text);">
-        <input type="checkbox" ${infoTabVisible ? 'checked' : ''} onchange="setInfoTabVisible(this.checked)" /> Visa Info-fliken
-      </label>
-    </div>
-    <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:2px solid var(--border);">
-      <div class="tsc-section-title">Audit</div>
-      <p style="font-size:0.78rem;color:var(--muted);margin:4px 0 12px;">Granska användare och roller per projekt/team för valda projekt.</p>
-      <button class="btn btn-outline" id="settingsAuditBtn" onclick="showTab('audit')" style="width:auto;padding:6px 16px;font-size:0.84rem;" ${selectedProjects.size === 0 ? 'disabled' : ''}>👥 Öppna Audit</button>
-    </div>
-    <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:2px solid var(--border);">
-      <div class="tsc-section-title">Importer</div>
-      <p style="font-size:0.78rem;color:var(--muted);margin:4px 0 12px;">Skapa tickets i DevOps från en CSV- eller Excel-fil.</p>
-      <button class="btn btn-outline" id="settingsImporterBtn" onclick="showTab('importer')" style="width:auto;padding:6px 16px;font-size:0.84rem;">📥 Öppna Importer</button>
-    </div>
-    <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:2px solid var(--border);">
-      <div class="tsc-section-title">Portfolio</div>
-      <p style="font-size:0.78rem;color:var(--muted);margin:4px 0 12px;">Öppna portfolio-vyerna (Dashboard, Aktiva epics, Analys, Kalkyl, Kostnader).</p>
-      <button class="btn btn-outline" id="settingsPortfolioBtn" onclick="setTopSection('portfolio');showTab('dashboard')" style="width:auto;padding:6px 16px;font-size:0.84rem;">🗂 Öppna Portfolio</button>
-      <label style="display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;font-size:.84rem;color:var(--text);"><input type="checkbox" id="settingsPortfolioHeaderToggle" ${portfolioHeaderVisible ? 'checked' : ''} onchange="setPortfolioHeaderVisible(this.checked)">Visa Portfolio i headern</label>
-    </div>
-    <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:2px solid var(--border);">
-      <div class="tsc-section-title">Kolumner</div>
-      <p style="font-size:0.78rem;color:var(--muted);margin:4px 0 12px;">Välj vilka kolumner som visas i normalt läge respektive fokusläge. Ändringen träder i kraft direkt.</p>
-      <div class="settings-cols">
-        <div class="settings-col-group">
-          <h3>Normalt läge</h3>
-          ${colRowsNormal}
-        </div>
-        <div class="settings-col-group">
-          <h3>Fokusläge</h3>
-          ${colRowsFocus}
-        </div>
-      </div>
-    </div>
-    <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:2px solid var(--border);">
-      <div class="tsc-section-title">Inkluderade states</div>
-      <p style="font-size:0.78rem;color:var(--muted);margin:4px 0 12px;">Välj vilka states som inkluderas i listan. Ändringen träder i kraft direkt.</p>
-      <div style="display:flex;flex-direction:column;gap:6px;">${statusRows}</div>
-      <div style="margin-top:14px;font-size:0.78rem;color:var(--muted);">
-        <span style="font-weight:600;">Filtreras alltid bort:</span> ${EXCLUDED_STATES.join(', ')}
-      </div>
-    </div>
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-      <div class="tsc-section-title" style="margin-bottom:0;">T-shirt för <strong>Features och Stories</strong></div>
-    </div>
-    <table class="tsc-table">
-      <thead>
-        <tr>
-          <th>T-shirt</th>
-          <th style="text-align:right;">Fibonacci</th>
-          <th style="text-align:right;">Feature size (veckor)</th>
-          <th style="text-align:right;">Antal pers</th>
-          <th style="text-align:right;">Manmånader</th>
-          <th>Ticket size</th>
-          <th>Kommentar</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>
-    ${globalEditMode ? `<button class="btn btn-outline" onclick="resetTshirtData()" style="width:auto;padding:6px 16px;font-size:0.84rem;margin-top:12px;">↺ Återställ standardvärden</button>` : ''}
-    <div style="margin-top:32px;padding-top:24px;border-top:1px solid var(--border);">
-      <div class="tsc-section-title">T-shirt för <strong>Epics (Manmånader)</strong></div>
-      <table class="tsc-table">
-        <thead>
-          <tr>
-            <th>T-shirt</th>
-            <th style="text-align:right;">Manmånader</th>
-            <th>Kommentar</th>
-          </tr>
-        </thead>
-        <tbody>${rows2}</tbody>
-      </table>
-      ${globalEditMode ? `<button class="btn btn-outline" onclick="resetTshirt2Data()" style="width:auto;padding:6px 16px;font-size:0.84rem;margin-top:12px;">↺ Återställ standardvärden</button>` : ''}
-    </div>
-    <div style="margin-top:32px;padding-top:24px;border-top:1px solid var(--border);">
-      <div class="tsc-section-title">Overheadfaktor</div>
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 0;">
-        <span style="font-size:0.84rem;color:var(--text);">Padding för QA, PL etc</span>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <input type="number" min="0" max="200" step="1"
-            value="${loadQaPadding()}"
-            ${globalEditMode ? `onchange="saveQaPadding(this.value);renderTshirtCalc()"` : 'disabled'}
-            style="background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--accent2);font-family:'IBM Plex Mono',monospace;font-size:0.90rem;font-weight:700;padding:3px 6px;width:60px;outline:none;text-align:right;${globalEditMode ? '' : 'opacity:0.5;cursor:default;'}" />
-          <span style="font-size:0.84rem;color:var(--muted);">%</span>
-          <span style="font-size:0.84rem;color:var(--muted);margin-left:4px;">→ multiplicerar Manmånader med <strong style="color:var(--accent2);">${(1 + loadQaPadding()/100).toFixed(2)}x</strong> i Kalkyl</span>
-        </div>
-      </div>
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(125,133,144,.15);">
-        <span style="font-size:0.84rem;color:var(--text);">Månader per år (årspers)</span>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <input type="number" min="1" max="12" step="1"
-            value="${loadMonthsPerYear()}"
-            ${globalEditMode ? `onchange="saveMonthsPerYear(this.value);renderTshirtCalc()"` : 'disabled'}
-            style="background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--accent2);font-family:'IBM Plex Mono',monospace;font-size:0.90rem;font-weight:700;padding:3px 6px;width:60px;outline:none;text-align:right;${globalEditMode ? '' : 'opacity:0.5;cursor:default;'}" />
-          <span style="font-size:0.84rem;color:var(--muted);">mån</span>
-          <span style="font-size:0.84rem;color:var(--muted);margin-left:4px;">→ Årspers = Manmånader / <strong style="color:var(--accent2);">${loadMonthsPerYear()}</strong> i Kalkyl</span>
-        </div>
-      </div>
-    </div>
-    <div style="margin-top:32px;padding-top:24px;border-top:1px solid var(--border);">
-      <div class="tsc-section-title">Importera Maconomy-namn</div>
-      <div style="font-size:0.88rem;color:var(--muted);margin-bottom:12px;">Välj en Excel-fil (.xlsx). Kolumn A = Maconomy-kod (siffror), Kolumn B = Projektnamn. Resten ignoreras.</div>
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-        <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:7px 14px;font-size:0.88rem;color:var(--text);transition:border-color .15s;"
-          onmouseover="this.style.borderColor='var(--accent2)'" onmouseout="this.style.borderColor='var(--border)'">
-          📂 Välj Excel-fil
-          <input type="file" accept=".xlsx,.xls" style="display:none" onchange="importMaconomyExcel(this.files[0])">
-        </label>
-        <span id="maconomy-import-status" style="font-size:0.88rem;font-family:'IBM Plex Mono',monospace;color:var(--muted);"></span>
-        ${(()=>{ const db = loadMaconomyDB(); const n = Object.keys(db).length; return n > 0
-          ? `<span style="font-size:0.84rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;">${n} koder lagrade
-              <button onclick="if(confirm('Rensa all Maconomy-data?')){localStorage.removeItem('${LS_MACONOMY_DB}');renderTshirtCalc();}"
-                style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:0.7rem;margin-left:4px;">✕ Rensa</button>
-            </span>`
-          : ''; })()}
-      </div>
-      ${(()=>{ const db = loadMaconomyDB(); const entries = Object.entries(db).slice(0,5); return entries.length
-        ? `<div style="margin-top:10px;"><table style="border-collapse:collapse;font-size:0.7rem;font-family:'IBM Plex Mono',monospace;">
-            <tr><th style="text-align:left;color:var(--muted);padding:2px 12px 2px 0;">Kod</th><th style="text-align:left;color:var(--muted);">Namn</th></tr>
-            ${entries.map(([k,v])=>`<tr><td style="padding:2px 12px 2px 0;color:var(--accent2);">${k}</td><td style="color:var(--text);">${v}</td></tr>`).join('')}
-            ${Object.keys(db).length > 5 ? `<tr><td colspan="2" style="color:var(--muted);padding-top:4px;">… och ${Object.keys(db).length-5} till</td></tr>` : ''}
-          </table></div>`
-        : ''; })()}
-    </div>
-    <div style="margin-top:32px;padding-top:24px;border-top:1px solid var(--border);">
-      <div class="tsc-section-title">WSJF-uträkning</div>
-      <div style="font-size:0.88rem;color:var(--text);line-height:1.6;background:rgba(88,166,255,.08);border-radius:6px;padding:12px;border-left:3px solid var(--accent2);">
-        <div style="margin-bottom:8px;"><strong>Formel:</strong> WSJF = (BV + TC + RR) / Effort</div>
-        <div style="margin-bottom:12px;"><strong>Skalor:</strong></div>
-        <ul style="margin:0;padding-left:16px;font-family:'IBM Plex Mono',monospace;">
-          <li><strong>BV</strong> (Business Value): 1–13 (Fibonacci)</li>
-          <li><strong>TC</strong> (Time Criticality): 1–13 (Fibonacci)</li>
-          <li><strong>RR</strong> (Risk Reduction/Enablement): 1–3 (High, Medium, Low)</li>
-          <li><strong>Effort</strong> (Jobbstorlek): Valfritt positivt tal</li>
-        </ul>
-        <div style="margin-top:10px;font-size:0.84rem;color:var(--muted);">Högre WSJF-värde = högre prioritet.</div>
-      </div>
-    </div>
-  </div>`;
+  document.getElementById('tableWrap').innerHTML = DevOpsSettingsView.renderSettingsPage({
+    theme: getActiveTheme(),
+    infoTabVisible,
+    hasSelectedProjects: selectedProjects.size > 0,
+    portfolioHeaderVisible,
+    columns: ALL_COLUMNS,
+    columnSettings: colSettings,
+    statusFilters: STATUS_FILTERS,
+    selectedStatuses,
+    excludedStates: EXCLUDED_STATES,
+    featureRowsHtml: tshirtTables.renderFeatureRows(loadTshirtData(), globalEditMode),
+    epicRowsHtml: tshirtTables.renderEpicRows(loadTshirt2Data(), globalEditMode),
+    editMode: globalEditMode,
+    qaPadding: loadQaPadding(),
+    monthsPerYear: loadMonthsPerYear(),
+    maconomyDb: loadMaconomyDB(),
+    maconomyStorageKey: LS_MACONOMY_DB,
+  });
 }
 
 const LS_THEME = 'devops_theme';
@@ -9318,21 +9133,19 @@ function setTheme(theme) {
   if (tshirtCalcMode) renderTshirtCalc();
 }
 
-const LS_QA_PADDING = 'devops_qa_padding';
-const LS_MONTHS_PER_YEAR = 'devops_months_per_year';
-const LS_MACONOMY_DB = 'devops_maconomy_db'; // { "10200489": "IT Applikation Gemensamma övrigt", ... }
+const LS_QA_PADDING = DevOpsTshirtSettingsData.STORAGE_KEYS.qaPadding;
+const LS_MONTHS_PER_YEAR = DevOpsTshirtSettingsData.STORAGE_KEYS.monthsPerYear;
+const LS_MACONOMY_DB = DevOpsTshirtSettingsData.STORAGE_KEYS.maconomy; // { "10200489": "IT Applikation Gemensamma övrigt", ... }
 
 function loadMaconomyDB() {
-  try { return JSON.parse(localStorage.getItem(LS_MACONOMY_DB)) || {}; }
-  catch(e) { return {}; }
+  return DevOpsTshirtSettingsData.readMaconomyDb(localStorage);
 }
 function saveMaconomyDB(db) {
   localStorage.setItem(LS_MACONOMY_DB, JSON.stringify(db));
 }
 function getMaconomyName(code) {
   if (!code) return '';
-  const db = loadMaconomyDB();
-  return db[String(code).trim()] || '';
+  return DevOpsTshirtSettingsData.maconomyName(loadMaconomyDB(), code);
 }
 
 async function importMaconomyExcel(file) {
@@ -9344,16 +9157,7 @@ async function importMaconomyExcel(file) {
     const workbook = XLSX.read(arrayBuffer, { type: 'array' });
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
     const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-    const db = {};
-    let imported = 0;
-    rows.forEach(row => {
-      const code = String(row[0] || '').trim();
-      const name = String(row[1] || '').trim();
-      if (code && name && /^\d+$/.test(code)) {
-        db[code] = name;
-        imported++;
-      }
-    });
+    const { db, imported } = DevOpsTshirtSettingsData.parseMaconomyRows(rows);
     saveMaconomyDB(db);
     statusEl.style.color = '#6bdb78';
     statusEl.textContent = `✓ ${imported} Maconomy-koder importerade`;
@@ -9365,25 +9169,21 @@ async function importMaconomyExcel(file) {
 }
 
 function loadQaPadding() {
-  try { const v = localStorage.getItem(LS_QA_PADDING); return v != null ? Number(v) : 20; }
-  catch(e) { return 20; }
+  return DevOpsTshirtSettingsData.readQaPadding(localStorage);
 }
 function saveQaPadding(val) {
   localStorage.setItem(LS_QA_PADDING, String(val));
 }
 
 function loadMonthsPerYear() {
-  try { const v = localStorage.getItem(LS_MONTHS_PER_YEAR); return v != null ? Number(v) : 11; }
-  catch(e) { return 11; }
+  return DevOpsTshirtSettingsData.readMonthsPerYear(localStorage);
 }
 function saveMonthsPerYear(val) {
   localStorage.setItem(LS_MONTHS_PER_YEAR, String(val));
 }
 
 function updateTshirtField(idx, field, value) {
-  const data = loadTshirtData();
-  data[idx][field] = Number(value);
-  saveTshirtData(data);
+  saveTshirtData(DevOpsTshirtSettingsData.updateFeatureSize(loadTshirtData(), idx, field, value));
   renderTshirtCalc();
 }
 
@@ -9484,15 +9284,15 @@ function renderRoadmapView() {
     return window.DevOpsRoadmapCards.renderSimple(ep, roadmapCardOptions(ep));
   };
 
-  const tshirtFteLookup = Object.fromEntries(loadTshirt2Data().map(row => [row.size, row.fte]));
+  const tshirtFteLookup = DevOpsTshirtSettingsData.fteLookup(loadTshirt2Data());
   const seSummaryHtml = DevOpsRoadmapView.renderSuperEpicSummary(epics, {
     roadmapValues: ['Now', 'Next', 'Later', 'Finishing', 'Continous'],
     lightMode: document.body.classList.contains('light-mode'),
     affarsomField: AFFARSOM_FIELD_RM,
   }, {
     getFte: epic => {
-      const tshirt = epic.fields['Custom.Tshirt'];
-      if (tshirt && tshirtFteLookup[tshirt] != null) return tshirtFteLookup[tshirt];
+      const tshirtFte = DevOpsTshirtSettingsData.tshirtManMonths(epic, tshirtFteLookup);
+      if (tshirtFte != null) return tshirtFte;
       const effort = workItemEffort(epic);
       return effort != null ? +(Number(effort) / 4.1).toFixed(1) : null;
     },
@@ -9787,13 +9587,11 @@ function renderPrioritering() {
   const GROUP_H = 30;
 
   // T-shirt → Manmånader (effort) lookup from settings
-  const t2data = loadTshirt2Data();
-  const fteLookup = {};
-  t2data.forEach(row => { fteLookup[row.size] = row.fte; });
-  const qaMult = 1 + loadQaPadding() / 100;
+  const fteLookup = DevOpsTshirtSettingsData.fteLookup(loadTshirt2Data());
+  const qaMult = DevOpsTshirtSettingsData.qaMultiplier(loadQaPadding());
   const getEffortForItem = item => {
-    const ts = item.fields['Custom.Tshirt'];
-    if (ts && fteLookup[ts] != null) return +(fteLookup[ts] * qaMult).toFixed(1);
+    const tshirtFte = DevOpsTshirtSettingsData.tshirtManMonths(item, fteLookup);
+    if (tshirtFte != null) return +(tshirtFte * qaMult).toFixed(1);
     const e = workItemEffort(item);
     return e != null ? +Number(e).toFixed(1) : null;
   };
@@ -10079,14 +9877,12 @@ function renderTimeline() {
 
   // Score columns: WSJF, MoSCoW, RICE per row
   const SCORE_W = 52;
-  const tlT2data = loadTshirt2Data();
-  const tlFteLookup = {};
-  tlT2data.forEach(row => { tlFteLookup[row.size] = row.fte; });
-  const tlQaMult = 1 + loadQaPadding() / 100;
+  const tlFteLookup = DevOpsTshirtSettingsData.fteLookup(loadTshirt2Data());
+  const tlQaMult = DevOpsTshirtSettingsData.qaMultiplier(loadQaPadding());
   const tlMonthsPerYear = loadMonthsPerYear();
   const tlGetEffort = item => {
-    const ts = item.fields['Custom.Tshirt'];
-    if (ts && tlFteLookup[ts] != null) return +(tlFteLookup[ts] * tlQaMult * (12 / tlMonthsPerYear)).toFixed(1);
+    const tshirtFte = DevOpsTshirtSettingsData.tshirtManMonths(item, tlFteLookup);
+    if (tshirtFte != null) return +(tshirtFte * tlQaMult * (12 / tlMonthsPerYear)).toFixed(1);
     const eff = item.fields['Microsoft.VSTS.Scheduling.Effort'] ?? item.fields['Microsoft.VSTS.Common.StoryPoints'];
     return eff != null ? +Number(eff).toFixed(1) : null;
   };
@@ -11276,13 +11072,10 @@ function renderAnalys(view = activeTab === 'portfolio-analys' ? 'portfolio' : 'q
   const capTarget = Number(localStorage.getItem(LS_CAP) || 50);
   const rgtTarget = JSON.parse(localStorage.getItem(LS_RGT) || '{"run":70,"grow":20,"transform":10}');
 
-  const t2data = loadTshirt2Data();
-  const fteLookup = {};
-  t2data.forEach(r => { fteLookup[r.size] = r.fte; });
-  const qaMult = 1 + loadQaPadding() / 100;
+  const fteLookup = DevOpsTshirtSettingsData.fteLookup(loadTshirt2Data());
+  const qaMult = DevOpsTshirtSettingsData.qaMultiplier(loadQaPadding());
   const getFTE = ep => {
-    const ts = ep.fields['Custom.Tshirt'];
-    let base = ts && fteLookup[ts] != null ? fteLookup[ts] : null;
+    let base = DevOpsTshirtSettingsData.tshirtManMonths(ep, fteLookup);
     if (base == null) { const e = workItemEffort(ep); if (e != null) base = +(Number(e)/4.1).toFixed(1); }
     return base != null ? +(base * qaMult).toFixed(1) : null;
   };
