@@ -224,6 +224,8 @@ def main() -> int:
     print("Project panel view tests: passed ({passed})".format(**report["projectPanelView"]))
     print("T-shirt settings data tests: passed ({passed})".format(**report["tshirtSettingsData"]))
     print("Settings view tests: passed ({passed})".format(**report["settingsView"]))
+    print("Navigation tests: passed ({passed})".format(**report["navigation"]))
+    print("UI preferences tests: passed ({passed})".format(**report["uiPreferences"]))
     return 0
 
 

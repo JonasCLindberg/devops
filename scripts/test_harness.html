@@ -91,6 +91,8 @@
         const projectPanelView = runProjectPanelViewTests(appWindow.DevOpsProjectPanelView, appWindow.escHtml);
         const tshirtSettingsData = runTshirtSettingsDataTests(appWindow.DevOpsTshirtSettingsData);
         const settingsView = runSettingsViewTests(appWindow.DevOpsSettingsView);
+        const navigation = runNavigationTests(appWindow.DevOpsNavigation);
+        const uiPreferences = runUiPreferencesTests(appWindow.DevOpsUiPreferences);
         report = {
           domain,
           smoke,
@@ -168,6 +170,8 @@
           projectPanelView,
           tshirtSettingsData,
           settingsView,
+          navigation,
+          uiPreferences,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3507,6 +3511,54 @@
         !html.includes('koder lagrade') && edit.includes('7 koder lagrade') && edit.includes("localStorage.removeItem('devops_maconomy_db')"),
         edit.includes('… och 2 till') && edit.includes('Projekt 5') && !edit.includes('Projekt 6'),
         html.includes('WSJF = (BV + TC + RR) / Effort'),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runNavigationTests(nav) {
+      const sectionOf = tab => nav.sectionForTab(tab);
+      const config = nav.tabConfig;
+      const checks = [
+        nav.NAV_TABS.length === 18 && nav.NAV_TABS[0] === 'backlog' && nav.NAV_TABS[8] === 'dashboard' && nav.NAV_TABS[13] === 'kanban',
+        nav.NAV_TABS.every(tab => sectionOf(tab) !== null) && new Set(nav.NAV_TABS).size === nav.NAV_TABS.length,
+        sectionOf('kalkyl') === 'portfolio' && sectionOf('commits') === 'analysis' && sectionOf('info') === 'backlog' && sectionOf('settings') === null,
+        nav.normalizeSection('portfolio') === 'portfolio' && nav.normalizeSection('analysis') === 'analysis' && nav.normalizeSection('x') === 'backlog' && nav.normalizeSection(undefined) === 'backlog',
+        nav.tabsForSection('analysis') === nav.SECTIONS.analysis && nav.tabsForSection('nope') === nav.SECTIONS.backlog,
+        nav.isTabVisible('roadmap', 'backlog', { infoTabVisible: false }) && !nav.isTabVisible('roadmap', 'portfolio', { infoTabVisible: true }),
+        nav.isTabVisible('info', 'backlog', { infoTabVisible: true }) && !nav.isTabVisible('info', 'backlog', { infoTabVisible: false }),
+        nav.fallbackTab('portfolio') === 'dashboard' && nav.fallbackTab('backlog') === 'backlog' && nav.fallbackTab('analysis') === 'backlog',
+        !config('backlog').dashboardLayout && !config('status').dashboardLayout && config('settings').dashboardLayout && config('kanban').dashboardLayout,
+        ['backlog', 'status', 'kanban', 'aktivitet', 'commits', 'aktiva-epics'].every(tab => config(tab).hideGroupingBar) && !config('roadmap').hideGroupingBar,
+        config('commits').label === 'GIT' && config('backlog').label === 'Backlog' && config('roadmap').label === null,
+        config('dashboard').needsData && config('status').needsData && !config('board').needsData && !config('kostnader').needsData && !config('settings').needsData,
+        JSON.stringify(config('okänd')) === JSON.stringify({ dashboardLayout: false, hideGroupingBar: false, label: null, needsData: false }),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runUiPreferencesTests(prefs) {
+      const classList = () => {
+        const set = new Set(['other']);
+        return { set, contains: c => set.has(c), add: c => set.add(c), remove: (...cs) => cs.forEach(c => set.delete(c)) };
+      };
+      const themed = theme => { const list = classList(); prefs.applyThemeClasses(list, theme); return list; };
+      const storage = memoryStorage({ on: '1', off: '0', odd: 'yes' });
+      const written = memoryStorage();
+      prefs.writeFlag(written, 'a', true);
+      prefs.writeFlag(written, 'b', 0);
+      const throwing = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+      const checks = [
+        prefs.themeFromClassList(themed('bdo')) === 'bdo' && themed('bdo').set.has('bdo-mode') && themed('bdo').set.has('other'),
+        prefs.themeFromClassList(themed('light')) === 'light' && prefs.themeFromClassList(themed('dark')) === 'dark',
+        !themed('dark').set.has('bdo-mode') && !themed('dark').set.has('light-mode'),
+        prefs.themeFromStorage('dark') === 'dark' && prefs.themeFromStorage('light') === 'bdo' && prefs.themeFromStorage(null) === 'bdo',
+        prefs.sidebarButtonState(true).text === '›' && prefs.sidebarButtonState(false).title === 'Kollapsa vänsterpanelen',
+        prefs.readFlag(storage, 'on') && !prefs.readFlag(storage, 'off') && prefs.readFlag(storage, 'odd') && !prefs.readFlag(storage, 'missing') && prefs.readFlag(storage, 'missing', true),
+        prefs.readStrictFlag(storage, 'on') && !prefs.readStrictFlag(storage, 'odd') && !prefs.readStrictFlag(storage, 'missing'),
+        written.getItem('a') === '1' && written.getItem('b') === '0',
+        !prefs.readFlag(throwing, 'x') && !prefs.readStrictFlag(throwing, 'x') && (prefs.writeFlag(throwing, 'x', true), true),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };

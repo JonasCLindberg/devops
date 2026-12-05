@@ -73,6 +73,8 @@
 <script src="scripts/views/project-panel-view.js"></script>
 <script src="scripts/tshirt-settings-data.js"></script>
 <script src="scripts/views/settings-view.js"></script>
+<script src="scripts/navigation.js"></script>
+<script src="scripts/ui-preferences.js"></script>
 <script src="scripts/views/tshirt-tables.js"></script>
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
@@ -2345,27 +2347,17 @@ function sprintDebug(eventName, data = {}) {
   } catch (_) {}
 }
 
-const BACKLOG_SECTION_TABS = ['backlog','estimering','prioritering','timeline','roadmap','sprint','board','info'];
-const PORTFOLIO_SECTION_TABS = ['dashboard','aktiva-epics','portfolio-analys','kalkyl','kostnader'];
-const ANALYSIS_SECTION_TABS = ['kanban','aktivitet','commits','status','analys'];
-const UTILITY_TABS = [];
-const NAV_TABS = [...BACKLOG_SECTION_TABS, ...PORTFOLIO_SECTION_TABS, ...ANALYSIS_SECTION_TABS, ...UTILITY_TABS];
+const NAV_TABS = DevOpsNavigation.NAV_TABS;
 
 function tabsForSection(section) {
-  if (section === 'portfolio') return PORTFOLIO_SECTION_TABS;
-  if (section === 'analysis') return ANALYSIS_SECTION_TABS;
-  return BACKLOG_SECTION_TABS;
+  return DevOpsNavigation.tabsForSection(section);
 }
 
 function sectionForTab(tab) {
-  if (PORTFOLIO_SECTION_TABS.includes(tab)) return 'portfolio';
-  if (ANALYSIS_SECTION_TABS.includes(tab)) return 'analysis';
-  if (BACKLOG_SECTION_TABS.includes(tab)) return 'backlog';
-  return null;
+  return DevOpsNavigation.sectionForTab(tab);
 }
 
-let portfolioHeaderVisible = false;
-try { portfolioHeaderVisible = localStorage.getItem(LS_PORTFOLIO_HEADER_VISIBLE) === '1'; } catch (_) {}
+let portfolioHeaderVisible = DevOpsUiPreferences.readStrictFlag(localStorage, LS_PORTFOLIO_HEADER_VISIBLE);
 
 function updateSectionButtons() {
   const b = document.getElementById('section-backlog');
@@ -2381,48 +2373,36 @@ function updateSectionButtons() {
 
 function setPortfolioHeaderVisible(visible) {
   portfolioHeaderVisible = !!visible;
-  try { localStorage.setItem(LS_PORTFOLIO_HEADER_VISIBLE, portfolioHeaderVisible ? '1' : '0'); } catch (_) {}
+  DevOpsUiPreferences.writeFlag(localStorage, LS_PORTFOLIO_HEADER_VISIBLE, portfolioHeaderVisible);
   updateSectionButtons();
 }
 
 updateSectionButtons();
 
-let infoTabVisible = false;
+let infoTabVisible = DevOpsUiPreferences.readFlag(localStorage, LS_INFO_TAB_VISIBLE, false);
 try {
-  const saved = localStorage.getItem(LS_INFO_TAB_VISIBLE);
-  if (saved === null) {
-    localStorage.setItem(LS_INFO_TAB_VISIBLE, '0');
-  } else {
-    infoTabVisible = saved !== '0';
-  }
-} catch (_) {
-  infoTabVisible = false;
-}
+  if (localStorage.getItem(LS_INFO_TAB_VISIBLE) === null) localStorage.setItem(LS_INFO_TAB_VISIBLE, '0');
+} catch (_) {}
 
 function setInfoTabVisible(visible) {
   infoTabVisible = !!visible;
-  try {
-    localStorage.setItem(LS_INFO_TAB_VISIBLE, infoTabVisible ? '1' : '0');
-  } catch (_) {}
+  DevOpsUiPreferences.writeFlag(localStorage, LS_INFO_TAB_VISIBLE, infoTabVisible);
   applyTabSectionVisibility();
   if (!infoTabVisible && activeTab === 'info') {
-    showTab(activeSection === 'portfolio' ? 'dashboard' : 'backlog');
+    showTab(DevOpsNavigation.fallbackTab(activeSection));
   }
 }
 
 function applyTabSectionVisibility() {
-  const visible = new Set(tabsForSection(activeSection));
-  if (!infoTabVisible) visible.delete('info');
   NAV_TABS.forEach(t => {
     const el = document.getElementById('tab-' + t);
     if (!el) return;
-    const shouldDisplay = (visible.has(t) || UTILITY_TABS.includes(t)) && (t !== 'info' || infoTabVisible);
-    el.style.display = shouldDisplay ? '' : 'none';
+    el.style.display = DevOpsNavigation.isTabVisible(t, activeSection, { infoTabVisible }) ? '' : 'none';
   });
 }
 
 function setTopSection(section) {
-  activeSection = ['portfolio', 'analysis'].includes(section) ? section : 'backlog';
+  activeSection = DevOpsNavigation.normalizeSection(section);
   updateSectionButtons();
   applyTabSectionVisibility();
   const sectionTabs = tabsForSection(activeSection);
@@ -2456,10 +2436,11 @@ function showTab(tab) {
   if (searchAndTogglesBar) searchAndTogglesBar.style.display = tab === 'backlog' ? '' : 'none';
   if (tab === 'backlog') renderBacklogControlBar();
   const portfolioBackBtn = document.getElementById('portfolioBackBtn');
-  if (portfolioBackBtn) portfolioBackBtn.style.display = PORTFOLIO_SECTION_TABS.includes(tab) ? '' : 'none';
+  if (portfolioBackBtn) portfolioBackBtn.style.display = sectionForTab(tab) === 'portfolio' ? '' : 'none';
+  const tabConfig = DevOpsNavigation.tabConfig(tab);
   // Hide original grouping bar in views with their own grouping controls
   const groupingBar = document.getElementById('defaultGroupingBar');
-  if (groupingBar) groupingBar.style.display = (tab === 'backlog' || tab === 'status' || tab === 'kanban' || tab === 'aktivitet' || tab === 'commits' || tab === 'aktiva-epics') ? 'none' : '';
+  if (groupingBar) groupingBar.style.display = tabConfig.hideGroupingBar ? 'none' : '';
 
   // Remove old Backlog toolbar if present
   const toolbar = document.getElementById('backlogToolbar');
@@ -2471,82 +2452,51 @@ function showTab(tab) {
   tshirtCalcMode = tab === 'settings';
   auditMode = tab === 'audit';
 
-  const needsDashClass = ['dashboard','aktiva-epics','portfolio-analys','roadmap','kalkyl','settings','analys','kostnader','timeline','aktivitet','commits','sprint','prioritering','estimering','audit','importer','board','kanban','info'].includes(tab);
-  document.body.classList.toggle('dashboard-mode', needsDashClass);
+  document.body.classList.toggle('dashboard-mode', tabConfig.dashboardLayout);
   document.body.classList.toggle('audit-mode', tab === 'audit');
 
   const info = document.getElementById('resultInfo');
-  if (tab === 'backlog') {
-    info.innerHTML = allItems.length
-      ? `Backlog &nbsp;<span style="color:var(--muted);font-size:0.86rem;">Visar items</span>`
-      : 'Backlog';
-    info.style.display = '';
-  } else if (tab === 'status') {
-    info.innerHTML = 'Status';
-    info.style.display = '';
-  } else if (tab === 'commits') {
-    info.innerHTML = 'GIT';
-    info.style.display = '';
-  } else if (tab === 'board') {
-    info.innerHTML = 'Board';
-    info.style.display = '';
-  } else if (tab === 'kanban') {
-    info.innerHTML = 'Kanban';
-    info.style.display = '';
-  } else if (tab === 'info') {
-    info.innerHTML = 'Info';
-    info.style.display = '';
+  if (tab === 'backlog' && allItems.length) {
+    info.innerHTML = `Backlog &nbsp;<span style="color:var(--muted);font-size:0.86rem;">Visar items</span>`;
   } else {
-    info.innerHTML = '';
-    info.style.display = 'none';
+    info.innerHTML = tabConfig.label || '';
   }
+  info.style.display = tabConfig.label ? '' : 'none';
 
-  if (tab === 'estimering') {
-    if (allItems.length) renderEstimering(); else showEmpty('Klicka "Hämta data" för att ladda.');
-  } else if (tab === 'status') {
-    if (allItems.length) renderStatusTab(); else showEmpty('Klicka "Hämta data" för att ladda.');
-  } else if (tab === 'prioritering') {
-    if (allItems.length) renderPrioritering(); else showEmpty('Klicka "Hämta data" för att ladda.');
-  } else if (tab === 'timeline') {
-    if (allItems.length) renderTimeline(); else showEmpty('Klicka "Hämta data" för att ladda.');
-  } else if (tab === 'aktivitet') {
-    if (allItems.length) renderActivityTab(); else showEmpty('Klicka "Hämta data" för att ladda.');
-  } else if (tab === 'commits') {
-    if (allItems.length) renderCommitsTab(); else showEmpty('Klicka "Hämta data" för att ladda.');
-  } else if (tab === 'aktiva-epics') {
-    renderPortfolioActiveEpics();
-  } else if (tab === 'sprint') {
-    if (allItems.length) renderSprintGoals(); else showEmpty('Klicka "Hämta data" för att ladda.');
-  } else if (tab === 'board') {
-    renderBoardTab();
-  } else if (tab === 'kanban') {
-    renderKanbanTab();
-  } else if (tab === 'info') {
-    renderInfoTab();
-  } else if (tab === 'kostnader') {
-    renderKostnader();
-  } else if (tab === 'analys') {
-    if (allItems.length) renderAnalys('quality'); else showEmpty('Klicka "Hämta data" för att ladda.');
-  } else if (tab === 'portfolio-analys') {
-    if (allItems.length) renderAnalys('portfolio'); else showEmpty('Klicka "Hämta data" för att ladda.');
-  } else if (tab === 'settings') {
-    tshirtCalcMode = true;
-    renderTshirtCalc();
-  } else if (tab === 'dashboard') {
-    if (allItems.length) renderDashboard(''); else showEmpty('Klicka "Hämta data" för att ladda.');
-  } else if (tab === 'roadmap') {
-    if (allItems.length) renderRoadmapView(); else showEmpty('Klicka "Hämta data" för att ladda.');
-  } else if (tab === 'kalkyl') {
-    if (allItems.length) renderKalkyl(); else showEmpty('Klicka "Hämta data" för att ladda.');
-  } else if (tab === 'audit') {
-    auditUsers();
-  } else if (tab === 'importer') {
-    renderImporterTab();
-  } else {
+  const render = TAB_RENDERERS[tab];
+  if (!render) {
     if (allItems.length) renderTable();
     else document.getElementById('tableWrap').innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div><div>Konfigurera anslutning och hämta data</div></div>`;
+  } else if (tabConfig.needsData && !allItems.length) {
+    showEmpty('Klicka "Hämta data" för att ladda.');
+  } else {
+    render();
   }
 }
+
+// Render function per tab; tabs without an entry (incl. backlog) render the backlog table.
+const TAB_RENDERERS = {
+  estimering: () => renderEstimering(),
+  status: () => renderStatusTab(),
+  prioritering: () => renderPrioritering(),
+  timeline: () => renderTimeline(),
+  aktivitet: () => renderActivityTab(),
+  commits: () => renderCommitsTab(),
+  'aktiva-epics': () => renderPortfolioActiveEpics(),
+  sprint: () => renderSprintGoals(),
+  board: () => renderBoardTab(),
+  kanban: () => renderKanbanTab(),
+  info: () => renderInfoTab(),
+  kostnader: () => renderKostnader(),
+  analys: () => renderAnalys('quality'),
+  'portfolio-analys': () => renderAnalys('portfolio'),
+  settings: () => renderTshirtCalc(),
+  dashboard: () => renderDashboard(''),
+  roadmap: () => renderRoadmapView(),
+  kalkyl: () => renderKalkyl(),
+  audit: () => auditUsers(),
+  importer: () => renderImporterTab(),
+};
 
 async function fetchData() {
   dashboardMode = false; roadmapViewMode = false; tshirtCalcMode = false; kalkylMode = false; auditMode = false;
@@ -9113,20 +9063,15 @@ function renderTshirtCalc() {
 const LS_THEME = 'devops_theme';
 
 function getActiveTheme() {
-  if (document.body.classList.contains('bdo-mode'))   return 'bdo';
-  if (document.body.classList.contains('light-mode')) return 'light';
-  return 'dark';
+  return DevOpsUiPreferences.themeFromClassList(document.body.classList);
 }
 
 function applyTheme(theme) {
-  document.body.classList.remove('light-mode', 'bdo-mode');
-  if (theme === 'light') document.body.classList.add('light-mode');
-  else if (theme === 'bdo') document.body.classList.add('bdo-mode');
+  DevOpsUiPreferences.applyThemeClasses(document.body.classList, theme);
 }
 
 function loadTheme() {
-  const saved = localStorage.getItem(LS_THEME);
-  applyTheme(saved === 'dark' ? 'dark' : 'bdo');
+  applyTheme(DevOpsUiPreferences.themeFromStorage(localStorage.getItem(LS_THEME)));
 }
 
 function setTheme(theme) {
@@ -17282,25 +17227,20 @@ function applySidebarCollapsed(collapsed) {
   document.body.classList.toggle('sidebar-collapsed', !!collapsed);
   const btn = document.getElementById('sidebarCollapseBtn');
   if (!btn) return;
-  btn.textContent = collapsed ? '›' : '‹';
-  btn.title = collapsed ? 'Expandera vänsterpanelen' : 'Kollapsa vänsterpanelen';
-  btn.setAttribute('aria-label', btn.title);
+  const state = DevOpsUiPreferences.sidebarButtonState(collapsed);
+  btn.textContent = state.text;
+  btn.title = state.title;
+  btn.setAttribute('aria-label', state.title);
 }
 
 function toggleSidebar() {
   const collapsed = !document.body.classList.contains('sidebar-collapsed');
   applySidebarCollapsed(collapsed);
-  try {
-    localStorage.setItem(LS_SIDEBAR_COLLAPSED, collapsed ? '1' : '0');
-  } catch (_) {}
+  DevOpsUiPreferences.writeFlag(localStorage, LS_SIDEBAR_COLLAPSED, collapsed);
 }
 
 function initSidebarCollapse() {
-  let collapsed = false;
-  try {
-    collapsed = localStorage.getItem(LS_SIDEBAR_COLLAPSED) === '1';
-  } catch (_) {}
-  applySidebarCollapsed(collapsed);
+  applySidebarCollapsed(DevOpsUiPreferences.readStrictFlag(localStorage, LS_SIDEBAR_COLLAPSED));
 }
 
 window.addEventListener('error', (ev) => {
