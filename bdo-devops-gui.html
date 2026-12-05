@@ -2822,6 +2822,8 @@ function toggleEditMode() {
     renderActivityTab();
   } else if (activeTab === 'kanban') {
     renderKanbanTab();
+  } else if (activeTab === 'settings') {
+    renderTshirtCalc();
   }
 }
 function updateEditButtonStyle() {
@@ -9883,7 +9885,7 @@ function renderTimeline() {
   const tlGetEffort = item => {
     const tshirtFte = DevOpsTshirtSettingsData.tshirtManMonths(item, tlFteLookup);
     if (tshirtFte != null) return +(tshirtFte * tlQaMult * (12 / tlMonthsPerYear)).toFixed(1);
-    const eff = item.fields['Microsoft.VSTS.Scheduling.Effort'] ?? item.fields['Microsoft.VSTS.Common.StoryPoints'];
+    const eff = workItemEffort(item);
     return eff != null ? +Number(eff).toFixed(1) : null;
   };
   // Chart rows
