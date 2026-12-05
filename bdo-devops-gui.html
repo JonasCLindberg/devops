@@ -69,6 +69,8 @@
 <script src="scripts/views/analysis-view.js"></script>
 <script src="scripts/epic-analysis-data.js"></script>
 <script src="scripts/views/epic-analysis-view.js"></script>
+<script src="scripts/project-favorites-data.js"></script>
+<script src="scripts/views/project-panel-view.js"></script>
 <script src="scripts/views/tshirt-tables.js"></script>
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
@@ -3667,15 +3669,7 @@ function saveProjectFavorites() {
 function loadProjectFavorites() {
   try {
     const raw = JSON.parse(localStorage.getItem(LS_PROJECT_FAVORITES) || '[]');
-    projectFavorites = Array.isArray(raw)
-      ? raw.map(f => ({
-          id: String(f?.id || ''),
-          name: String(f?.name || '').trim() || 'Namnlost team',
-          keys: Array.isArray(f?.keys) ? [...new Set(f.keys.map(k => String(k || '').trim()).filter(Boolean))] : [],
-          wiId: Number(f?.wiId) || null,
-          wiProject: String(f?.wiProject || '').trim(),
-        })).filter(f => f.id)
-      : [];
+    projectFavorites = DevOpsProjectFavoritesData.parseStoredFavorites(raw);
   } catch (_) {
     projectFavorites = [];
   }
@@ -3713,152 +3707,11 @@ function getFavoriteById(favoriteId) {
 }
 
 function uniqueStringList(values) {
-  return [...new Set((values || []).map(v => String(v || '').trim()).filter(Boolean))];
-}
-
-function decodeHtmlEntities(text) {
-  const raw = String(text || '');
-  if (!raw || (!raw.includes('&') && !raw.includes('&quot;') && !raw.includes('&amp;'))) return raw;
-  const textarea = document.createElement('textarea');
-  textarea.innerHTML = raw;
-  return textarea.value;
-}
-
-function extractKnownFavoriteKeysFromText(text) {
-  const haystack = decodeHtmlEntities(String(text || '')).trim();
-  if (!haystack) return [];
-
-  const allowed = favoriteSelectionKeys();
-  if (!allowed.length) return [];
-
-  const hasBoundedToken = key => {
-    const escaped = String(key || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const re = new RegExp(`(^|[\\s,"'\\[\\]{};])${escaped}($|[\\s,"'\\[\\]{};])`);
-    return re.test(haystack);
-  };
-
-  return uniqueStringList(
-    allowed
-      .filter(key => key && hasBoundedToken(key))
-      .sort((a, b) => b.length - a.length)
-  );
-}
-
-function collectFavoriteKeyStrings(value, out = [], seen = new Set()) {
-  if (value == null) return out;
-
-  if (Array.isArray(value)) {
-    value.forEach(item => collectFavoriteKeyStrings(item, out, seen));
-    return out;
-  }
-
-  if (value && typeof value === 'object') {
-    const extracted = extractFavoriteKeysFromObject(value);
-    if (extracted.length) {
-      extracted.forEach(item => collectFavoriteKeyStrings(item, out, seen));
-      return out;
-    }
-
-    Object.values(value).forEach(item => collectFavoriteKeyStrings(item, out, seen));
-    return out;
-  }
-
-  let text = decodeHtmlEntities(String(value || '').trim());
-  if (!text) return out;
-
-  const knownMatches = extractKnownFavoriteKeysFromText(text);
-  if (knownMatches.length) {
-    knownMatches.forEach(item => {
-      const clean = String(item || '').trim();
-      if (clean) out.push(clean);
-    });
-    return out;
-  }
-
-  const guard = `${text.slice(0, 240)}|${text.length}`;
-  if (seen.has(guard)) return out;
-  seen.add(guard);
-
-  for (let i = 0; i < 8; i += 1) {
-    if (!text || typeof text !== 'string') break;
-    const trimmed = text.trim();
-    if (!trimmed) break;
-
-    if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']')) || (trimmed.startsWith('"') && trimmed.endsWith('"'))) {
-      try {
-        const parsed = JSON.parse(trimmed);
-        if (parsed !== text) {
-          if (Array.isArray(parsed) || (parsed && typeof parsed === 'object')) {
-            collectFavoriteKeyStrings(parsed, out, seen);
-            return out;
-          }
-          text = String(parsed);
-          continue;
-        }
-      } catch (_) {}
-    }
-
-    const unescaped = trimmed
-      .replace(/\\"/g, '"')
-      .replace(/\\\\/g, '\\')
-      .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-
-    if (unescaped !== trimmed) {
-      text = unescaped;
-      continue;
-    }
-
-    if (/[,\n;]+/.test(trimmed)) {
-      trimmed.split(/[,\n;]+/g).forEach(part => collectFavoriteKeyStrings(part, out, seen));
-      return out;
-    }
-
-    out.push(trimmed);
-    return out;
-  }
-
-  if (typeof text === 'string' && text.trim()) out.push(text.trim());
-  return out;
+  return DevOpsProjectFavoritesData.uniqueStringList(values);
 }
 
 function coerceFavoriteKeys(values) {
-  return uniqueStringList(collectFavoriteKeyStrings(values));
-}
-
-function extractFavoriteKeysFromObject(obj) {
-  if (!obj || typeof obj !== 'object') return [];
-
-  // Legacy single-entry formats, e.g. { proj: 'A', team: 'B' }.
-  const proj = String(obj.proj ?? obj.project ?? obj.projectName ?? '').trim();
-  const team = String(obj.team ?? obj.teamName ?? '').trim();
-  if (proj && team) return [`${proj}::${team}`];
-  if (proj) return [proj];
-
-  const key = String(obj.key ?? obj.value ?? '').trim();
-  if (key) return [key];
-
-  const candidates = [
-    obj.keys,
-    obj.projects,
-    obj.projectKeys,
-    obj.selected,
-    obj.selectedKeys,
-    obj.selectedProjects,
-    obj.values,
-    obj.items,
-  ];
-  for (const candidate of candidates) {
-    if (Array.isArray(candidate)) return uniqueStringList(candidate);
-  }
-
-  // Legacy map formats, e.g. { "Project A": true, "Project B::Team X": 1 }.
-  const boolMapKeys = Object.keys(obj).filter(k => {
-    const v = obj[k];
-    return typeof k === 'string' && k.trim() && (v === true || v === 1 || v === '1');
-  });
-  if (boolMapKeys.length) return uniqueStringList(boolMapKeys);
-
-  return [];
+  return DevOpsProjectFavoritesData.coerceKeys(values, favoriteSelectionKeys());
 }
 
 function favoriteFieldToKeys(rawValue) {
@@ -3866,7 +3719,7 @@ function favoriteFieldToKeys(rawValue) {
 }
 
 function favoriteKeysToField(keys) {
-  return JSON.stringify({ keys: coerceFavoriteKeys(keys) });
+  return DevOpsProjectFavoritesData.keysToField(keys, favoriteSelectionKeys());
 }
 
 function activeFavoritesWiType() {
@@ -3874,15 +3727,11 @@ function activeFavoritesWiType() {
 }
 
 function defaultFavoritesStorageProject(projectNames = []) {
-  const names = Array.isArray(projectNames) ? projectNames : [];
-  if (favoritesStorageProject && names.includes(favoritesStorageProject)) return favoritesStorageProject;
-  if (names.includes('Roadmap')) return 'Roadmap';
-  return names[0] || '';
+  return DevOpsProjectFavoritesData.defaultStorageProject(projectNames, favoritesStorageProject);
 }
 
 function isTeamdefUnavailableError(error) {
-  const msg = String(error?.message || error || '');
-  return msg.includes('VS402323') || msg.toLowerCase().includes(`work item type ${activeFavoritesWiType().toLowerCase()} does not exist`);
+  return DevOpsProjectFavoritesData.isTeamdefUnavailableError(error, activeFavoritesWiType());
 }
 
 let storageProjectPickerResolve = null;
@@ -4376,19 +4225,16 @@ async function deleteFavoriteInDevOps(favorite) {
   }
 }
 
+function currentProjectTeams() {
+  return DevOpsProjectFavoritesData.projectTeamsOrFallback(window._projectTeams, window._allProjects);
+}
+
 function favoriteSelectionKeys() {
-  const projectTeams = window._projectTeams || (window._allProjects || []).map(p => ({ proj: p, teams: [] }));
-  const keys = [];
-  projectTeams.forEach(({ proj, teams }) => {
-    keys.push(proj);
-    (teams || []).forEach(team => keys.push(`${proj}::${team}`));
-  });
-  return [...new Set(keys)];
+  return DevOpsProjectFavoritesData.selectionKeys(currentProjectTeams());
 }
 
 function normalizeFavoriteKeys(keys) {
-  const allowed = new Set(favoriteSelectionKeys());
-  return coerceFavoriteKeys(keys).filter(k => allowed.has(k));
+  return DevOpsProjectFavoritesData.normalizeKeys(keys, favoriteSelectionKeys());
 }
 
 function updateProjectSelectionButtons() {
@@ -4403,11 +4249,7 @@ function updateProjectSelectionButtons() {
 
 function applyActiveFavoriteSelection() {
   const fav = getActiveFavorite();
-  const rawKeys = coerceFavoriteKeys(fav?.keys || []);
-  const normalized = normalizeFavoriteKeys(rawKeys);
-  // Before project/team metadata is loaded, keep plain key strings as a temporary fallback.
-  const fallback = rawKeys.filter(k => !/^[\[{"']/.test(k));
-  selectedProjects = new Set(normalized.length ? normalized : fallback);
+  selectedProjects = new Set(DevOpsProjectFavoritesData.activeSelectionKeys(fav?.keys || [], favoriteSelectionKeys()));
   updateProjectSelectionButtons();
 }
 
@@ -4711,204 +4553,46 @@ function toggleProjectGroup(projectName) {
 }
 
 function projectKeyToDomId(key) {
-  // Keep IDs collision-free (spaces vs underscores, etc.)
-  return encodeURIComponent(String(key)).replace(/%/g, '_');
+  return DevOpsProjectPanelView.projectKeyToDomId(key);
 }
 
 function renderProjectCheckboxes(projects) {
   window._allProjects = projects;
   const container = document.getElementById('projectCheckboxes');
-  container.innerHTML = '';
+  const view = DevOpsProjectPanelView;
+  const data = DevOpsProjectFavoritesData;
+  const projectTeams = data.projectTeamsOrFallback(window._projectTeams, projects);
 
-  if (projectPanelMode === 'favorites') {
-    const projectTeams = window._projectTeams || projects.map(p => ({ proj: p, teams: [] }));
-    if (!projectFavorites.length) {
-      container.innerHTML = '<div class="project-empty-note">Inga Team. Klicka + för att skapa ett team.</div>';
-      return;
-    }
-
-    if (!favoriteManageId) {
-      projectFavorites.forEach(fav => {
-        const row = document.createElement('div');
-        row.className = 'favorite-list-row';
-        row.innerHTML = `
-          <span class="favorite-list-meta" onclick="setActiveFavorite('${fav.id.replace(/'/g,"\\'")}', true)">
-            <span class="favorite-list-name ${fav.id === activeFavoriteId ? 'active' : ''}">${escHtml(fav.name)}</span>
-            <span class="favorite-source">Projekt: ${escHtml(fav.wiProject || 'Okant')}</span>
-          </span>
-          <span class="favorite-row-actions">
-            <button class="btn btn-outline favorite-row-btn" onclick="toggleFavoriteSettings('${fav.id.replace(/'/g,"\\'")}')" title="Inställningar för team" aria-label="Inställningar för team">⚙</button>
-          </span>`;
-        container.appendChild(row);
-
-        if (favoriteSettingsId === fav.id) {
-          const menu = document.createElement('div');
-          menu.className = 'favorite-settings-menu';
-          menu.innerHTML = `
-            <button class="btn btn-outline favorite-settings-btn" onclick="startManageFavorite('${fav.id.replace(/'/g,"\\'")}')" title="Välj projekt" aria-label="Välj projekt">📋</button>
-            <button class="btn btn-outline favorite-settings-btn" onclick="chooseFavoritesStorageProject('${fav.id.replace(/'/g,"\\'")}')" title="Lagringsprojekt" aria-label="Lagringsprojekt">🗂</button>
-            <button class="btn btn-outline favorite-settings-btn" onclick="renameFavorite('${fav.id.replace(/'/g,"\\'")}')" title="Byt namn" aria-label="Byt namn">✎</button>
-            <button class="btn btn-outline favorite-settings-btn" onclick="deleteFavorite('${fav.id.replace(/'/g,"\\'")}')" title="Ta bort" aria-label="Ta bort">🗑</button>
-            <button class="btn btn-outline favorite-settings-btn" onclick="toggleFavoriteSettings('${fav.id.replace(/'/g,"\\'")}')" title="OK" aria-label="OK">OK</button>`;
-          container.appendChild(menu);
-        }
-      });
-      return;
-    }
-
-    const fav = getFavoriteById(favoriteManageId);
-    if (!fav) {
-      favoriteManageId = '';
-      renderProjectCheckboxes(projects);
-      return;
-    }
-
-    const favKeys = new Set(uniqueStringList(fav.keys || []));
-
-    const editInfo = document.createElement('div');
-    editInfo.className = 'project-empty-note';
-    editInfo.style.padding = '0 0 8px 0';
-    editInfo.innerHTML = `Redigerar team: <strong style="color:var(--accent2)">${escHtml(fav.name)}</strong> <button class="btn btn-outline favorite-row-btn" style="margin-left:8px;" onclick="stopManageFavorite()" title="Klar" aria-label="Klar">✓</button>`;
-    container.appendChild(editInfo);
-
-    if (!projectTeams.length) {
-      const empty = document.createElement('div');
-      empty.className = 'project-empty-note';
-      empty.textContent = 'Ladda projekt först för att välja innehåll i teamet.';
-      container.appendChild(empty);
-      return;
-    }
-
-    const visible = projectTeams.filter(pt => !hiddenProjects.has(pt.proj));
-    visible.forEach(({ proj: p, teams }) => {
-      const multiTeam = (teams || []).length > 1;
-
-      if (multiTeam) {
-        const expanded = expandedProjectGroups.has(p);
-        const safeProjectKey = projectKeyToDomId(p);
-        const projectChecked = favKeys.has(p);
-        const projectDiv = document.createElement('div');
-        projectDiv.className = `cb-item${projectChecked ? ' checked' : ''}`;
-        projectDiv.id = `pcb-wrap-${safeProjectKey}`;
-        projectDiv.onclick = () => toggleFavoriteEntry(p, fav.id);
-        projectDiv.innerHTML = `
-          <button type="button" class="project-group-toggle" onclick="event.stopPropagation();toggleProjectGroup('${p.replace(/'/g,"\\'")}')" title="${expanded ? 'Kollapsa subteam' : 'Expandera subteam'}">${expanded ? '▾' : '▸'}</button>
-          <input type="checkbox" id="pcb-${safeProjectKey}" data-key="${p}" ${projectChecked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleFavoriteEntry('${p.replace(/'/g,"\\'")}', '${fav.id.replace(/'/g,"\\'")}')"/>
-          <span style="font-size:0.8rem">${p}</span>`;
-        container.appendChild(projectDiv);
-
-        if (!expanded) return;
-
-        const header = document.createElement('div');
-        header.style.cssText = 'padding:5px 2px 2px 2px;font-size:0.84rem;color:var(--muted);font-family:"IBM Plex Mono",monospace;letter-spacing:.04em;';
-        header.textContent = `Team i ${p}`;
-        container.appendChild(header);
-
-        (teams || []).forEach(team => {
-          const key = `${p}::${team}`;
-          const safeTeamKey = projectKeyToDomId(key);
-          const isChecked = favKeys.has(key) || projectChecked;
-          const div = document.createElement('div');
-          div.className = `cb-item${isChecked ? ' checked' : ''}`;
-          div.id = `pcb-wrap-${safeTeamKey}`;
-          div.onclick = () => toggleFavoriteEntry(key, fav.id);
-          div.innerHTML = `
-            <input type="checkbox" id="pcb-${safeTeamKey}" data-key="${key}" ${isChecked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleFavoriteEntry('${key.replace(/'/g,"\\'")}', '${fav.id.replace(/'/g,"\\'")}')"/>
-            <span style="font-size:0.84rem;padding-left:8px;color:var(--accent2)">↳ ${team}</span>`;
-          container.appendChild(div);
-        });
-      } else {
-        const safeProjectKey = projectKeyToDomId(p);
-        const projectChecked = favKeys.has(p);
-        const projectDiv = document.createElement('div');
-        projectDiv.className = `cb-item${projectChecked ? ' checked' : ''}`;
-        projectDiv.id = `pcb-wrap-${safeProjectKey}`;
-        projectDiv.onclick = () => toggleFavoriteEntry(p, fav.id);
-        projectDiv.innerHTML = `
-          <input type="checkbox" id="pcb-${safeProjectKey}" data-key="${p}" ${projectChecked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleFavoriteEntry('${p.replace(/'/g,"\\'")}', '${fav.id.replace(/'/g,"\\'")}')"/>
-          <span style="font-size:0.8rem">${p}</span>`;
-        container.appendChild(projectDiv);
-      }
+  if (projectPanelMode !== 'favorites') {
+    container.innerHTML = view.renderProjectList({
+      visible: data.visibleProjectTeams(projectTeams, hiddenProjects, manageProjectsMode),
+      manageMode: manageProjectsMode,
+      hiddenProjects,
+      selectedProjects,
+      expandedGroups: expandedProjectGroups,
     });
-
     return;
   }
 
-  // ── 1. Data preparation: apply hide/manage mode and project-team source ──
-  const projectTeams = window._projectTeams || projects.map(p => ({ proj: p, teams: [] }));
-  const visible = manageProjectsMode
-    ? projectTeams
-    : projectTeams.filter(pt => !hiddenProjects.has(pt.proj));
-
-  if (visible.length === 0) {
-    container.innerHTML = `<div class="project-empty-note">${manageProjectsMode ? 'Inga projekt.' : 'Alla projekt är dolda. Klicka ⚙ Hantera.'}</div>`;
+  if (!projectFavorites.length || !favoriteManageId) {
+    container.innerHTML = view.renderFavoriteList({ favorites: projectFavorites, activeFavoriteId, favoriteSettingsId }, escHtml);
     return;
   }
 
-  // ── 2. DOM write: render manage rows or selectable project/team checkboxes ──
-  visible.forEach(({ proj: p, teams }) => {
-    const safeKey  = projectKeyToDomId(p);
-    const isHidden = hiddenProjects.has(p);
+  const fav = getFavoriteById(favoriteManageId);
+  if (!fav) {
+    favoriteManageId = '';
+    renderProjectCheckboxes(projects);
+    return;
+  }
 
-    if (manageProjectsMode) {
-      const div = document.createElement('div');
-      div.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:4px 2px;gap:6px;';
-      div.innerHTML = `
-        <span style="font-size:0.84rem;color:${isHidden ? 'var(--muted)' : 'var(--text)'};text-decoration:${isHidden ? 'line-through' : 'none'};flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p}</span>
-        <button onclick="toggleProjectHidden('${p.replace(/'/g,"\\'")}') " title="${isHidden ? 'Visa projekt' : 'Dölj projekt'}"
-          style="background:none;border:1px solid ${isHidden ? 'rgba(248,81,73,.4)' : 'var(--border)'};border-radius:4px;color:${isHidden ? '#ff8a80' : 'var(--muted)'};font-size:0.71rem;padding:1px 6px;cursor:pointer;white-space:nowrap;font-family:'IBM Plex Mono',monospace;">
-          ${isHidden ? '👁 Visa' : '✕ Dölj'}
-        </button>`;
-      container.appendChild(div);
-      return;
-    }
-
-    // Has multiple teams? Show project row with expandable subteam list.
-    const multiTeam = teams.length > 1;
-
-    if (multiTeam) {
-      const expanded = expandedProjectGroups.has(p);
-
-      const projectRow = document.createElement('div');
-      projectRow.className = 'cb-item';
-      projectRow.innerHTML = `
-        <button type="button" class="project-group-toggle" onclick="event.stopPropagation();toggleProjectGroup('${p.replace(/'/g,"\\'")}')" title="${expanded ? 'Kollapsa subteam' : 'Expandera subteam'}">${expanded ? '▾' : '▸'}</button>
-        <span style="font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p}</span>`;
-      projectRow.onclick = () => toggleProjectGroup(p);
-      container.appendChild(projectRow);
-
-      if (!expanded) return;
-
-      const childrenWrap = document.createElement('div');
-      childrenWrap.className = 'project-group-children';
-
-      teams.forEach(team => {
-        const key = `${p}::${team}`;
-        const safeTeamKey = projectKeyToDomId(key);
-        const isChecked = selectedProjects.has(key);
-        const div = document.createElement('div');
-        div.className = `cb-item${isChecked ? ' checked' : ''}`;
-        div.id = `pcb-wrap-${safeTeamKey}`;
-        div.onclick = () => toggleProject(key);
-        div.innerHTML = `
-          <input type="checkbox" id="pcb-${safeTeamKey}" data-key="${key}" ${isChecked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleProject('${key.replace(/'/g,"\\'")}')"/>
-          <span style="font-size:0.84rem;padding-left:8px;color:var(--accent2)">↳ ${team}</span>`;
-        childrenWrap.appendChild(div);
-      });
-      container.appendChild(childrenWrap);
-    } else {
-      // Single team or no team info — show as plain project row
-      const isChecked = selectedProjects.has(p);
-      const div = document.createElement('div');
-      div.className = `cb-item${isChecked ? ' checked' : ''}`;
-      div.id = `pcb-wrap-${safeKey}`;
-      div.onclick = () => toggleProject(p);
-      div.innerHTML = `
-        <input type="checkbox" id="pcb-${safeKey}" data-key="${p}" ${isChecked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleProject('${p.replace(/'/g,"\\'")}')"/>
-        <span style="font-size:0.8rem">${p}</span>`;
-      container.appendChild(div);
-    }
-  });
+  container.innerHTML = view.renderFavoriteEditor({
+    favorite: fav,
+    favoriteKeys: new Set(uniqueStringList(fav.keys || [])),
+    visible: data.visibleProjectTeams(projectTeams, hiddenProjects, false),
+    hasProjects: projectTeams.length > 0,
+    expandedGroups: expandedProjectGroups,
+  }, escHtml);
 }
 
 function toggleProject(name) {
@@ -4933,22 +4617,10 @@ function selectAllProjects(checked) {
   if (projectPanelMode === 'favorites' && favoriteManageId) return;
 
   if (projectPanelMode === 'all') {
-    const projectTeams = window._projectTeams || (window._allProjects || []).map(p => ({ proj: p, teams: [] }));
-    const visible = manageProjectsMode
-      ? projectTeams
-      : projectTeams.filter(pt => !hiddenProjects.has(pt.proj));
-
-    visible.forEach(({ proj, teams }) => {
-      if (Array.isArray(teams) && teams.length > 1) {
-        teams.forEach(team => {
-          const key = `${proj}::${team}`;
-          if (checked) selectedProjects.add(key);
-          else selectedProjects.delete(key);
-        });
-      } else {
-        if (checked) selectedProjects.add(proj);
-        else selectedProjects.delete(proj);
-      }
+    const visible = DevOpsProjectFavoritesData.visibleProjectTeams(currentProjectTeams(), hiddenProjects, manageProjectsMode);
+    DevOpsProjectFavoritesData.selectAllKeys(visible).forEach(key => {
+      if (checked) selectedProjects.add(key);
+      else selectedProjects.delete(key);
     });
 
     renderProjectCheckboxes(window._allProjects || []);

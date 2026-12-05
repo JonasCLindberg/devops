@@ -87,6 +87,8 @@
         const analysisView = runAnalysisViewTests(appWindow.DevOpsAnalysisView);
         const epicAnalysisData = runEpicAnalysisDataTests(appWindow.DevOpsEpicAnalysisData);
         const epicAnalysisView = runEpicAnalysisViewTests(appWindow.DevOpsEpicAnalysisView, appWindow.DevOpsEpicAnalysisData, appWindow.escHtml);
+        const projectFavoritesData = runProjectFavoritesDataTests(appWindow.DevOpsProjectFavoritesData);
+        const projectPanelView = runProjectPanelViewTests(appWindow.DevOpsProjectPanelView, appWindow.escHtml);
         report = {
           domain,
           smoke,
@@ -160,6 +162,8 @@
           analysisView,
           epicAnalysisData,
           epicAnalysisView,
+          projectFavoritesData,
+          projectPanelView,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3312,6 +3316,95 @@
         html.includes('<li>1 blockerade eller pausade tickets behöver hanteras.</li>'),
         html.includes('Open features: 2. Open stories: 1. Open bugs: 1.'),
         empty.includes('<div class="epic-analysis-empty">Inga öppna typer</div>'),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runProjectFavoritesDataTests(data) {
+      const projectTeams = [
+        { proj: 'Alfa', teams: ['Team 1', 'Team 2'] },
+        { proj: 'Roadmap', teams: [] },
+        { proj: 'A.B (x)', teams: ['T'] },
+      ];
+      const allowed = data.selectionKeys(projectTeams);
+      const bs = String.fromCharCode(92);
+      const keys = value => JSON.stringify(data.coerceKeys(value, allowed));
+      const stored = data.parseStoredFavorites([
+        { id: 'f1', name: '  ', keys: [' A ', 'A', '', null], wiId: '12', wiProject: ' Roadmap ' },
+        { id: '', name: 'Utan id' },
+        null,
+      ]);
+      const checks = [
+        JSON.stringify(allowed) === JSON.stringify(['Alfa', 'Alfa::Team 1', 'Alfa::Team 2', 'Roadmap', 'A.B (x)', 'A.B (x)::T']),
+        JSON.stringify(data.projectTeamsOrFallback(null, ['X'])) === JSON.stringify([{ proj: 'X', teams: [] }]) && data.projectTeamsOrFallback(projectTeams, ['X']) === projectTeams,
+        JSON.stringify(data.visibleProjectTeams(projectTeams, new Set(['Roadmap']), false).map(pt => pt.proj)) === JSON.stringify(['Alfa', 'A.B (x)']),
+        data.visibleProjectTeams(projectTeams, new Set(['Roadmap']), true).length === 3,
+        JSON.stringify(data.selectAllKeys(projectTeams)) === JSON.stringify(['Alfa::Team 1', 'Alfa::Team 2', 'Roadmap', 'A.B (x)']),
+        keys(['Alfa', ' Roadmap ', 'Alfa']) === JSON.stringify(['Alfa', 'Roadmap']),
+        keys('{"keys":["Alfa::Team 1","Roadmap"]}') === JSON.stringify(['Alfa::Team 1', 'Roadmap']),
+        keys(JSON.stringify(JSON.stringify({ keys: ['Alfa::Team 2'] }))) === JSON.stringify(['Alfa::Team 2']),
+        keys('{&quot;keys&quot;:[&quot;Roadmap&quot;]}') === JSON.stringify(['Roadmap']),
+        keys({ proj: 'Alfa', team: 'Team 1' }) === JSON.stringify(['Alfa::Team 1']) && keys({ project: 'Roadmap' }) === JSON.stringify(['Roadmap']),
+        keys({ Alfa: true, Roadmap: 1, Nej: false, X: '1' }) === JSON.stringify(['Alfa', 'Roadmap', 'X']),
+        keys({ nested: { deeper: ['Alfa', { proj: 'Roadmap' }] } }) === JSON.stringify(['Alfa', 'Roadmap']),
+        keys('Okänd, Annan; Tredje') === JSON.stringify(['Okänd', 'Annan', 'Tredje']),
+        keys('[' + bs + '"Okänd' + bs + '"]') === JSON.stringify(['Okänd']),
+        keys('Alfa::Team 1x') === JSON.stringify(['Alfa::Team 1x']) && keys('A.B (x)::T och Alfa') === JSON.stringify(['A.B (x)::T', 'Alfa']),
+        keys(null) === '[]' && keys('""') === '[]' && keys('{}') === '[]',
+        JSON.stringify(data.normalizeKeys(['Alfa', 'Okänd'], allowed)) === JSON.stringify(['Alfa']),
+        data.keysToField(['Roadmap', 'Roadmap'], allowed) === '{"keys":["Roadmap"]}',
+        JSON.stringify(data.activeSelectionKeys(['Okänd', '{x'], allowed)) === JSON.stringify(['Okänd']) && JSON.stringify(data.activeSelectionKeys(['Alfa', 'Okänd'], allowed)) === JSON.stringify(['Alfa']),
+        stored.length === 1 && stored[0].name === 'Namnlost team' && JSON.stringify(stored[0].keys) === JSON.stringify(['A']) && stored[0].wiId === 12 && stored[0].wiProject === 'Roadmap',
+        JSON.stringify(data.parseStoredFavorites({})) === '[]',
+        data.defaultStorageProject(['A', 'Roadmap'], 'A') === 'A' && data.defaultStorageProject(['A', 'Roadmap'], 'Z') === 'Roadmap' && data.defaultStorageProject(['A'], '') === 'A' && data.defaultStorageProject(null, 'A') === '',
+        data.isTeamdefUnavailableError('VS402323: fel', 'Teamref') && data.isTeamdefUnavailableError(new Error('Work item type TEAMREF does not exist'), 'Teamref') && !data.isTeamdefUnavailableError(null, 'Teamref'),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runProjectPanelViewTests(view, escHtml) {
+      const visible = [
+        { proj: 'Alfa', teams: ['Team 1', "O'Neil"] },
+        { proj: 'Solo', teams: ['Only'] },
+        { proj: 'Gamma', teams: [] },
+      ];
+      const list = view.renderProjectList({
+        visible,
+        manageMode: false,
+        hiddenProjects: new Set(),
+        selectedProjects: new Set(['Alfa::Team 1', 'Gamma']),
+        expandedGroups: new Set(['Alfa']),
+      });
+      const collapsed = view.renderProjectList({ visible, manageMode: false, hiddenProjects: new Set(), selectedProjects: new Set(), expandedGroups: new Set() });
+      const manage = view.renderProjectList({ visible, manageMode: true, hiddenProjects: new Set(['Solo']), selectedProjects: new Set(), expandedGroups: new Set() });
+      const favorites = [{ id: "f'1", name: 'Mitt <team>', wiProject: '' }, { id: 'f2', name: 'Andra', wiProject: 'Roadmap' }];
+      const favList = view.renderFavoriteList({ favorites, activeFavoriteId: 'f2', favoriteSettingsId: "f'1" }, escHtml);
+      const editor = view.renderFavoriteEditor({
+        favorite: favorites[1],
+        favoriteKeys: new Set(['Alfa']),
+        visible,
+        hasProjects: true,
+        expandedGroups: new Set(['Alfa']),
+      }, escHtml);
+      const editorEmpty = view.renderFavoriteEditor({ favorite: favorites[1], favoriteKeys: new Set(), visible: [], hasProjects: false, expandedGroups: new Set() }, escHtml);
+      const checks = [
+        view.projectKeyToDomId('A B::C') === 'A_20B_3A_3AC',
+        list.includes('id="pcb-wrap-Alfa_3A_3ATeam_201"') && list.includes('class="cb-item checked" id="pcb-wrap-Alfa_3A_3ATeam_201"'),
+        list.includes("onchange=\"toggleProject('Alfa::O\\'Neil')\"") && list.includes('↳ O\'Neil'),
+        list.includes('<div class="project-group-children">') && list.includes('▾'),
+        list.includes('class="cb-item checked" id="pcb-wrap-Gamma"') && list.includes('class="cb-item" id="pcb-wrap-Solo"'),
+        !collapsed.includes('project-group-children') && collapsed.includes('▸') && collapsed.includes("onclick=\"toggleProjectGroup('Alfa')\""),
+        manage.includes('👁 Visa') && manage.includes('✕ Dölj') && manage.includes("toggleProjectHidden('Solo')"),
+        view.renderProjectList({ visible: [], manageMode: false }).includes('Alla projekt är dolda') && view.renderProjectList({ visible: [], manageMode: true }).includes('Inga projekt.'),
+        favList.includes('Mitt &lt;team&gt;') && favList.includes('Projekt: Okant') && favList.includes('favorite-list-name active">Andra'),
+        favList.includes("renameFavorite('f\\'1')") && (favList.match(/favorite-settings-menu/g) || []).length === 1,
+        view.renderFavoriteList({ favorites: [] }, escHtml).includes('Inga Team.'),
+        editor.includes('Redigerar team: <strong style="color:var(--accent2)">Andra</strong>') && editor.includes('Team i Alfa'),
+        editor.includes("toggleFavoriteEntry('Alfa::Team 1', 'f2')") && editor.includes('class="cb-item checked" id="pcb-wrap-Alfa_3A_3ATeam_201"'),
+        editor.includes('class="cb-item" id="pcb-wrap-Solo"'),
+        editorEmpty.includes('Ladda projekt först'),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
