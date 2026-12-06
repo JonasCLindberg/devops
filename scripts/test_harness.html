@@ -15,6 +15,7 @@
       let report;
       try {
         const appWindow = appFrame.contentWindow;
+        await loadAppSelfTests(appWindow);
         const domain = appWindow.runPhase6DomainTests();
         const smoke = await appWindow.runStep7UiSmokeTests();
         const domainModule = runDomainModuleTests(appWindow.DevOpsDomain);
@@ -189,6 +190,17 @@
       output.textContent = JSON.stringify(report);
       document.body.replaceChildren(output);
     };
+    // The in-app self-tests are not part of the app bundle; inject them into the app frame.
+    function loadAppSelfTests(appWindow) {
+      return new Promise((resolve, reject) => {
+        const script = appWindow.document.createElement('script');
+        script.src = 'scripts/app-self-tests.js';
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('Kunde inte ladda scripts/app-self-tests.js'));
+        appWindow.document.body.appendChild(script);
+      });
+    }
+
     appFrame.addEventListener('load', handleAppLoad);
     appFrame.src = '../bdo-devops-gui.html';
 
@@ -2581,7 +2593,37 @@
         burndownData.totalValue(results, 'tickets', () => 99) === 2,
         burndownData.totalValue(results, 'estimates', item => item.fields['Microsoft.VSTS.Scheduling.OriginalEstimate']) === 7,
         burndownData.buildWorkSeries(results, end, start, 'estimates', helpers).length === 0,
+        ...dailyBurnChecks(),
       ];
+
+      function dailyBurnChecks() {
+        const rowHelpers = {
+          ...helpers,
+          dateKey: date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+          isNotStartedState: state => String(state || '').toLowerCase() === 'new' ? 'new' : '',
+        };
+        const day = (n, h = 12) => new Date(2026, 0, n, h).toISOString();
+        const burnResults = [
+          ...results,
+          { item: { id: 3, fields: { 'System.Title': 'Samma dag', 'System.State': 'Completed', 'Microsoft.VSTS.Scheduling.OriginalEstimate': 4 } }, revisions: [
+            { revisedDate: day(2, 9), fields: { 'System.State': 'New', 'Microsoft.VSTS.Scheduling.RemainingWork': 4 } },
+            { revisedDate: day(2, 15), fields: { 'System.State': 'Completed' } },
+          ] },
+          { item: { id: 4, fields: { 'System.Title': 'Omestimerad', 'System.State': 'New', 'Microsoft.VSTS.Scheduling.OriginalEstimate': 8 } }, revisions: [
+            { revisedDate: day(1), fields: { 'System.State': 'New', 'Microsoft.VSTS.Scheduling.RemainingWork': 8 } },
+            { revisedDate: day(2), fields: { 'Microsoft.VSTS.Scheduling.RemainingWork': { newValue: '3' } } },
+          ] },
+        ];
+        const series = burndownData.buildWorkSeriesWithDeltas(burnResults, start, end, 'estimates', helpers);
+        const rows = burndownData.dailyBurnRows(burnResults, series.series, series.deltas, 'estimates', rowHelpers);
+        return [
+          rows.length === 3 && rows.every(row => typeof row.dayKey === 'string' && Array.isArray(row.contributors)),
+          rows.map(row => row.grossBurn).join(',') === '0,6,3',
+          rows[1].contributors.map(c => `${c.itemId}:${c.burn}`).join(',') === '3:4,1:2',
+          !rows.some(row => row.contributors.some(c => c.itemId === 4)),
+          burndownData.dailyBurnRows(burnResults, [], [], 'estimates', rowHelpers).length === 0,
+        ];
+      }
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
     }

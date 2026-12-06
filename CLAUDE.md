@@ -45,6 +45,8 @@ python3 scripts/run_tests.py
 - `run_tests.py` har storleksgränser för huvudfilen (`MASTER_MAX_LINES`, `MASTER_MAX_BYTES`). Sänk dem
   när filen krympt så att koden inte växer tillbaka.
 - Kör även `git diff --check` före incheckning.
+- `scripts/app-self-tests.js` (`runPhase6DomainTests`, `runStep7UiSmokeTests`) laddas inte av appen. Harnessen
+  lägger in filen i app-ramen, där den delar appens globala scope. Lägg aldrig testkod i `bdo-devops-gui.html`.
 
 ## Förhandsvisning
 
@@ -55,6 +57,9 @@ Testharnessen kan också öppnas på `http://localhost:8765/scripts/test_harness
 en ändring. Ladda med en ny query-parameter (t.ex. `?v=2`) och kontrollera att de nya `<script>`-taggarna finns.
 
 Appen sparar PAT och inställningar i `localStorage`. Läs eller ändra inte användarens PAT.
+
+Sprintens felsökningsloggning är avstängd som standard. Slå på den med
+`localStorage.setItem('devops_sprint_debug', '1')` och ladda om (loggen hamnar i konsolen och `window.sprintDebugLog`).
 
 ## Konventioner
 
