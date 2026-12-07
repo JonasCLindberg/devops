@@ -101,6 +101,7 @@
         const kanbanMovePlan = runKanbanMovePlanTests(appWindow.DevOpsKanbanMovePlan);
         const sprintIterations = runSprintIterationsTests(appWindow.DevOpsSprintIterations);
         const sprintBoardChrome = runSprintBoardChromeTests(appWindow.DevOpsSprintBoardChrome, appWindow.DevOpsSprintIterations, appWindow.escHtml);
+        const sprintMovePlan = runSprintMovePlanTests(appWindow.DevOpsSprintMovePlan);
         report = {
           domain,
           smoke,
@@ -187,6 +188,7 @@
           kanbanMovePlan,
           sprintIterations,
           sprintBoardChrome,
+          sprintMovePlan,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3915,6 +3917,44 @@
         iterations.normalizeStartToWeekday('2026-01-03') === '2026-01-05' && iterations.normalizeStartToWeekday('2026-01-04') === '2026-01-05' && iterations.normalizeStartToWeekday('2026-01-07') === '2026-01-07' && iterations.normalizeStartToWeekday('bad') === 'bad',
         JSON.stringify(iterations.predictNextSprintDates('2026-01-05T00:00:00', '2026-01-16T00:00:00')) === JSON.stringify({ startDate: '2026-01-19', finishDate: '2026-01-30' }),
         JSON.stringify(iterations.predictNextSprintDates('', '2026-01-16')) === JSON.stringify({ startDate: '', finishDate: '' }),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runSprintMovePlanTests(plan) {
+      const goal = (id, iter, rank, project = 'Alfa') => ({ id, fields: { 'System.TeamProject': project, 'Microsoft.VSTS.Common.StackRank': rank, ...(iter == null ? {} : { 'System.IterationPath': iter }) } });
+      const identity = path => String(path).toLowerCase().replace(/\\iteration\\/, '\\');
+      const helpers = {
+        columnMeta: path => ({ 'Beta\\S1': { project: 'Beta' } })[path] || {},
+        isBacklogPathKey: path => path.startsWith('__backlog__'),
+        pathIdentity: identity,
+        isIterationLikePath: path => path.includes('\\'),
+        getProject: (item, fallback) => item.fields['System.TeamProject'] || fallback,
+      };
+      const goals = [goal(1, 'Alfa\\S1', 2000), goal(2, 'Alfa\\Iteration\\S1', 1000), goal(3, 'Alfa\\S1', undefined), goal(4, null, 500), goal(5, 'Alfa', 700), goal(6, null, 100, 'Beta'), goal(7, 'Alfa\\S2', 1000)];
+      const ids = list => list.map(g => g.id).join(',');
+      const sprintTarget = plan.moveTarget('Alfa\\S1', 'Alfa', helpers);
+      const backlogTarget = plan.moveTarget('__backlog__::Alfa', 'Alfa', helpers);
+      const crossTarget = plan.moveTarget(' Beta\\S1 ', 'Alfa', helpers);
+      const tight = plan.rankAtPosition([goal(10, 'x', 1000), goal(11, 'x', 1000)], 11);
+      const live = plan.liveFallbackCandidates(['A\\S2', 'a\\s2 ', 'A\\Other\\S2', 'A\\S3'], 'A\\S2');
+      const checks = [
+        plan.rankValue(goal(1, '', '1500')) === 1500 && plan.rankValue(goal(1, '', undefined)) === null && plan.rankValue(null) === null,
+        ids([goal(3, '', undefined), goal(2, '', 5), goal(1, '', undefined), goal(4, '', 1)].sort(plan.sortByRank)) === '4,2,1,3',
+        plan.computeNewRank(1000, 2000) === 1500 && plan.computeNewRank(2000, 1000) === 2000.1 && plan.computeNewRank(null, 500) === -500 && plan.computeNewRank(null, null) === 1000,
+        plan.rankNeedsRebalance(1000, 1000, 1000.1) && plan.rankNeedsRebalance(1000, 1000.0000001, 1000.00000005) && !plan.rankNeedsRebalance(1000, 2000, 1500) && plan.rankNeedsRebalance(null, null, NaN),
+        sprintTarget.normalizedPath === 'Alfa\\S1' && sprintTarget.targetProject === 'Alfa' && !sprintTarget.crossProject && sprintTarget.identity === 'alfa\\s1',
+        backlogTarget.normalizedPath === '' && backlogTarget.identity === '' && plan.moveTarget('__unscheduled__', 'Alfa', helpers).normalizedPath === '',
+        crossTarget.rawPath === 'Beta\\S1' && crossTarget.targetProject === 'Beta' && crossTarget.crossProject,
+        ids(plan.goalsInTarget(goals, 1, sprintTarget, helpers)) === '2,3' && ids(plan.goalsInTarget(goals, 99, backlogTarget, helpers)) === '4,5' && ids(plan.goalsInTarget(goals, 99, plan.moveTarget('__backlog__', '', helpers), helpers)) === '6,4,5',
+        ids(plan.goalsInIteration(goals, 'Alfa\\S1', identity)) === '2,1,3' && ids(plan.goalsInIteration(goals, '', identity)) === '6,4',
+        plan.rankAtPosition([goal(10, 'x', 1000), goal(11, 'x', 2000)], 11).newRank === 1500 && plan.rankAtPosition([goal(10, 'x', 1000)], null).newRank === 2000 && plan.rankAtPosition([], 5).newRank === 1000,
+        tight.needsRebalance && tight.prevRank === 1000 && tight.nextRank === 1000,
+        JSON.stringify(plan.rebalancePlan([goal(1, '', 1000), goal(2, '', 1500), goal(3, '', undefined)]).map(r => [r.item.id, r.rank])) === '[[2,2000],[3,3000]]',
+        JSON.stringify(live.unique) === JSON.stringify(['A\\S2', 'a\\s2', 'A\\Other\\S2']) && live.live.length === 5,
+        plan.rootIterationPath('', 'Alfa\\S1') === 'Alfa' && plan.rootIterationPath('Beta', 'Alfa\\S1') === 'Beta',
+        JSON.stringify(plan.rankOp(1500)) === '{"op":"add","path":"/fields/Microsoft.VSTS.Common.StackRank","value":1500}',
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };

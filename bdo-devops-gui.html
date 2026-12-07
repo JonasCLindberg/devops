@@ -82,6 +82,7 @@
 <script src="scripts/kanban-move-plan.js"></script>
 <script src="scripts/sprint-iterations.js"></script>
 <script src="scripts/views/sprint-board-chrome.js"></script>
+<script src="scripts/sprint-move-plan.js"></script>
 <script src="scripts/views/tshirt-tables.js"></script>
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
@@ -5855,64 +5856,30 @@ function sprintFilterIterationCatalogByScope() {
 // sprintRebalanceIterationRanks: resets ranks to 1000, 2000, ... for one path.
 // sprintSaveMoveAndRank: orchestrates move + rank in one atomic PATCH sequence.
 function sprintRankValue(item) {
-  if (!item) return null;
-  const n = Number(item.fields['Microsoft.VSTS.Common.StackRank']);
-  return Number.isFinite(n) ? n : null;
+  return DevOpsSprintMovePlan.rankValue(item);
 }
 
 function sprintSortByRank(a, b) {
-  const ra = sprintRankValue(a);
-  const rb = sprintRankValue(b);
-  if (ra == null && rb == null) return (a.id || 0) - (b.id || 0);
-  if (ra == null) return 1;
-  if (rb == null) return -1;
-  return ra - rb;
+  return DevOpsSprintMovePlan.sortByRank(a, b);
 }
 
 function sprintComputeNewRank(prevRank, nextRank) {
-  if (prevRank != null && nextRank != null) {
-    if (nextRank <= prevRank) return prevRank + 0.1;
-    return prevRank + (nextRank - prevRank) / 2;
-  }
-  if (prevRank != null) return prevRank + 1000;
-  if (nextRank != null) return nextRank - 1000;
-  return 1000;
+  return DevOpsSprintMovePlan.computeNewRank(prevRank, nextRank);
 }
 
 function sprintRankNeedsRebalance(prevRank, nextRank, newRank) {
-  const rankGapTooSmall = (prevRank != null && nextRank != null && Math.abs(nextRank - prevRank) < 0.000001);
-  const rankTooClose = (prevRank != null && Math.abs(newRank - prevRank) < 0.000001)
-    || (nextRank != null && Math.abs(nextRank - newRank) < 0.000001)
-    || !Number.isFinite(newRank);
-  return rankGapTooSmall || rankTooClose;
+  return DevOpsSprintMovePlan.rankNeedsRebalance(prevRank, nextRank, newRank);
 }
 
 async function sprintRebalanceIterationRanks(pathKey) {
-  const normalizedPath = String(pathKey || '').trim();
-  const targetIdentity = normalizedPath ? sprintPathIdentity(normalizedPath) : '';
-  const items = allItems
-    .filter(i => sprintGoalType(i))
-    .filter(i => {
-      const p = String(i.fields['System.IterationPath'] || '').trim();
-      if (!targetIdentity) return !p;
-      return p && sprintPathIdentity(p) === targetIdentity;
-    })
-    .sort(sprintSortByRank);
-
-  for (let idx = 0; idx < items.length; idx++) {
-    const it = items[idx];
-    const desiredRank = (idx + 1) * 1000;
-    const currentRank = sprintRankValue(it);
-    if (currentRank != null && Math.abs(currentRank - desiredRank) < 0.000001) continue;
-
-    const res = await witPatch(it.id, [
-      { op: 'add', path: '/fields/Microsoft.VSTS.Common.StackRank', value: desiredRank }
-    ]);
+  const goals = DevOpsSprintMovePlan.goalsInIteration(allItems.filter(sprintGoalType), pathKey, sprintPathIdentity);
+  for (const { item, rank } of DevOpsSprintMovePlan.rebalancePlan(goals)) {
+    const res = await witPatch(item.id, [DevOpsSprintMovePlan.rankOp(rank)]);
     if (!res.ok) {
       const errText = await res.text();
       throw new Error(`Kunde inte balansera rank: HTTP ${res.status}: ${errText}`);
     }
-    it.fields['Microsoft.VSTS.Common.StackRank'] = desiredRank;
+    item.fields[DevOpsSprintMovePlan.STACK_RANK] = rank;
   }
 }
 
@@ -5922,67 +5889,24 @@ async function sprintSaveMoveAndRank(itemId, targetPath, beforeItemId = null) {
 
   const project = workItemProject(item, '');
   const currentPath = (item.fields['System.IterationPath'] || '').trim();
-  const rawTargetPath = String(targetPath || '').trim();
-  const targetMetaRaw = sprintColumnMetaForPath(rawTargetPath);
-  const targetProject = String(
-    targetMetaRaw?.project
-      || (rawTargetPath && !rawTargetPath.startsWith('__') ? rawTargetPath.split('\\')[0] : '')
-      || project
-      || ''
-  ).trim();
-  const isBacklogTarget = rawTargetPath === '__unscheduled__' || sprintIsBacklogPathKey(rawTargetPath);
-  const normalizedTargetPath = isBacklogTarget ? '' : rawTargetPath;
-  const targetIdentity = normalizedTargetPath ? sprintPathIdentity(normalizedTargetPath) : '';
+  const target = DevOpsSprintMovePlan.moveTarget(targetPath, project, {
+    columnMeta: sprintColumnMetaForPath,
+    isBacklogPathKey: sprintIsBacklogPathKey,
+    pathIdentity: sprintPathIdentity,
+  });
+  const { rawPath: rawTargetPath, targetProject, normalizedPath: normalizedTargetPath, identity: targetIdentity, crossProject } = target;
   const currentIdentity = currentPath ? sprintPathIdentity(currentPath) : '';
-  const crossProject = !!targetProject && targetProject !== project;
+  const rankAtDrop = () => DevOpsSprintMovePlan.rankAtPosition(DevOpsSprintMovePlan.goalsInTarget(allItems.filter(sprintGoalType), itemId, target, {
+    isIterationLikePath: sprintIsIterationLikePath,
+    pathIdentity: sprintPathIdentity,
+    getProject: workItemProject,
+  }), beforeItemId);
 
-  const getTargetItems = () => allItems
-    .filter(i => sprintGoalType(i) && i.id !== itemId)
-    .filter(i => {
-      const itemProject = workItemProject(i, '');
-      const p = String(i.fields['System.IterationPath'] || '').trim();
-      if (!targetIdentity) {
-        const isBacklogItem = !p || !sprintIsIterationLikePath(p);
-        if (!isBacklogItem) return false;
-        if (!targetProject) return true;
-        return itemProject === targetProject;
-      }
-      return p && sprintPathIdentity(p) === targetIdentity;
-    })
-    .sort(sprintSortByRank);
-
-  let targetItems = getTargetItems();
-
-  let insertIndex = targetItems.length;
-  if (beforeItemId != null) {
-    const idx = targetItems.findIndex(i => i.id === beforeItemId);
-    if (idx >= 0) insertIndex = idx;
-  }
-
-  const prev = insertIndex > 0 ? targetItems[insertIndex - 1] : null;
-  const next = insertIndex < targetItems.length ? targetItems[insertIndex] : null;
-  let prevRank = sprintRankValue(prev);
-  let nextRank = sprintRankValue(next);
-  let newRank = sprintComputeNewRank(prevRank, nextRank);
-
+  let { newRank, needsRebalance } = rankAtDrop();
   // If rank space is too tight, rebalance once and recompute.
-  const rankGapTooSmall = (prevRank != null && nextRank != null && Math.abs(nextRank - prevRank) < 0.000001);
-  const rankTooClose = (prevRank != null && Math.abs(newRank - prevRank) < 0.000001)
-    || (nextRank != null && Math.abs(nextRank - newRank) < 0.000001)
-    || !Number.isFinite(newRank);
-  if (rankGapTooSmall || rankTooClose) {
+  if (needsRebalance) {
     await sprintRebalanceIterationRanks(normalizedTargetPath);
-    targetItems = getTargetItems();
-    insertIndex = targetItems.length;
-    if (beforeItemId != null) {
-      const idx = targetItems.findIndex(i => i.id === beforeItemId);
-      if (idx >= 0) insertIndex = idx;
-    }
-    const prevAfter = insertIndex > 0 ? targetItems[insertIndex - 1] : null;
-    const nextAfter = insertIndex < targetItems.length ? targetItems[insertIndex] : null;
-    prevRank = sprintRankValue(prevAfter);
-    nextRank = sprintRankValue(nextAfter);
-    newRank = sprintComputeNewRank(prevRank, nextRank);
+    ({ newRank } = rankAtDrop());
   }
 
   const isSameIteration = currentIdentity === targetIdentity;
@@ -5991,7 +5915,7 @@ async function sprintSaveMoveAndRank(itemId, targetPath, beforeItemId = null) {
   // Don't do anything if not actually changing
   if (isSameIteration && isSameRank) return;
 
-  const rankOp = { op: 'add', path: '/fields/Microsoft.VSTS.Common.StackRank', value: newRank };
+  const rankOp = DevOpsSprintMovePlan.rankOp(newRank);
 
   sprintDebug('move-start', {
     itemId,
@@ -6053,7 +5977,7 @@ async function sprintSaveMoveAndRank(itemId, targetPath, beforeItemId = null) {
 
         // Some Azure DevOps projects require System.IterationPath to be set (cannot remove).
         // In those cases, set it to the project root iteration path instead.
-        const rootIterationPath = String(project || currentPath.split('\\')[0] || '').trim();
+        const rootIterationPath = DevOpsSprintMovePlan.rootIterationPath(project, currentPath);
         if (rootIterationPath) {
           const rootRes = await witPatch(itemId, [
             { op: 'add', path: '/fields/System.IterationPath', value: rootIterationPath },
@@ -6140,11 +6064,7 @@ async function sprintSaveMoveAndRank(itemId, targetPath, beforeItemId = null) {
       // Last chance: if all candidate paths failed, retry using only live API paths.
       if (!appliedPath) {
         const apiPaths = await sprintProjectIterationPathsFromApi(project);
-        const targetLeaf = (normalizedTargetPath.split('\\').pop() || '').trim().toLowerCase();
-        const liveCandidates = [
-          ...apiPaths.filter(p => String(p || '').trim().toLowerCase() === normalizedTargetPath.toLowerCase()),
-          ...apiPaths.filter(p => (String(p || '').split('\\').pop() || '').trim().toLowerCase() === targetLeaf),
-        ];
+        const { live: liveCandidates, unique: uniqueLiveCandidates } = DevOpsSprintMovePlan.liveFallbackCandidates(apiPaths, normalizedTargetPath);
         sprintDebug('move-same-live-fallback-candidates', {
           itemId,
           project,
@@ -6153,7 +6073,7 @@ async function sprintSaveMoveAndRank(itemId, targetPath, beforeItemId = null) {
           liveCandidates,
         });
 
-        for (const cand of [...new Set(liveCandidates.map(x => String(x || '').trim()).filter(Boolean))]) {
+        for (const cand of uniqueLiveCandidates) {
           const res = await witPatch(itemId, [
             { op: 'add', path: '/fields/System.IterationPath', value: cand },
             rankOp,
