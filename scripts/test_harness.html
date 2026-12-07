@@ -109,6 +109,7 @@
         const boardDevOpsFlows = runBoardDevOpsFlowTests(appWindow.DevOpsBoardData);
         const backlogRows = runBacklogRowsTests(appWindow.DevOpsBacklogRows);
         const workItemModal = runWorkItemModalTests(appWindow.DevOpsWorkItemModal, appWindow.escHtml);
+        const workItemCreate = runWorkItemCreateTests(appWindow.DevOpsWorkItemModal, appWindow.escHtml);
         const referenceIntegrity = await runReferenceIntegrityTests(appWindow);
         report = {
           domain,
@@ -204,6 +205,7 @@
           boardDevOpsFlows,
           backlogRows,
           workItemModal,
+          workItemCreate,
           referenceIntegrity,
         };
       } catch (error) {
@@ -4298,6 +4300,27 @@
         updated.fields['Custom.Tshirt'] === null && updated.fields['Microsoft.VSTS.Scheduling.Effort'] === 2.5 && updated.fields['System.Title'] === 'Ny',
         modal.collectEdits(items[0], read({ wiEditEffort: 'x' }), { items, textToHtml: t => t }).error.startsWith('Effort') && modal.collectEdits(items[2], read({ wiEditParent: 'nej' }), { items, textToHtml: t => t }).error.startsWith('Parent'),
         modal.patchOps(items[2], [{ field: 'System.AssignedTo', value: 'anna@x' }, { field: 'System.Parent', value: '2' }]).length === 1 && modal.patchOps(items[2], [{ field: 'System.Parent', value: '2' }])[0].value === 2,
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runWorkItemCreateTests(modal, escHtml) {
+      const getProject = (item, fb) => item.fields['System.TeamProject'] || fb;
+      const items = [{ fields: { 'System.TeamProject': 'Gamma' } }, { fields: { 'System.TeamProject': 'Alfa' } }, { fields: {} }];
+      const choices = modal.epicProjectChoices('', new Set(['Beta::Team', ' Alfa ', '', 'Beta']), items, getProject);
+      const hinted = modal.epicProjectChoices(' Delta ', new Set(), items, getProject);
+      const form = modal.renderCreateChildForm(7, 'Feature <x>', escHtml);
+      const checks = [
+        modal.childTypeFor('Epic') === 'Feature' && modal.childTypeFor('Feature') === 'User Story' && modal.childTypeFor('User Story') === 'Task' && modal.childTypeFor('') === 'Task',
+        modal.shouldRetryChildAsStory('Epic', 'Feature', 'x Feature does not exist y') && !modal.shouldRetryChildAsStory('Epic', 'User Story', 'Feature does not exist') && !modal.shouldRetryChildAsStory('Epic', 'Feature', 'other') && !modal.shouldRetryChildAsStory('Feature', 'Feature', 'Feature does not exist'),
+        JSON.stringify(modal.createChildPatch('T', 'u')) === '[{"op":"add","path":"/fields/System.Title","value":"T"},{"op":"add","path":"/relations/-","value":{"rel":"System.LinkTypes.Hierarchy-Reverse","url":"u"}}]',
+        form.includes('Parent: Feature &lt;x&gt; → Child: Task') && form.includes('onclick="saveCreateChild(7)"') && form.includes('id="childNameInput"'),
+        modal.renderCreateChildForm(1, 'Epic', escHtml).includes('Child: Feature'),
+        JSON.stringify(choices.candidates) === '["Beta","Alfa","Gamma"]' && choices.current === 'Beta',
+        JSON.stringify(hinted.candidates) === '["Delta","Gamma","Alfa"]' && hinted.current === 'Delta',
+        modal.epicProjectChoices('', new Set(), [], getProject).current === '' && modal.epicProjectChoices('', new Set(), items, getProject).current === 'Gamma',
+        JSON.stringify(modal.createEpicPatch('E', 'Alfa')) === '[{"op":"add","path":"/fields/System.Title","value":"E"},{"op":"add","path":"/fields/System.AreaPath","value":"Alfa"}]',
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };

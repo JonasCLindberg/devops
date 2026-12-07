@@ -643,26 +643,7 @@ function openLoopPageFromInput(inputId) {
 async function createEpicFromHierarchyList(projectHint = '') {
   const hint = String(projectHint || '').trim();
 
-  const selectedProjectNames = [...new Set(
-    [...(selectedProjects || new Set())]
-      .map(entry => String(entry || '').trim())
-      .filter(Boolean)
-      .map(entry => entry.includes('::') ? entry.split('::')[0] : entry)
-      .map(name => String(name || '').trim())
-      .filter(Boolean)
-  )];
-  const itemProjectNames = [...new Set(
-    (allItems || [])
-      .map(item => workItemProject(item, ''))
-      .map(name => String(name || '').trim())
-      .filter(Boolean)
-  )];
-  const projectCandidates = [...new Set([
-    ...(hint ? [hint] : []),
-    ...selectedProjectNames,
-    ...itemProjectNames,
-  ])];
-  const currentProject = hint || selectedProjectNames[0] || itemProjectNames[0] || '';
+  const { candidates: projectCandidates, current: currentProject } = DevOpsWorkItemModal.epicProjectChoices(hint, selectedProjects, allItems, workItemProject);
   const project = await chooseEpicProjectFromList(projectCandidates, currentProject);
   if (!project) return;
 
@@ -676,10 +657,7 @@ async function createEpicFromHierarchyList(projectHint = '') {
 
   try {
     const createUrl = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/workitems/$${encodeURIComponent(WI_TYPE_EPIC)}?api-version=7.1`;
-    const ops = [
-      { op: 'add', path: '/fields/System.Title', value: title },
-      { op: 'add', path: '/fields/System.AreaPath', value: project },
-    ];
+    const ops = DevOpsWorkItemModal.createEpicPatch(title, project);
     const res = await witCreate(createUrl, ops);
     if (!res.ok) {
       const err = await res.text();
@@ -733,21 +711,7 @@ function openCreateChildModal(parentItemId) {
   const project = workItemProject(parent, '');
   const parentType = parent.fields['System.WorkItemType'] || '';
   
-  document.getElementById('childBody').innerHTML = `
-    <div class="wi-modal-meta" style="margin-bottom:16px;">
-      <div class="wi-modal-row" style="display:block;">
-        <div class="wi-modal-label" style="margin-bottom:4px;">Namn på child issue</div>
-        <input class="wi-modal-input" id="childNameInput" placeholder="Ange titel..." style="width:100%;" />
-      </div>
-      <div class="wi-modal-row" style="margin-top:12px;display:block;">
-        <div style="font-size:0.78rem;color:var(--muted);">Parent: ${escHtml(parentType)} → Child: ${parentType === 'Epic' ? 'Feature' : (parentType === 'Feature' ? 'User Story' : 'Task')}</div>
-      </div>
-    </div>
-    <div class="wi-modal-actions">
-      <span class="wi-modal-save-status" id="childSaveStatus"></span>
-      <button class="wi-modal-save-btn" onclick="saveCreateChild(${parentItemId})">Skapa</button>
-    </div>
-  `;
+  document.getElementById('childBody').innerHTML = DevOpsWorkItemModal.renderCreateChildForm(parentItemId, parentType, escHtml);
   
   document.getElementById('childModal').classList.add('open');
   document.getElementById('childNameInput').focus();
@@ -776,34 +740,14 @@ async function saveCreateChild(parentItemId) {
     const project = workItemProject(parent, '');
     const parentType = parent.fields['System.WorkItemType'] || '';
     
-    // Determine child type based on parent type.
-    // Epic -> Feature (fallback User Story), Feature -> User Story, anything else -> Task.
-    let childType = '';
-    if (parentType === 'Epic') {
-      // Try Feature first, fall back to User Story for projects that don't have Feature
-      childType = 'Feature';
-    } else if (parentType === 'Feature') {
-      childType = 'User Story';
-    } else {
-      // For Story parents and everything else -> Task
-      childType = 'Task';
-    }
+    // Epic -> Feature (retried as User Story below), Feature -> User Story, anything else -> Task.
+    let childType = DevOpsWorkItemModal.childTypeFor(parentType);
     
     // URL format: /_apis/wit/workitems/$Feature or $Task
     const createUrl = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/workitems/$${childType}?api-version=7.1`;
     
     const parentWorkItemUrl = `https://dev.azure.com/${ORG}/_apis/wit/workItems/${parentItemId}`;
-    const ops = [
-      { op: 'add', path: '/fields/System.Title', value: childName },
-      {
-        op: 'add',
-        path: '/relations/-',
-        value: {
-          rel: 'System.LinkTypes.Hierarchy-Reverse',
-          url: parentWorkItemUrl,
-        },
-      },
-    ];
+    const ops = DevOpsWorkItemModal.createChildPatch(childName, parentWorkItemUrl);
     
     console.log('Creating child:', { createUrl, ops, project, parentType, childType });
     
@@ -813,7 +757,7 @@ async function saveCreateChild(parentItemId) {
       console.error('API error response:', errBody);
       
       // If Feature doesn't exist and parent is Epic, try User Story instead
-      if (parentType === 'Epic' && childType === 'Feature' && errBody.includes('Feature does not exist')) {
+      if (DevOpsWorkItemModal.shouldRetryChildAsStory(parentType, childType, errBody)) {
         console.log('Feature not available, trying User Story...');
         childType = 'User Story';
         const retryUrl = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/workitems/$${encodeURIComponent(childType)}?api-version=7.1`;

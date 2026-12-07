@@ -299,7 +299,74 @@
     });
   }
 
+  // ── Creating work items ──
+  // Child type created under a parent: Epic -> Feature, Feature -> User Story, anything else -> Task.
+  function childTypeFor(parentType) {
+    if (parentType === 'Epic') return 'Feature';
+    if (parentType === 'Feature') return 'User Story';
+    return 'Task';
+  }
+
+  // Projects without the Feature type reject it; an Epic's child is then created as a User Story.
+  function shouldRetryChildAsStory(parentType, childType, errorBody) {
+    return parentType === 'Epic' && childType === 'Feature' && String(errorBody || '').includes('Feature does not exist');
+  }
+
+  function createChildPatch(title, parentUrl) {
+    return [
+      { op: 'add', path: '/fields/System.Title', value: title },
+      { op: 'add', path: '/relations/-', value: { rel: 'System.LinkTypes.Hierarchy-Reverse', url: parentUrl } },
+    ];
+  }
+
+  function renderCreateChildForm(parentItemId, parentType, escHtml) {
+    return `
+    <div class="wi-modal-meta" style="margin-bottom:16px;">
+      <div class="wi-modal-row" style="display:block;">
+        <div class="wi-modal-label" style="margin-bottom:4px;">Namn på child issue</div>
+        <input class="wi-modal-input" id="childNameInput" placeholder="Ange titel..." style="width:100%;" />
+      </div>
+      <div class="wi-modal-row" style="margin-top:12px;display:block;">
+        <div style="font-size:0.78rem;color:var(--muted);">Parent: ${escHtml(parentType)} → Child: ${childTypeFor(parentType)}</div>
+      </div>
+    </div>
+    <div class="wi-modal-actions">
+      <span class="wi-modal-save-status" id="childSaveStatus"></span>
+      <button class="wi-modal-save-btn" onclick="saveCreateChild(${parentItemId})">Skapa</button>
+    </div>
+  `;
+  }
+
+  // Projects offered when creating an epic: the hint, the selected projects ("Project::Team" ->
+  // "Project"), then projects of loaded items. The default is the first of those.
+  function epicProjectChoices(hint, selectedProjects, items, getProject) {
+    const cleanHint = String(hint || '').trim();
+    const selected = [...new Set([...(selectedProjects || new Set())]
+      .map(entry => String(entry || '').trim())
+      .filter(Boolean)
+      .map(entry => (entry.includes('::') ? entry.split('::')[0] : entry).trim())
+      .filter(Boolean))];
+    const fromItems = [...new Set((items || []).map(item => String(getProject(item, '') || '').trim()).filter(Boolean))];
+    return {
+      candidates: [...new Set([...(cleanHint ? [cleanHint] : []), ...selected, ...fromItems])],
+      current: cleanHint || selected[0] || fromItems[0] || '',
+    };
+  }
+
+  function createEpicPatch(title, project) {
+    return [
+      { op: 'add', path: '/fields/System.Title', value: title },
+      { op: 'add', path: '/fields/System.AreaPath', value: project },
+    ];
+  }
+
   global.DevOpsWorkItemModal = Object.freeze({
+    childTypeFor,
+    shouldRetryChildAsStory,
+    createChildPatch,
+    renderCreateChildForm,
+    epicProjectChoices,
+    createEpicPatch,
     AFFARSOMRADE_OPTIONS,
     TSHIRT_OPTIONS,
     CUSTOM_TYP_OPTIONS,
