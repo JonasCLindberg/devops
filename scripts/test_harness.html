@@ -98,6 +98,7 @@
         const statusPdfExport = runStatusPdfExportTests(appWindow.DevOpsStatusPdfExport);
         const statusLanesView = runStatusLanesViewTests(appWindow.DevOpsStatusLanesView, appWindow.DevOpsStatusFlowData, appWindow.escHtml);
         const kanbanCardData = runKanbanCardDataTests(appWindow.DevOpsKanbanCardData);
+        const kanbanMovePlan = runKanbanMovePlanTests(appWindow.DevOpsKanbanMovePlan);
         report = {
           domain,
           smoke,
@@ -181,6 +182,7 @@
           statusPdfExport,
           statusLanesView,
           kanbanCardData,
+          kanbanMovePlan,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3809,6 +3811,34 @@
         JSON.stringify(data.moveStateInOrder(['A', 'B', 'C'], 'B', -1)) === JSON.stringify(['B', 'A', 'C']) && data.moveStateInOrder(['A', 'B'], 'A', -1) === null && data.moveStateInOrder(['A'], 'X', 1) === null && data.moveStateInOrder(['A', 'B'], 'A', 'x') === null,
         csvLines[0] === '﻿"ID","Namn","Description","State","Type","Parent link"',
         csvLines[1] === '"7","Säg ""hej""","A","New","Bug","https://dev.azure.com/Org/_workitems/edit/3"' && csvLines[2] === '"8","","","Active","Task",""',
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runKanbanMovePlanTests(plan) {
+      const item = (id, project, iter) => ({ id, fields: { 'System.TeamProject': project, ...(iter === undefined ? {} : { 'System.IterationPath': iter }) } });
+      const getProject = (it, fallback) => it.fields['System.TeamProject'] || fallback;
+      const ops = plan.dropOps('New', 'Active', 150);
+      const sameStateOps = plan.dropOps('Active', 'Active', NaN);
+      const retry = plan.stateRetryOps(ops);
+      const targets = [{ id: 10 }, { id: 11 }, { id: 12 }];
+      const ids = list => list.map(it => it && it.id);
+      const mismatch = plan.projectMismatchError([item(1, 'Alfa'), item(2, 'Beta'), item(3, 'Beta'), item(4, 'Beta'), item(5, 'Beta'), item(6, 'Beta')], 'Alfa', getProject);
+      const checks = [
+        JSON.stringify(plan.movingIds(2, new Set([1, 2]))) === '[1,2]' && JSON.stringify(plan.movingIds(3, new Set([1, 2]))) === '[3]',
+        JSON.stringify(plan.movingIds(null, new Set([1, 0, -2, 1]))) === '[1]' && plan.movingIds(0, new Set()).length === 0,
+        JSON.stringify(plan.uniquePaths(['A\\S1', ' A\\S1 ', '', null, 'A\\S2'])) === JSON.stringify(['A\\S1', 'A\\S2']),
+        plan.projectMismatchError([item(1, 'Alfa')], 'Alfa', getProject) === '',
+        mismatch.includes('Målsprinten ligger i Alfa') && mismatch.includes('#2 (Beta), #3 (Beta), #4 (Beta) +2 till.'),
+        plan.anyWithoutSprint([item(1, 'A', 'A\\S1'), item(2, 'A', '')], () => false) && plan.anyWithoutSprint([item(1, 'A', 'A')], path => path === 'A') && !plan.anyWithoutSprint([item(1, 'A', 'A\\S1')], () => false),
+        JSON.stringify(plan.iterationPatchVariants('P\\S', true).map(op => op.op)) === '["replace","add"]' && JSON.stringify(plan.iterationPatchVariants('P\\S', false).map(op => op.op)) === '["add","replace"]',
+        plan.iterationPatchVariants('P\\S', true).every(op => op.path === '/fields/System.IterationPath' && op.value === 'P\\S'),
+        JSON.stringify(ids(Object.values(plan.dropNeighbours(targets, 11)))) === '[10,11]' && JSON.stringify(ids(Object.values(plan.dropNeighbours(targets, null)))) === '[12,null]',
+        JSON.stringify(ids(Object.values(plan.dropNeighbours(targets, 99)))) === '[12,null]' && JSON.stringify(ids(Object.values(plan.dropNeighbours(targets, 10)))) === '[null,10]' && plan.dropNeighbours([], 1).prev === null,
+        ops.length === 2 && ops[0].op === 'replace' && ops[0].value === 'Active' && ops[1].path === '/fields/Microsoft.VSTS.Common.StackRank' && ops[1].value === 150,
+        sameStateOps.length === 0 && plan.stateRetryOps(sameStateOps) === null && plan.stateRetryOps([{ op: 'add', path: '/fields/Microsoft.VSTS.Common.StackRank', value: 1 }]) === null,
+        retry[0].op === 'add' && retry[0].path === '/fields/System.State' && retry[1] === ops[1] && ops[0].op === 'replace',
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };

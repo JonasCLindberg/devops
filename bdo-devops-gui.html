@@ -79,6 +79,7 @@
 <script src="scripts/status-pdf-export.js"></script>
 <script src="scripts/views/status-lanes-view.js"></script>
 <script src="scripts/kanban-card-data.js"></script>
+<script src="scripts/kanban-move-plan.js"></script>
 <script src="scripts/views/tshirt-tables.js"></script>
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
@@ -14779,16 +14780,13 @@ async function kanbanMoveSelectedCardsToSprint(targetPath) {
   const targetCandidates = kanbanIsNoSprintPath(pathValue)
     ? [pathValue]
     : await sprintIterationPatchCandidatesValidated(targetProject, pathValue);
-  const uniqueTargetCandidates = [...new Set(targetCandidates.map(path => String(path || '').trim()).filter(Boolean))];
+  const uniqueTargetCandidates = DevOpsKanbanMovePlan.uniquePaths(targetCandidates);
   if (!uniqueTargetCandidates.length) {
     throw new Error(`Ingen giltig iterationspath hittades i projektet ${targetProject}.`);
   }
   const selectedSprintIdentities = kanbanSelectedSprintIdentitySet();
   const destinationAlreadySelected = uniqueTargetCandidates.some(candidate => selectedSprintIdentities.has(kanbanSprintIdentity(candidate, targetProject)));
-  const selectedIds = (draggedId > 0 && selectedCardIdsSnapshot.has(draggedId))
-    ? [...selectedCardIdsSnapshot]
-    : (draggedId > 0 ? [draggedId] : [...selectedCardIdsSnapshot]);
-  const ids = [...new Set(selectedIds.filter(id => Number(id) > 0))];
+  const ids = DevOpsKanbanMovePlan.movingIds(draggedId, selectedCardIdsSnapshot);
   if (!ids.length) {
     throw new Error('Ingen vald ticket hittades att flytta till sprinten.');
   }
@@ -14801,20 +14799,9 @@ async function kanbanMoveSelectedCardsToSprint(targetPath) {
   if (!items.length) {
     throw new Error('Vald ticket kunde inte läsas in eller får inte flyttas i Kanban.');
   }
-  const sourceIncludesNoSprint = items.some(item => {
-    const currentPath = String(item.fields?.['System.IterationPath'] || '').trim();
-    return !currentPath || kanbanIsNoSprintPath(currentPath);
-  });
-
-  const incompatible = items.filter(item => String(workItemProject(item, '') || '').trim() !== targetProject);
-  if (incompatible.length) {
-    const sample = incompatible
-      .slice(0, 3)
-      .map(item => `#${item.id} (${workItemProject(item, 'Okant')})`)
-      .join(', ');
-    const extra = incompatible.length > 3 ? ` +${incompatible.length - 3} till` : '';
-    throw new Error(`Kanban kan bara flytta tickets till sprintar i samma projekt. Målsprinten ligger i ${targetProject}, men följande tickets gör det inte: ${sample}${extra}.`);
-  }
+  const sourceIncludesNoSprint = DevOpsKanbanMovePlan.anyWithoutSprint(items, kanbanIsNoSprintPath);
+  const mismatchError = DevOpsKanbanMovePlan.projectMismatchError(items, targetProject, workItemProject);
+  if (mismatchError) throw new Error(mismatchError);
 
   let movedCount = 0;
   for (const item of items) {
@@ -14826,15 +14813,7 @@ async function kanbanMoveSelectedCardsToSprint(targetPath) {
     let patchReturnedPath = '';
     let lastErr = '';
     for (const candidate of uniqueTargetCandidates) {
-      const patchOps = hasIterationField
-        ? [
-            { op: 'replace', path: '/fields/System.IterationPath', value: candidate },
-            { op: 'add', path: '/fields/System.IterationPath', value: candidate },
-          ]
-        : [
-            { op: 'add', path: '/fields/System.IterationPath', value: candidate },
-            { op: 'replace', path: '/fields/System.IterationPath', value: candidate },
-          ];
+      const patchOps = DevOpsKanbanMovePlan.iterationPatchVariants(candidate, hasIterationField);
 
       for (const ops of patchOps) {
         const res = await witPatchByProjectItem(targetProject, item.id, [ops]);
@@ -14972,14 +14951,7 @@ async function kanbanApplyDrop(targetState, beforeItemId = null) {
     })
     .sort(kanbanSortByRank);
 
-  let insertIndex = targetItems.length;
-  if (beforeItemId != null) {
-    const idx = targetItems.findIndex(i => Number(i.id) === Number(beforeItemId));
-    if (idx >= 0) insertIndex = idx;
-  }
-
-  const prev = insertIndex > 0 ? targetItems[insertIndex - 1] : null;
-  const next = insertIndex < targetItems.length ? targetItems[insertIndex] : null;
+  const { prev, next } = DevOpsKanbanMovePlan.dropNeighbours(targetItems, beforeItemId);
   const prevRank = prev ? kanbanRankValue(prev) : null;
   const nextRank = next ? kanbanRankValue(next) : null;
   const movingOrder = [...document.querySelectorAll('.kanban-card[data-item-id]')]
@@ -14996,7 +14968,6 @@ async function kanbanApplyDrop(targetState, beforeItemId = null) {
 
   for (let index = 0; index < movingItems.length; index++) {
     const movingItem = movingItems[index];
-    const movingOps = [];
     const movingCurrentState = workItemState(movingItem);
     const staysInSameColumn = kanbanColumnState(movingCurrentState) === kanbanColumnState(stateValue);
     const resolvedStateValue = staysInSameColumn
@@ -15006,22 +14977,13 @@ async function kanbanApplyDrop(targetState, beforeItemId = null) {
       const typeName = workItemType(movingItem) || 'work item';
       throw new Error(`State ${stateValue} stöds inte för ${typeName} i projektet ${workItemProject(movingItem, 'okänt projekt')}.`);
     }
-    if (workItemState(movingItem) !== resolvedStateValue) {
-      movingOps.push({ op: 'replace', path: '/fields/System.State', value: resolvedStateValue });
-    }
     const rankValue = ranks[index];
-    if (Number.isFinite(rankValue)) {
-      movingOps.push({ op: 'add', path: '/fields/Microsoft.VSTS.Common.StackRank', value: rankValue });
-    }
+    const movingOps = DevOpsKanbanMovePlan.dropOps(workItemState(movingItem), resolvedStateValue, rankValue);
     if (!movingOps.length) continue;
 
     let res = await witPatch(movingItem.id, movingOps);
-    if (!res.ok && movingOps.some(op => op.path === '/fields/System.State' && op.op === 'replace')) {
-      const retryOps = movingOps.map(op => op.path === '/fields/System.State' && op.op === 'replace'
-        ? { ...op, op: 'add' }
-        : op);
-      res = await witPatch(movingItem.id, retryOps);
-    }
+    const retryOps = res.ok ? null : DevOpsKanbanMovePlan.stateRetryOps(movingOps);
+    if (retryOps) res = await witPatch(movingItem.id, retryOps);
     if (!res.ok) {
       const errText = await res.text();
       throw new Error(`HTTP ${res.status}: ${errText}`);
