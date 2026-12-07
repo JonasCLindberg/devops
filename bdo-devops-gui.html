@@ -84,6 +84,7 @@
 <script src="scripts/views/sprint-board-chrome.js"></script>
 <script src="scripts/sprint-move-plan.js"></script>
 <script src="scripts/sprint-goal-links.js"></script>
+<script src="scripts/board-model.js"></script>
 <script src="scripts/views/tshirt-tables.js"></script>
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
@@ -10059,11 +10060,7 @@ function boardSetStatus(text) {
 }
 
 function boardMapTypeToSpike(type) {
-  const t = String(type || '').trim().toLowerCase();
-  if (t === 'epic') return 'Epic';
-  if (t === 'feature') return 'Feature';
-  if (t === 'user story' || t === 'story') return 'Story';
-  return 'Task';
+  return DevOpsBoardModel.mapTypeToSpike(type);
 }
 
 function boardMapSpikeToAdoType(type) {
@@ -10287,425 +10284,111 @@ async function boardSaveNodeToDevOps(nodeId) {
   boardNativeRender(runtime);
 }
 
+// Board model and geometry live in scripts/board-model.js (DevOpsBoardModel); these wrappers take
+// the runtime (DOM refs + state) and pass its state on.
 function boardNativeDefaultState() {
-  return {
-    version: 1,
-    nodes: [],
-    panX: 0,
-    panY: 0,
-    zoom: 1,
-    idSeq: 1,
-    showXAxis: false,
-    showYAxis: false,
-    xMarkers: [],
-    yMarkers: [],
-    markerSeq: 1,
-    showTimeAxis: false,
-    timeStartDate: '',
-    timeEndDate: '',
-    timeWeekPx: 56,
-    timeMilestones: [],
-    treeLayout: false,
-    freeLayoutPositions: {},
-    selectedSprints: [],
-    boardJsonEditorVisible: false,
-  };
+  return DevOpsBoardModel.defaultState();
 }
 
 function boardNativeNormalizeState(model) {
-  const base = boardNativeDefaultState();
-  const src = (model && typeof model === 'object') ? model : base;
-  const nodes = Array.isArray(src.nodes) ? src.nodes : [];
-  const normalizedNodes = nodes.map((n, idx) => ({
-    id: Number.isFinite(Number(n.id)) ? Number(n.id) : (idx + 1),
-    title: String(n.title || 'Nytt objekt'),
-    type: boardMapTypeToSpike(n.type || 'Task'),
-    x: Number.isFinite(Number(n.x)) ? Number(n.x) : (40 + idx * 26),
-    y: Number.isFinite(Number(n.y)) ? Number(n.y) : (40 + idx * 20),
-    parentId: Number.isFinite(Number(n.parentId)) ? Number(n.parentId) : null,
-    collapsed: Boolean(n.collapsed),
-    sourceWorkItemId: Number.isFinite(Number(n.sourceWorkItemId)) ? Number(n.sourceWorkItemId) : null,
-    sprint: String(n.sprint || '').trim(),
-    timeStartDate: String(n.timeStartDate || '').trim(),
-    timeEndDate: String(n.timeEndDate || '').trim(),
-    boardWidth: Number.isFinite(Number(n.boardWidth)) ? Math.max(80, Number(n.boardWidth)) : 220,
-    sourceProject: String(n.sourceProject || '').trim(),
-    linkedParentWorkItemId: Number.isFinite(Number(n.linkedParentWorkItemId)) ? Number(n.linkedParentWorkItemId) : null,
-    savingToAdo: false,
-  }));
-  const maxId = normalizedNodes.reduce((m, n) => Math.max(m, Number(n.id) || 0), 0);
-  return {
-    version: 1,
-    nodes: normalizedNodes,
-    panX: Number.isFinite(Number(src.panX)) ? Number(src.panX) : 0,
-    panY: Number.isFinite(Number(src.panY)) ? Number(src.panY) : 0,
-    zoom: Number.isFinite(Number(src.zoom)) ? Math.max(0.4, Math.min(2.2, Number(src.zoom))) : 1,
-    idSeq: Math.max(Number(src.idSeq) || 1, maxId + 1),
-    showXAxis: Boolean(src.showXAxis || src.showTimeline),
-    showYAxis: Boolean(src.showYAxis),
-    xMarkers: Array.isArray(src.xMarkers) ? src.xMarkers.map((m, i) => ({
-      id: Number.isFinite(Number(m.id)) ? Number(m.id) : (i + 1),
-      x: Number.isFinite(Number(m.x)) ? Number(m.x) : 0,
-      label: String(m.label || 'X'),
-    })) : [],
-    yMarkers: Array.isArray(src.yMarkers) ? src.yMarkers.map((m, i) => ({
-      id: Number.isFinite(Number(m.id)) ? Number(m.id) : (i + 1000),
-      y: Number.isFinite(Number(m.y)) ? Number(m.y) : 0,
-      label: String(m.label || 'Y'),
-    })) : [],
-    markerSeq: Number.isFinite(Number(src.markerSeq)) ? Number(src.markerSeq) : 1,
-    showTimeAxis: Boolean(src.showTimeAxis),
-    timeStartDate: String(src.timeStartDate || src.timelineStartDate || '').trim(),
-    timeEndDate: String(src.timeEndDate || src.timelineEndDate || '').trim(),
-    timeWeekPx: boardNativeClampTimeWeekPx(src.timeWeekPx),
-    timeMilestones: Array.isArray(src.timeMilestones) ? src.timeMilestones.map((m, i) => ({
-      id: Number.isFinite(Number(m.id)) ? Number(m.id) : (i + 2000),
-      date: String(m.date || m.time || '').trim(),
-      label: String(m.label || m.text || 'Milstolpe'),
-    })) : [],
-    treeLayout: Boolean(src.treeLayout),
-    freeLayoutPositions: (src.freeLayoutPositions && typeof src.freeLayoutPositions === 'object') ? src.freeLayoutPositions : {},
-    selectedSprints: Array.isArray(src.selectedSprints) ? src.selectedSprints.map(s => String(s || '').trim()).filter(Boolean) : [],
-    boardJsonEditorVisible: Boolean(src.boardJsonEditorVisible),
-  };
+  return DevOpsBoardModel.normalizeState(model);
 }
 
 function boardNativeNextType(type) {
-  const order = ['Epic', 'Feature', 'Story', 'Task'];
-  const idx = order.indexOf(boardMapTypeToSpike(type));
-  if (idx < 0 || idx >= order.length - 1) return null;
-  return order[idx + 1];
+  return DevOpsBoardModel.nextType(type);
 }
 
 function boardNativeTypeIndex(type) {
-  const order = ['Epic', 'Feature', 'Story', 'Task'];
-  return order.indexOf(boardMapTypeToSpike(type));
+  return DevOpsBoardModel.typeIndex(type);
 }
 
 function boardNativeCanParent(runtime, parentNode, childNode) {
-  if (!parentNode || !childNode) return false;
-  if (parentNode.id === childNode.id) return false;
-  const parentIdx = boardNativeTypeIndex(parentNode.type);
-  const childIdx = boardNativeTypeIndex(childNode.type);
-  if (parentIdx < 0 || childIdx < 0 || parentIdx !== childIdx - 1) return false;
-  const descendants = boardNativeDescendants(runtime, childNode.id);
-  if (descendants.includes(parentNode.id)) return false;
-  return true;
+  return DevOpsBoardModel.canParent(runtime.state, parentNode, childNode);
 }
 
 function boardNativePortPoint(node, role) {
-  const width = Number.isFinite(Number(node.boardWidth)) ? Math.max(80, Number(node.boardWidth)) : 220;
-  return {
-    x: node.x + (width / 2),
-    y: role === 'parent' ? node.y : (node.y + 92),
-  };
+  return DevOpsBoardModel.portPoint(node, role);
 }
 
 function boardNativeFindLinkTarget(runtime, sourceNode, sourcePort, x, y) {
-  const visibleIds = boardNativeVisibleNodeIds(runtime);
-  const targetPort = sourcePort === 'child' ? 'parent' : 'child';
-  let best = null;
-  let bestDist = Infinity;
-  runtime.state.nodes.forEach(candidate => {
-    if (!visibleIds.has(candidate.id)) return;
-    if (candidate.id === sourceNode.id) return;
-    const valid = sourcePort === 'child'
-      ? boardNativeCanParent(runtime, sourceNode, candidate)
-      : boardNativeCanParent(runtime, candidate, sourceNode);
-    if (!valid) return;
-    const p = boardNativePortPoint(candidate, targetPort);
-    const dx = x - p.x;
-    const dy = y - p.y;
-    const d2 = (dx * dx) + (dy * dy);
-    if (d2 < bestDist) {
-      bestDist = d2;
-      best = candidate;
-    }
-  });
-  if (bestDist > (26 * 26)) return null;
-  return best;
+  return DevOpsBoardModel.findLinkTarget(runtime.state, sourceNode, sourcePort, x, y, boardNativeVisibleNodeIds(runtime));
 }
 
 function boardNativeFindSiblingPos(runtime, node) {
-  const siblings = runtime.state.nodes.filter(n => n.parentId === node.parentId && n.id !== node.id);
-  const step = boardNativeNodeWidth(runtime, node) + 18;
-  if (!siblings.length) return { x: node.x + 34, y: node.y + 18 };
-  const rightMost = siblings.reduce((m, s) => ((s.x > m.x) ? s : m), siblings[0]);
-  return { x: rightMost.x + step, y: rightMost.y + 14 };
+  return DevOpsBoardModel.siblingPosition(runtime.state, node);
 }
 
 function boardNativeFindChildPos(runtime, node) {
-  const children = runtime.state.nodes.filter(n => n.parentId === node.id);
-  const step = boardNativeNodeWidth(runtime, node) + 18;
-  if (!children.length) return { x: node.x + 28, y: node.y + 126 };
-  const rightMost = children.reduce((m, s) => ((s.x > m.x) ? s : m), children[0]);
-  return { x: rightMost.x + step, y: rightMost.y };
+  return DevOpsBoardModel.childPosition(runtime.state, node);
 }
 
 function boardNativeLayoutChildrenSymmetric(runtime, parentNode) {
-  if (!runtime || !parentNode) return;
-  const children = runtime.state.nodes
-    .filter(n => n.parentId === parentNode.id)
-    .sort((a, b) => (a.x - b.x) || (a.id - b.id));
-  if (!children.length) return;
-
-  const parentWidth = boardNativeNodeWidth(runtime, parentNode);
-  const siblingGap = 26;
-  const levelOffsetY = 126;
-  const widths = children.map(c => boardNativeNodeWidth(runtime, c));
-  const totalWidth = widths.reduce((sum, w) => sum + w, 0) + (Math.max(0, children.length - 1) * siblingGap);
-  let cursorX = parentNode.x + (parentWidth / 2) - (totalWidth / 2);
-  const targetY = parentNode.y + levelOffsetY;
-
-  children.forEach((child, idx) => {
-    child.x = cursorX;
-    child.y = targetY;
-    if (runtime.state.showTimeAxis) boardNativeSyncNodeDatesFromLayout(runtime, child);
-    cursorX += widths[idx] + siblingGap;
-  });
+  if (!runtime) return;
+  DevOpsBoardModel.layoutChildrenSymmetric(runtime.state, parentNode);
 }
 
 function boardNativeSnapshot(runtime) {
-  return {
-    version: 1,
-    nodes: runtime.state.nodes.map(n => ({ ...n })),
-    panX: runtime.state.panX,
-    panY: runtime.state.panY,
-    zoom: runtime.state.zoom,
-    idSeq: runtime.state.idSeq,
-    showXAxis: runtime.state.showXAxis,
-    showYAxis: runtime.state.showYAxis,
-    xMarkers: runtime.state.xMarkers.map(m => ({ ...m })),
-    yMarkers: runtime.state.yMarkers.map(m => ({ ...m })),
-    markerSeq: runtime.state.markerSeq,
-    showTimeAxis: !!runtime.state.showTimeAxis,
-    timeStartDate: String(runtime.state.timeStartDate || ''),
-    timeEndDate: String(runtime.state.timeEndDate || ''),
-    timeWeekPx: boardNativeClampTimeWeekPx(runtime.state.timeWeekPx),
-    timeMilestones: (runtime.state.timeMilestones || []).map(m => ({ ...m })),
-    treeLayout: !!runtime.state.treeLayout,
-    freeLayoutPositions: { ...(runtime.state.freeLayoutPositions || {}) },
-    selectedSprints: Array.isArray(runtime.state.selectedSprints) ? runtime.state.selectedSprints.slice() : [],
-  };
+  return DevOpsBoardModel.snapshot(runtime.state);
 }
 
 function boardNativeIsoDate(value) {
-  if (!value) return '';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '';
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(d.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  return DevOpsBoardModel.isoDate(value);
 }
 
 function boardNativeParseIsoDate(value) {
-  const s = String(value || '').trim();
-  if (!s) return NaN;
-  const ms = Date.parse(`${s}T00:00:00Z`);
-  return Number.isFinite(ms) ? ms : NaN;
+  return DevOpsBoardModel.parseIsoDate(value);
 }
 
 function boardNativeClampTimeWeekPx(value) {
-  const px = Number(value);
-  if (!Number.isFinite(px)) return 56;
-  return Math.max(20, Math.min(300, px));
+  return DevOpsBoardModel.clampTimeWeekPx(value);
 }
 
 function boardNativeStartOfWeekMs(ms) {
-  const d = new Date(ms);
-  if (!Number.isFinite(d.getTime())) return NaN;
-  const day = d.getUTCDay();
-  const diff = (day + 6) % 7;
-  const startMs = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-  return startMs - (diff * 24 * 60 * 60 * 1000);
+  return DevOpsBoardModel.startOfWeekMs(ms);
 }
 
 function boardNativeTimeRange(runtime) {
-  const today = new Date();
-  const fallbackStart = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
-  const fallbackEnd = fallbackStart + (1000 * 60 * 60 * 24 * 90);
-  const startMs = boardNativeParseIsoDate(runtime.state.timeStartDate);
-  const endMs = boardNativeParseIsoDate(runtime.state.timeEndDate);
-  const s = Number.isFinite(startMs) ? startMs : fallbackStart;
-  const eRaw = Number.isFinite(endMs) ? endMs : fallbackEnd;
-  const e = eRaw <= s ? (s + (1000 * 60 * 60 * 24 * 30)) : eRaw;
-  return { startMs: s, endMs: e };
+  return DevOpsBoardModel.timeRange(runtime.state);
 }
 
 function boardNativeTimeBoardBounds(runtime) {
-  const { startMs, endMs } = boardNativeTimeRange(runtime);
-  const left = 40;
-  const msPerWeek = 7 * 24 * 60 * 60 * 1000;
-  const weeks = Math.max(1, (endMs - startMs) / msPerWeek);
-  const weekPx = boardNativeClampTimeWeekPx(runtime?.state?.timeWeekPx);
-  const right = left + Math.max(240, Math.round(weeks * weekPx));
-  return { left, right };
+  return DevOpsBoardModel.timeBoardBounds(runtime?.state);
 }
 
 function boardNativeDateToBoardX(runtime, dateMs) {
-  const { startMs, endMs } = boardNativeTimeRange(runtime);
-  const { left, right } = boardNativeTimeBoardBounds(runtime);
-  const span = Math.max(1, endMs - startMs);
-  const ratio = (dateMs - startMs) / span;
-  return left + (right - left) * ratio;
+  return DevOpsBoardModel.dateToBoardX(runtime.state, dateMs);
 }
 
 function boardNativeBoardXToDate(runtime, boardX) {
-  const { startMs, endMs } = boardNativeTimeRange(runtime);
-  const { left, right } = boardNativeTimeBoardBounds(runtime);
-  const spanX = Math.max(1, right - left);
-  const ratio = (boardX - left) / spanX;
-  return startMs + (endMs - startMs) * ratio;
+  return DevOpsBoardModel.boardXToDate(runtime.state, boardX);
 }
 
 function boardNativeNodeWidth(runtime, node) {
-  const base = Number.isFinite(Number(node.boardWidth)) ? Math.max(80, Number(node.boardWidth)) : 220;
-  // Width is stored on the node so scale +/- only changes the axis, not object size.
-  return base;
+  return DevOpsBoardModel.nodeWidth(node);
 }
 
 function boardNativeSyncNodeFromDates(runtime, node) {
-  const s = boardNativeParseIsoDate(node.timeStartDate);
-  const e = boardNativeParseIsoDate(node.timeEndDate);
-  if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return;
-  node.x = boardNativeDateToBoardX(runtime, s);
-  node.boardWidth = Math.max(80, boardNativeDateToBoardX(runtime, e) - node.x);
+  DevOpsBoardModel.syncNodeFromDates(runtime.state, node);
 }
 
 function boardNativeSyncNodeDatesFromLayout(runtime, node) {
-  if (!runtime.state.showTimeAxis) return;
-  const startMs = boardNativeBoardXToDate(runtime, node.x);
-  const endMs = boardNativeBoardXToDate(runtime, node.x + boardNativeNodeWidth(runtime, node));
-  node.timeStartDate = boardNativeIsoDate(startMs);
-  node.timeEndDate = boardNativeIsoDate(endMs);
+  DevOpsBoardModel.syncNodeDatesFromLayout(runtime.state, node);
 }
 
 function boardNativeNodeSprint(node) {
-  const direct = String(node?.sprint || '').trim();
-  if (direct) {
-    const parts = direct.split('\\').filter(Boolean);
-    return parts.length ? parts[parts.length - 1] : direct;
-  }
-  return 'Ej satt';
+  return DevOpsBoardModel.nodeSprint(node);
 }
 
 function boardNativeCaptureFreeLayout(runtime) {
-  const map = {};
-  runtime.state.nodes.forEach(n => {
-    map[n.id] = { x: n.x, y: n.y };
-  });
-  runtime.state.freeLayoutPositions = map;
+  DevOpsBoardModel.captureFreeLayout(runtime.state);
 }
 
 function boardNativeRestoreFreeLayout(runtime) {
-  const map = runtime.state.freeLayoutPositions || {};
-  let any = false;
-  runtime.state.nodes.forEach(n => {
-    const p = map[n.id];
-    if (!p) return;
-    if (Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y))) {
-      n.x = Number(p.x);
-      n.y = Number(p.y);
-      any = true;
-    }
-  });
-  return any;
+  return DevOpsBoardModel.restoreFreeLayout(runtime.state);
 }
 
 function boardNativeApplyTreeLayout(runtime) {
-  const nodes = runtime.state.nodes || [];
-  if (!nodes.length) return;
-  const byId = new Map(nodes.map(n => [n.id, n]));
-  const childrenMap = new Map();
-  nodes.forEach(n => childrenMap.set(n.id, []));
-  nodes.forEach(n => {
-    if (n.parentId != null && childrenMap.has(n.parentId) && byId.has(n.parentId)) {
-      childrenMap.get(n.parentId).push(n);
-    }
-  });
-  const sortNodes = (a, b) => (a.x - b.x) || (a.y - b.y) || (a.id - b.id);
-  childrenMap.forEach(list => list.sort(sortNodes));
-
-  const roots = nodes
-    .filter(n => !Number.isFinite(Number(n.parentId)) || !byId.has(Number(n.parentId)))
-    .sort(sortNodes);
-
-  const siblingGap = 34;
-  const rootGap = 84;
-  const levelGap = 190;
-  const startX = 80;
-  const startY = 90;
-  const widthMemo = new Map();
-  const placed = new Set();
-
-  const childrenOf = (parentId) => {
-    const children = childrenMap.get(parentId) || [];
-    return children.slice().sort(sortNodes);
-  };
-
-  const subtreeWidth = (node, pathSet) => {
-    if (widthMemo.has(node.id)) return widthMemo.get(node.id);
-    if (pathSet.has(node.id)) return boardNativeNodeWidth(runtime, node);
-
-    pathSet.add(node.id);
-    const ownWidth = boardNativeNodeWidth(runtime, node);
-    const children = childrenOf(node.id);
-    if (!children.length) {
-      pathSet.delete(node.id);
-      widthMemo.set(node.id, ownWidth);
-      return ownWidth;
-    }
-
-    let sumChildren = 0;
-    children.forEach((child, idx) => {
-      const childWidth = subtreeWidth(child, pathSet);
-      sumChildren += childWidth;
-      if (idx < children.length - 1) sumChildren += siblingGap;
-    });
-
-    pathSet.delete(node.id);
-    const result = Math.max(ownWidth, sumChildren);
-    widthMemo.set(node.id, result);
-    return result;
-  };
-
-  const placeNode = (node, left, depth, pathSet) => {
-    if (pathSet.has(node.id)) return;
-    pathSet.add(node.id);
-    placed.add(node.id);
-
-    const blockWidth = subtreeWidth(node, new Set());
-    const ownWidth = boardNativeNodeWidth(runtime, node);
-    node.x = left + ((blockWidth - ownWidth) / 2);
-    node.y = startY + (depth * levelGap);
-
-    const children = childrenOf(node.id);
-    let cursor = left;
-    children.forEach(child => {
-      const childWidth = subtreeWidth(child, new Set());
-      placeNode(child, cursor, depth + 1, pathSet);
-      cursor += childWidth + siblingGap;
-    });
-
-    pathSet.delete(node.id);
-  };
-
-  let cursor = startX;
-  roots.forEach(root => {
-    const rootWidth = subtreeWidth(root, new Set());
-    placeNode(root, cursor, 0, new Set());
-    cursor += rootWidth + rootGap;
-  });
-
-  let fallbackY = startY + levelGap;
-  nodes.forEach(node => {
-    if (!placed.has(node.id)) {
-      node.x = startX;
-      node.y = fallbackY;
-      fallbackY += levelGap;
-    }
-  });
+  DevOpsBoardModel.applyTreeLayout(runtime.state);
 }
 
 function boardGetSprintsByCategory() {
@@ -10988,18 +10671,7 @@ function boardToggleSprintPanel(forceOpen) {
 }
 
 function boardNativeDescendants(runtime, rootId) {
-  const out = [];
-  const stack = [rootId];
-  while (stack.length) {
-    const pid = stack.pop();
-    runtime.state.nodes.forEach(n => {
-      if (n.parentId === pid) {
-        out.push(n.id);
-        stack.push(n.id);
-      }
-    });
-  }
-  return out;
+  return DevOpsBoardModel.descendants(runtime.state, rootId);
 }
 
 function boardNativeDeleteSelected(runtime) {
@@ -11021,23 +10693,7 @@ function boardNativeDeleteSelected(runtime) {
 }
 
 function boardNativeVisibleNodeIds(runtime) {
-  const selectedSprints = new Set((runtime.state.selectedSprints || []).map(s => String(s || '').trim()).filter(Boolean));
-  const completedFiltered = runtime.state.nodes.filter(n => {
-    if (showCompletedEpics) return true;
-    return !boardNodeIsCompleted(n);
-  });
-
-  const sprintFiltered = completedFiltered.filter(n => {
-    if (!selectedSprints.size) return true;
-    return selectedSprints.has(boardNativeNodeSprint(n));
-  });
-
-  const hidden = new Set();
-  sprintFiltered.forEach(node => {
-    if (!node.collapsed) return;
-    boardNativeDescendants(runtime, node.id).forEach(id => hidden.add(id));
-  });
-  return new Set(sprintFiltered.filter(n => !hidden.has(n.id)).map(n => n.id));
+  return DevOpsBoardModel.visibleNodeIds(runtime.state, { showCompleted: showCompletedEpics, isCompleted: boardNodeIsCompleted });
 }
 
 function boardNativeSetTransform(runtime) {

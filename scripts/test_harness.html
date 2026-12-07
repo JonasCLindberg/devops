@@ -103,6 +103,7 @@
         const sprintBoardChrome = runSprintBoardChromeTests(appWindow.DevOpsSprintBoardChrome, appWindow.DevOpsSprintIterations, appWindow.escHtml);
         const sprintMovePlan = runSprintMovePlanTests(appWindow.DevOpsSprintMovePlan);
         const sprintGoalLinks = runSprintGoalLinksTests(appWindow.DevOpsSprintGoalLinks);
+        const boardModel = runBoardModelTests(appWindow.DevOpsBoardModel);
         report = {
           domain,
           smoke,
@@ -191,6 +192,7 @@
           sprintBoardChrome,
           sprintMovePlan,
           sprintGoalLinks,
+          boardModel,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3984,6 +3986,48 @@
         links.linkTicketIdFromTransfer(transfer({ sprintLinkTicketId: '12' })) === 12 && links.linkTicketIdFromTransfer(transfer({ 'text/plain': ' sprint-link-ticket:34 ' })) === 34,
         links.linkTicketIdFromTransfer(transfer({ sprintLinkTicketId: 'x', 'text/plain': 'annat' })) === null && links.linkTicketIdFromTransfer(transfer({})) === null,
         JSON.stringify(links.rootIterationCandidates('Alfa')) === JSON.stringify(['Alfa', 'Alfa\\Backlog', 'Alfa\\Iteration']),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runBoardModelTests(model) {
+      const node = (id, type, parentId, x = 0, y = 0, extra = {}) => ({ id, type, parentId, x, y, boardWidth: 220, ...extra });
+      const state = { nodes: [node(1, 'Epic', null, 100, 0), node(2, 'Feature', 1, 0, 200), node(3, 'Feature', 1, 300, 200, { collapsed: true }), node(4, 'Story', 3, 300, 400, { sprint: 'Alfa\\Sprint 1' }), node(5, 'Task', 4, 300, 600)], selectedSprints: [], xMarkers: [], yMarkers: [] };
+      const normalized = model.normalizeState({ nodes: [{ id: 'x', type: 'user story', x: 'bad', boardWidth: 10 }, { id: 7, type: 'Epic', parentId: null }], zoom: 9, idSeq: 2, showTimeline: true, timelineStartDate: '2026-01-01', timeWeekPx: 999, xMarkers: [{ label: 'Q' }], timeMilestones: [{ time: '2026-02-01', text: 'M' }] });
+      const timeState = { timeStartDate: '2026-01-05', timeEndDate: '2026-03-02', timeWeekPx: 50, showTimeAxis: true, nodes: [] };
+      const timed = { boardWidth: 220, x: 0, timeStartDate: '2026-01-12', timeEndDate: '2026-01-26' };
+      model.syncNodeFromDates(timeState, timed);
+      const treeState = { nodes: [node(1, 'Epic', null, 500), node(2, 'Feature', 1, 10), node(3, 'Feature', 1, 5), node(4, 'Epic', null, 0), node(5, 'Story', 99, 0)] };
+      model.applyTreeLayout(treeState);
+      const pos = id => { const n = treeState.nodes.find(t => t.id === id); return [n.x, n.y]; };
+      const symState = { nodes: [node(1, 'Epic', null, 100, 0, { boardWidth: 200 }), node(2, 'Feature', 1, 50, 0, { boardWidth: 100 }), node(3, 'Feature', 1, 10, 0, { boardWidth: 100 })], showTimeAxis: false };
+      model.layoutChildrenSymmetric(symState, symState.nodes[0]);
+      const free = { nodes: [node(1, 'Epic', null, 1, 2), node(2, 'Epic', null, 3, 4)] };
+      model.captureFreeLayout(free);
+      free.nodes[0].x = 99;
+      const cyclic = { nodes: [node(1, 'Epic', 2), node(2, 'Epic', 1), node(3, 'Epic', 3)] };
+      const checks = [
+        model.mapTypeToSpike('User Story') === 'Story' && model.mapTypeToSpike('bug') === 'Task' && model.nextType('Feature') === 'Story' && model.nextType('task') === null,
+        normalized.nodes[0].id === 1 && normalized.nodes[0].type === 'Story' && normalized.nodes[0].x === 40 && normalized.nodes[0].boardWidth === 80 && normalized.nodes[1].parentId === 0,
+        normalized.zoom === 2.2 && normalized.idSeq === 8 && normalized.showXAxis && normalized.timeStartDate === '2026-01-01' && normalized.timeWeekPx === 300,
+        normalized.xMarkers[0].label === 'Q' && normalized.timeMilestones[0].date === '2026-02-01' && normalized.timeMilestones[0].label === 'M' && model.normalizeState(null).nodes.length === 0,
+        JSON.stringify(model.snapshot(state).nodes) === JSON.stringify(state.nodes) && model.snapshot(state).nodes[0] !== state.nodes[0],
+        JSON.stringify(model.descendants(state, 1).sort()) === '[2,3,4,5]' && JSON.stringify(model.descendants(cyclic, 1)) === '[2]' && model.descendants(cyclic, 3).length === 0,
+        model.canParent(state, state.nodes[0], state.nodes[1]) && !model.canParent(state, state.nodes[0], state.nodes[3]) && !model.canParent(state, state.nodes[3], state.nodes[2]) && !model.canParent(state, state.nodes[0], state.nodes[0]),
+        JSON.stringify(model.portPoint(state.nodes[0], 'parent')) === '{"x":210,"y":0}' && JSON.stringify(model.portPoint(state.nodes[0], 'child')) === '{"x":210,"y":92}',
+        JSON.stringify([...model.visibleNodeIds(state, { showCompleted: true, isCompleted: () => false })]) === '[1,2,3]',
+        JSON.stringify([...model.visibleNodeIds({ ...state, selectedSprints: ['Sprint 1'] }, { showCompleted: true, isCompleted: () => false })]) === '[4]' && model.visibleNodeIds(state, { showCompleted: false, isCompleted: () => true }).size === 0,
+        model.findLinkTarget(state, state.nodes[0], 'child', 110, 205, new Set([1, 2, 3])).id === 2 && model.findLinkTarget(state, state.nodes[0], 'child', 110, 260, new Set([1, 2, 3])) === null,
+        JSON.stringify(model.childPosition(state, state.nodes[0])) === '{"x":538,"y":200}' && JSON.stringify(model.siblingPosition(state, state.nodes[0])) === '{"x":134,"y":18}',
+        model.isoDate('2026-01-05T23:00:00Z') === '2026-01-05' && model.isoDate('bad') === '' && Number.isNaN(model.parseIsoDate('')) && model.startOfWeekMs(Date.UTC(2026, 0, 8)) === Date.UTC(2026, 0, 5),
+        JSON.stringify(model.timeRange({ timeStartDate: '2026-02-01', timeEndDate: '2026-01-01' })) === JSON.stringify({ startMs: Date.UTC(2026, 1, 1), endMs: Date.UTC(2026, 1, 1) + 30 * 86400000 }),
+        model.timeRange({}, Date.UTC(2026, 5, 1, 15)).startMs === Date.UTC(2026, 5, 1),
+        JSON.stringify(model.timeBoardBounds(timeState)) === '{"left":40,"right":440}' && model.dateToBoardX(timeState, Date.UTC(2026, 0, 5)) === 40 && model.boardXToDate(timeState, 440) === Date.UTC(2026, 2, 2),
+        timed.x === 90 && timed.boardWidth === 100,
+        JSON.stringify([pos(4), pos(1), pos(3), pos(2), pos(5)]) === '[[80,90],[815,90],[688,280],[942,280],[384,90]]',
+        symState.nodes[2].x === 87 && symState.nodes[1].x === 213 && symState.nodes[1].y === 126,
+        model.restoreFreeLayout(free) && free.nodes[0].x === 1 && !model.restoreFreeLayout({ nodes: [node(1, 'Epic')], freeLayoutPositions: {} }),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
