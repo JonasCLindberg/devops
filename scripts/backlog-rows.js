@@ -34,6 +34,9 @@
   // followed by features without an epic, stories without a parent, and other types.
   // helpers: { getProject(item, fallback), isEpicExpanded(id), isFeatureExpanded(id),
   //            isKnownEpic(id), isKnownFeature(id) } — "known" covers parents outside the filter.
+  // Intentional: a feature whose epic is known but filtered out (e.g. closed or hidden) is not
+  // shown at all, and neither is a story whose feature is filtered out. They are not listed as
+  // orphans — what sits under a hidden parent stays hidden. (Decided by the product owner.)
   function byProject(filtered, helpers) {
     const byProj = groupBy(filtered, item => helpers.getProject(item, 'Okänt'));
     const rows = [];
