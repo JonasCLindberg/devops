@@ -104,6 +104,7 @@
         const sprintMovePlan = runSprintMovePlanTests(appWindow.DevOpsSprintMovePlan);
         const sprintGoalLinks = runSprintGoalLinksTests(appWindow.DevOpsSprintGoalLinks);
         const boardModel = runBoardModelTests(appWindow.DevOpsBoardModel);
+        const boardData = runBoardDataTests(appWindow.DevOpsBoardData, appWindow.escHtml);
         report = {
           domain,
           smoke,
@@ -193,6 +194,7 @@
           sprintMovePlan,
           sprintGoalLinks,
           boardModel,
+          boardData,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -4028,6 +4030,45 @@
         JSON.stringify([pos(4), pos(1), pos(3), pos(2), pos(5)]) === '[[80,90],[815,90],[688,280],[942,280],[384,90]]',
         symState.nodes[2].x === 87 && symState.nodes[1].x === 213 && symState.nodes[1].y === 126,
         model.restoreFreeLayout(free) && free.nodes[0].x === 1 && !model.restoreFreeLayout({ nodes: [node(1, 'Epic')], freeLayoutPositions: {} }),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runBoardDataTests(data, escHtml) {
+      const day = n => new Date(Date.UTC(2026, 0, n)).toISOString();
+      const meta = {
+        'Alfa\\S1': { project: 'Alfa', name: 'S1', startDate: day(1), finishDate: day(14) },
+        'Alfa\\S2': { project: 'Alfa', name: 'S2', startDate: day(15), finishDate: day(28) },
+        'Alfa\\S3': { project: 'Alfa', name: 'S3', startDate: day(29), finishDate: day(42) },
+        'Beta\\X': { project: 'Beta', name: 'X', startDate: day(100), finishDate: '' },
+        'Gamma\\U1': { project: 'Gamma', name: 'U1', startDate: '', finishDate: '' },
+      };
+      const columnMeta = path => meta[path] || { project: '', name: path };
+      const categories = (paths, preferredProject, nowDay) => data.sprintsByCategory({ iterationPaths: paths, columnMeta, isIterationLike: p => p.includes('\\'), preferredProject, nowMs: Date.UTC(2026, 0, nowDay) });
+      const now = categories(Object.keys(meta), 'Alfa', 20);
+      const beforeAll = categories(['Alfa\\S1', 'Alfa\\S2'], '', -30);
+      const undated = categories(['Gamma\\U1', 'Okänd\\B'], '', 1);
+      const rows = data.ticketRowsHtml([{ id: 5, fields: { 'System.Title': 'Board <A>', 'System.TeamProject': 'Alfa' } }, { id: 6, fields: {} }], { activeId: 6 }, escHtml);
+      const checks = [
+        JSON.stringify(data.selectedProjectNames(new Set(['Beta::T', 'Alfa', 'Beta', '']))) === '["Beta","Alfa"]' && data.selectedProjectScopeKey(new Set(['Öst', 'alfa', 'Beta::T'])) === 'alfa||Beta||Öst',
+        data.projectForTicket({ fields: { 'System.AreaPath': 'Alfa\\Team' } }) === 'Alfa' && data.projectForTicket({}) === '',
+        JSON.stringify(data.parseStateText('', null)) === '{"version":1,"nodes":[],"panX":0,"panY":0,"zoom":1}',
+        data.parseStateText('x {&quot;a&quot;:"&lt;b&gt; &amp; c"}', null).a === '<b> & c' && data.parseStateText('<p>{"n":1}</p>', html => html.replace(/<[^>]+>/g, '')).n === 1,
+        (() => { try { data.parseStateText('[1]', null); return false; } catch (e) { return e.message.includes('JSON-objekt'); } })() && (() => { try { data.parseStateText('{bad', null); return false; } catch (_) { return true; } })(),
+        data.mapSpikeToAdoType('Story') === 'User Story' && data.mapSpikeToAdoType('Epic') === 'Epic',
+        data.statusDotTone('In Review') === 'active' && data.statusDotTone('Pending') === 'pending' && data.statusDotTone('Ready for prod') === 'resolved' && data.statusDotTone('On hold') === 'blocked' && data.statusDotTone('x') === '',
+        JSON.stringify(data.nodeStatusMeta(null, () => 'x')) === '{"state":"Ej satt","tone":""}' && JSON.stringify(data.nodeStatusMeta({}, () => 'Active')) === '{"state":"Active","tone":"active"}',
+        data.isCompletedItem({}, () => 'closed', ['closed']) && !data.isCompletedItem(null, () => 'closed', ['closed']) && !data.isCompletedItem({}, () => 'active', ['closed']),
+        data.shortLabel(' Lång titel ', 4) === 'Lång' && data.shortLabel('abc', 'x') === 'abc' && data.shortLabel('abcdef', 0) === 'a' && data.shortLabel(null) === '',
+        data.sprintLabelFromPath('Alfa\\Sprint 4') === 'Sprint 4' && data.sprintLabelFromPath(' ') === 'Ej satt' && data.sprintLabelFromPath('\\\\') === '\\\\',
+        now.displayProject === 'Alfa' && now.active.path === 'Alfa\\S2' && now.previous.path === 'Alfa\\S1' && now.next.path === 'Alfa\\S3' && now.backlog.project === 'Alfa',
+        JSON.stringify(now.projectRows.map(r => r.project)) === '["Alfa","Beta"]' && now.byProject.Beta.active.path === 'Beta\\X' && now.byProject.Beta.previous === null,
+        beforeAll.displayProject === 'Alfa' && beforeAll.active.path === 'Alfa\\S1' && beforeAll.next.path === 'Alfa\\S2',
+        undated.displayProject === '' && undated.active.path === 'Okänd\\B' && undated.next.path === 'Gamma\\U1' && undated.backlog.project === '',
+        data.resolveTargetSprintPath('Beta', 'active', now) === 'Beta\\X' && data.resolveTargetSprintPath('Okänd', 'next', now) === 'Alfa\\S3' && data.resolveTargetSprintPath('', 'backlog', now) === 'Alfa' && data.resolveTargetSprintPath('Alfa', 'other', now) === '',
+        rows.includes('#5 Board &lt;A&gt;') && rows.includes('board-ticket-project">Alfa<') && rows.includes('board-item-btn active') && rows.includes('#6 #6') && rows.includes('boardDeleteBoardTicket(5)'),
+        data.ticketRowsHtml([], {}, escHtml).includes('Inga Visual board') && !data.ticketRowsHtml([{ id: 1, fields: {} }], { showDelete: false }, escHtml).includes('board-ticket-delete'),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
