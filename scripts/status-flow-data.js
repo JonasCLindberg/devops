@@ -277,5 +277,36 @@
     };
   }
 
-  global.DevOpsStatusFlowData = Object.freeze({ buildStatusListModel, pickTransition, seriesDefs, buildLaneGroups, buildTriageItems, timelineForItem, categoryAtTs, buildAnalysisData });
+  const REMAINING_WORK_FIELD = 'Microsoft.VSTS.Scheduling.RemainingWork';
+
+  // Which done-lane tickets "Remaining=0" should update. Tickets with an empty or zero remaining
+  // value are skipped; ids that are not loaded count as missing (reported as failures).
+  function planRemainingZero(ids, items, parseNumericValue) {
+    const byId = new Map();
+    (items || []).forEach(item => {
+      const id = Number(item?.id || 0);
+      if (!byId.has(id)) byId.set(id, item);
+    });
+    const plan = { targets: [], skipped: 0, missing: 0 };
+    [...new Set((ids || []).map(v => Number(v) || 0).filter(Boolean))].forEach(id => {
+      const item = byId.get(id);
+      if (!item) { plan.missing += 1; return; }
+      const raw = item?.fields?.[REMAINING_WORK_FIELD];
+      if (raw == null || String(raw).trim() === '') { plan.skipped += 1; return; }
+      const current = parseNumericValue(raw);
+      if (current == null || current === 0) { plan.skipped += 1; return; }
+      plan.targets.push(item);
+    });
+    return plan;
+  }
+
+  function remainingZeroMessage({ ok, failed, skipped }) {
+    const skippedText = skipped ? ` Hoppade över ${skipped} med 0 eller tomt värde.` : '';
+    if (ok > 0 && failed === 0) return `Klara: satte Remaining Work = 0 för ${ok} ticket(s).${skippedText}`;
+    if (ok > 0) return `Klara: uppdaterade ${ok}, misslyckades ${failed}.${skippedText}`;
+    if (skipped > 0 && failed === 0) return `Klara: inga ändringar behövdes. ${skipped} ticket(s) hade 0 eller tomt Remaining Work.`;
+    return 'Kunde inte uppdatera Remaining Work i Klara.';
+  }
+
+  global.DevOpsStatusFlowData = Object.freeze({ buildStatusListModel, pickTransition, seriesDefs, buildLaneGroups, buildTriageItems, timelineForItem, categoryAtTs, buildAnalysisData, REMAINING_WORK_FIELD, planRemainingZero, remainingZeroMessage });
 })(window);

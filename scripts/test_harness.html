@@ -96,6 +96,7 @@
         const uiPreferences = runUiPreferencesTests(appWindow.DevOpsUiPreferences);
         const backlogFilter = runBacklogFilterTests(appWindow.DevOpsBacklogFilter);
         const statusPdfExport = runStatusPdfExportTests(appWindow.DevOpsStatusPdfExport);
+        const statusLanesView = runStatusLanesViewTests(appWindow.DevOpsStatusLanesView, appWindow.DevOpsStatusFlowData, appWindow.escHtml);
         report = {
           domain,
           smoke,
@@ -177,6 +178,7 @@
           uiPreferences,
           backlogFilter,
           statusPdfExport,
+          statusLanesView,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3717,6 +3719,56 @@
         tables.length === 4 && tables[1][1].body[0].title === 'Inga tickets' && tables[0][2][0] === '36-99-235' && tables[2][2][0] === '22-163-74',
         emptyTexts.some(t => t.startsWith('Ingen burndown-data')) && emptyTexts.includes('Ingen feature-data i valt urval.'),
         manyFeatures.pages() > 1 && featureTexts.includes('Per feature (fortsättning)') && featureTexts.includes('Done 5 / Tickets 5') && featureEnd > 0,
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runStatusLanesViewTests(view, flowData, escHtml) {
+      const parse = value => {
+        const parsed = Number(String(value ?? '').replace(',', '.').trim());
+        return String(value ?? '').trim() !== '' && Number.isFinite(parsed) ? parsed : null;
+      };
+      const notStartedKey = state => ({ new: 'new', pending: 'pending', 'ready to start': 'ready', waiting: 'pending', constructor: 'constructor' })[String(state || '').toLowerCase()] || '';
+      const helpers = (editMode = false) => ({
+        escHtml,
+        stateBadgeClass: state => `state-${String(state || '').toLowerCase().replace(/\s+/g, '-')}`,
+        workItemState: item => item.fields['System.State'] || '',
+        workItemType: item => item.fields['System.WorkItemType'] || '',
+        remainingWork: item => parse(item.fields['Microsoft.VSTS.Scheduling.RemainingWork']),
+        originalEstimate: item => parse(item.fields['Microsoft.VSTS.Scheduling.OriginalEstimate']),
+        formatNumeric: value => { const n = parse(value); return n == null ? '–' : String(n); },
+        priorityLevel: item => item.fields['Custom.Prioritylevel'] || '',
+        priorityBadgeClass: prio => `prio-${String(prio).toLowerCase()}`,
+        priorityOptions: ['Must', 'Should', 'Could'],
+        notStartedStateKey: notStartedKey,
+        editMode,
+      });
+      const item = (id, state, extra = {}) => ({ id, fields: { 'System.WorkItemType': 'User Story', 'System.State': state, 'System.Title': extra.title ?? `Story <${id}>`, 'Microsoft.VSTS.Scheduling.RemainingWork': extra.rw, 'Microsoft.VSTS.Scheduling.OriginalEstimate': extra.oe, 'Custom.Prioritylevel': extra.prio, 'System.CreatedDate': extra.created } });
+      const items = [item(1, 'New', { rw: 3, oe: 5, prio: 'Must' }), item(2, 'Waiting', { rw: '2,5' }), item(3, 'Ready to start'), item(4, 'Constructor'), item(5, 'Odd')];
+      const buckets = view.triageBuckets(items, helpers());
+      const viewHtml = view.renderTriagePanel(items, new Date(2026, 0, 1), null, helpers());
+      const editHtml = view.renderTriagePanel(items, new Date(2026, 0, 1), new Date(2026, 0, 7), helpers(true));
+      const row = view.laneItemHtml(items[0], {}, helpers());
+      const zeroRow = view.laneItemHtml(items[0], { forceRemainingZero: true, stateOverride: 'Completed' }, helpers());
+      const ids = list => list.map(it => it.id).join(',');
+      const lanesFixture = [item(10, 'Completed', { rw: 3 }), item(11, 'Completed', { rw: 0 }), item(12, 'Completed', { rw: '' }), item(13, 'Completed', { rw: '1,5' }), item(14, 'Completed', { rw: 'x' }), item(10, 'Completed', { rw: 0 })];
+      const plan = flowData.planRemainingZero([10, 11, 12, 13, 14, 99, '10'], lanesFixture, parse);
+      const checks = [
+        ids(buckets.new) === '1' && ids(buckets.pending) === '2' && ids(buckets.ready) === '3' && ids(buckets.other) === '4,5',
+        view.TRIAGE_LANES.map(lane => lane.domSuffix).join(',') === 'New,Pending,Ready,Other',
+        viewHtml.includes('Tickets <strong>5</strong>') && viewHtml.includes('2026-01-01 → –') && editHtml.includes('2026-01-01 → 2026-01-07'),
+        viewHtml.includes('id="statusTriageLaneOther"') && viewHtml.includes("statusToggleTriageLaneFocus('ready')") && viewHtml.includes('Story &lt;1&gt;'),
+        viewHtml.includes('prio-badge prio-must') && !viewHtml.includes('<select') && editHtml.includes('savePriorityLevel(1, this.value)') && editHtml.includes('<option value="Must" selected>'),
+        view.renderTriagePanel([], null, null, helpers()).split('Inga tickets').length - 1 === 4,
+        row.includes('data-item-id="1"') && row.includes('>3</div>') && row.includes('>5</div>') && row.includes('state-new'),
+        zeroRow.includes('>0</div>') && zeroRow.includes('state-completed'),
+        view.laneHeaderSummaryHtml(items, {}, helpers()).includes('Remaining <strong>5.5</strong>') && view.laneHeaderSummaryHtml(items, { forceRemainingZero: true }, helpers()).includes('Remaining <strong>0</strong>'),
+        view.sumDisplay([], () => 1) === '–' && view.laneEmptyHtml().includes('Inga tickets'),
+        ids(plan.targets) === '10,13' && plan.skipped === 3 && plan.missing === 1,
+        flowData.remainingZeroMessage({ ok: 2, failed: 0, skipped: 1 }) === 'Klara: satte Remaining Work = 0 för 2 ticket(s). Hoppade över 1 med 0 eller tomt värde.',
+        flowData.remainingZeroMessage({ ok: 1, failed: 2, skipped: 0 }) === 'Klara: uppdaterade 1, misslyckades 2.',
+        flowData.remainingZeroMessage({ ok: 0, failed: 0, skipped: 3 }).startsWith('Klara: inga ändringar behövdes. 3') && flowData.remainingZeroMessage({ ok: 0, failed: 1, skipped: 3 }) === 'Kunde inte uppdatera Remaining Work i Klara.',
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };

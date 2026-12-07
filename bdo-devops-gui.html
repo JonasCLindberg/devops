@@ -77,6 +77,7 @@
 <script src="scripts/ui-preferences.js"></script>
 <script src="scripts/backlog-filter.js"></script>
 <script src="scripts/status-pdf-export.js"></script>
+<script src="scripts/views/status-lanes-view.js"></script>
 <script src="scripts/views/tshirt-tables.js"></script>
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
@@ -1545,17 +1546,6 @@ function statusPickTransition(revisions, rangeFrom, rangeTo) {
   });
 }
 
-function statusBuildListRowHtml(item) {
-  const title = String(item?.fields?.['System.Title'] || `#${item.id}`).trim();
-  const state = workItemState(item);
-  const remaining = formatNumericOrDash(statusRemainingWorkValue(item));
-  return `<tr onclick="openWorkItemModal(${item.id})" style="cursor:pointer;">
-    <td class="title-cell"><a href="#" onclick="openWorkItemModal(${item.id});return false;" title="${escHtml(title)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;color:var(--text);text-decoration:none;">${escHtml(title)}</a></td>
-    <td data-col="status"><span class="badge ${stateBadgeClass(state)}">${escHtml(state || '–')}</span></td>
-    <td data-col="remaining" style="font-family:'IBM Plex Mono',monospace;text-align:right;">${escHtml(remaining)}</td>
-  </tr>`;
-}
-
 function statusTreeRowHtml(row, features, stories, listWidth) {
   if (!row) return '';
   if (row.type === 'group') {
@@ -1597,37 +1587,34 @@ function statusTreeRowsHtml(rows, features, stories, listWidth) {
   return (rows || []).map(row => statusTreeRowHtml(row, features, stories, listWidth)).join('');
 }
 
+// Helpers for DevOpsStatusLanesView (lane rows, summaries and the triage panel).
+function statusLanesViewHelpers() {
+  return {
+    escHtml,
+    stateBadgeClass,
+    workItemState,
+    workItemType,
+    remainingWork: statusRemainingWorkValue,
+    originalEstimate: statusOriginalEstimateValue,
+    formatNumeric: formatNumericOrDash,
+    priorityLevel: workItemPriorityLevel,
+    priorityBadgeClass,
+    priorityOptions: PRIORITY_OPTIONS,
+    notStartedStateKey: statusNotStartedStateKey,
+    editMode: globalEditMode,
+  };
+}
+
 function statusLaneItemHtml(item, options = {}) {
-  const title = String(item?.fields?.['System.Title'] || `#${item.id}`).trim();
-  const stateOverride = String(options.stateOverride || '').trim();
-  const state = stateOverride || workItemState(item);
-  const type = workItemType(item);
-  const forceRemainingZero = !!options.forceRemainingZero;
-  const remainingRaw = forceRemainingZero ? 0 : statusRemainingWorkValue(item);
-  const remaining = formatNumericOrDash(remainingRaw);
-  const original = formatNumericOrDash(statusOriginalEstimateValue(item));
-  return `<div class="status-lane-row-item" data-item-id="${Number(item?.id || 0)}" onclick="openWorkItemModal(${item.id})">
-    <div style="font-size:0.72rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(type)}</div>
-    <div class="status-lane-item-title" title="${escHtml(title)}">${escHtml(title)}</div>
-    <div class="status-lane-item-state"><span class="badge ${stateBadgeClass(state)}">${escHtml(state || '–')}</span></div>
-    <div class="status-lane-item-num" style="text-align:right;">${escHtml(remaining)}</div>
-    <div class="status-lane-item-num" style="text-align:right;">${escHtml(original)}</div>
-  </div>`;
+  return DevOpsStatusLanesView.laneItemHtml(item, options, statusLanesViewHelpers());
 }
 
 function statusLaneEmptyHtml() {
-  return '<div class="status-lane-empty">Inga tickets</div>';
+  return DevOpsStatusLanesView.laneEmptyHtml();
 }
 
 function statusLaneHeaderSummaryHtml(items, options = {}) {
-  const forceRemainingZero = !!options.forceRemainingZero;
-  const remainingText = forceRemainingZero
-    ? '0'
-    : statusSumDisplay(items, statusRemainingWorkValue);
-  return `
-    <span class="status-summary-chip">Tickets <strong>${items.length}</strong></span>
-    <span class="status-summary-chip">Remaining <strong>${remainingText}</strong></span>
-    <span class="status-summary-chip">Original <strong>${statusSumDisplay(items, statusOriginalEstimateValue)}</strong></span>`;
+  return DevOpsStatusLanesView.laneHeaderSummaryHtml(items, options, statusLanesViewHelpers());
 }
 
 function statusBurndownDateKey(date) {
@@ -15782,89 +15769,7 @@ function statusRefresh() {
 
 function statusRenderTriagePanel(targetEl, items, from, to) {
   if (!targetEl) return;
-  const fromText = from ? from.toLocaleDateString('sv-SE') : '–';
-  const toText = to ? to.toLocaleDateString('sv-SE') : '–';
-
-  const laneDefs = [
-    { key: 'new', label: 'New', hint: 'State: New' },
-    { key: 'pending', label: 'Pending', hint: 'State: Pending' },
-    { key: 'ready', label: 'Ready to start', hint: 'State: Ready to start' },
-    { key: 'other', label: 'Övriga ej påbörjade', hint: 'Andra ej påbörjade states' },
-  ];
-  const laneBuckets = { new: [], pending: [], ready: [], other: [] };
-
-  (items || []).forEach(item => {
-    const key = statusNotStartedStateKey(workItemState(item));
-    if (key === 'ready') laneBuckets.ready.push(item);
-    else if (key === 'pending') laneBuckets.pending.push(item);
-    else if (key === 'new') laneBuckets.new.push(item);
-    else laneBuckets.other.push(item);
-  });
-
-  const rowHtml = (item) => {
-    const state = workItemState(item) || '–';
-    const original = formatNumericOrDash(statusOriginalEstimateValue(item));
-    const currentPrio = workItemPriorityLevel(item);
-    const createdDate = item?.fields?.['System.CreatedDate']
-      ? new Date(item.fields['System.CreatedDate']).toLocaleDateString('sv-SE')
-      : '–';
-    const priorityCell = globalEditMode
-      ? `<select class="prio-select" style="width:100%;font-size:0.74rem;padding:4px 6px;" onclick="event.stopPropagation()" onchange="event.stopPropagation();savePriorityLevel(${item.id}, this.value)">
-          <option value="" ${!currentPrio ? 'selected' : ''}>–</option>
-          ${PRIORITY_OPTIONS.map(v => `<option value="${escHtml(v)}" ${currentPrio === v ? 'selected' : ''}>${escHtml(v)}</option>`).join('')}
-        </select>`
-      : (currentPrio
-        ? `<span class="prio-badge ${priorityBadgeClass(currentPrio)}" style="font-size:0.78rem;">${escHtml(currentPrio)}</span>`
-        : '<span style="color:var(--muted);font-size:0.78rem;">–</span>');
-    return `<div class="status-triage-row-item" onclick="openWorkItemModal(${item.id})" title="#${item.id}">
-      <div class="status-triage-cell-num">#${item.id}</div>
-      <div class="status-triage-cell-title">${escHtml(String(item?.fields?.['System.Title'] || ''))}</div>
-      <div><span class="badge ${stateBadgeClass(state)}">${escHtml(state)}</span></div>
-      <div class="status-triage-cell-num" style="text-align:right;">${escHtml(original)}</div>
-      <div class="status-triage-cell-date">${escHtml(createdDate)}</div>
-      <div>${priorityCell}</div>
-    </div>`;
-  };
-
-  const laneHtml = laneDefs.map(lane => {
-    const laneItems = laneBuckets[lane.key] || [];
-    const summary = statusLaneHeaderSummaryHtml(laneItems);
-    const body = laneItems.length
-      ? `<div class="status-triage-grid-head">
-          <div>ID</div>
-          <div>Titel</div>
-          <div>State</div>
-          <div style="text-align:right;">Original</div>
-          <div>Created date</div>
-          <div>Priority level</div>
-        </div>${laneItems.map(rowHtml).join('')}`
-      : '<div class="status-triage-empty">Inga tickets</div>';
-    return `<div class="status-lane" id="statusTriageLane${lane.key === 'new' ? 'New' : lane.key === 'pending' ? 'Pending' : lane.key === 'ready' ? 'Ready' : 'Other'}">
-      <div class="status-lane-head" onclick="statusToggleTriageLaneFocus('${lane.key}')" title="Klicka för att visa endast denna lane">
-        <div class="status-lane-head-title">
-          <strong>${escHtml(lane.label)}</strong>
-          <span class="status-summary-chip">${escHtml(lane.hint)}</span>
-        </div>
-        <div class="status-lane-summary">${summary}</div>
-      </div>
-      <div class="status-lane-body">${body}</div>
-    </div>`;
-  }).join('');
-
-  const totalItems = (items || []).length;
-
-  targetEl.innerHTML = `
-    <div class="status-triage-head">
-      <span class="status-triage-title">Triage</span>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-        <span class="status-summary-chip">Tickets <strong>${totalItems}</strong></span>
-        <span class="status-summary-chip">Intervall <strong>${escHtml(fromText)} → ${escHtml(toText)}</strong></span>
-      </div>
-    </div>
-    <div class="status-lanes-panel status-triage-lanes" id="statusTriageLanesPanel">
-      ${laneHtml}
-    </div>`;
-
+  targetEl.innerHTML = DevOpsStatusLanesView.renderTriagePanel(items, from, to, statusLanesViewHelpers());
   statusApplyTriageLaneFocusUI();
 }
 
@@ -16049,30 +15954,13 @@ async function statusSetDoneLaneRemainingZero(ev) {
     btn.textContent = 'Sätter...';
   }
 
-  const fieldPath = 'Microsoft.VSTS.Scheduling.RemainingWork';
+  const fieldPath = DevOpsStatusFlowData.REMAINING_WORK_FIELD;
+  const plan = DevOpsStatusFlowData.planRemainingZero(ids, allItems, parseNumericFieldValue);
   let okCount = 0;
-  let failCount = 0;
-  let skippedCount = 0;
-
-  for (const id of ids) {
-    const item = allItems.find(i => Number(i?.id || 0) === id);
-    if (!item) {
-      failCount += 1;
-      continue;
-    }
-    const rawRemaining = item?.fields?.[fieldPath];
-    const rawRemainingText = String(rawRemaining ?? '').trim();
-    if (rawRemaining == null || rawRemainingText === '') {
-      skippedCount += 1;
-      continue;
-    }
-    const currentRemaining = parseNumericFieldValue(rawRemaining);
-    if (currentRemaining == null || currentRemaining === 0) {
-      skippedCount += 1;
-      continue;
-    }
+  let failCount = plan.missing;
+  for (const item of plan.targets) {
     try {
-      const res = await witPatch(id, [{ op: 'add', path: `/fields/${fieldPath}`, value: 0 }]);
+      const res = await witPatch(item.id, [{ op: 'add', path: `/fields/${fieldPath}`, value: 0 }]);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       item.fields[fieldPath] = 0;
       okCount += 1;
@@ -16082,21 +15970,7 @@ async function statusSetDoneLaneRemainingZero(ev) {
   }
 
   await renderStatusTab();
-  if (okCount > 0 && failCount === 0) {
-    showToast(`Klara: satte Remaining Work = 0 för ${okCount} ticket(s).${skippedCount ? ` Hoppade över ${skippedCount} med 0 eller tomt värde.` : ''}`);
-  } else if (okCount > 0) {
-    showToast(`Klara: uppdaterade ${okCount}, misslyckades ${failCount}.${skippedCount ? ` Hoppade över ${skippedCount} med 0 eller tomt värde.` : ''}`);
-  } else if (skippedCount > 0 && failCount === 0) {
-    showToast(`Klara: inga ändringar behövdes. ${skippedCount} ticket(s) hade 0 eller tomt Remaining Work.`);
-  } else {
-    showToast('Kunde inte uppdatera Remaining Work i Klara.');
-  }
-}
-
-function statusSumDisplay(items, getter) {
-  const values = (items || []).map(getter).filter(v => v != null && Number.isFinite(v));
-  if (!values.length) return '–';
-  return String(values.reduce((sum, value) => sum + value, 0));
+  showToast(DevOpsStatusFlowData.remainingZeroMessage({ ok: okCount, failed: failCount, skipped: plan.skipped }));
 }
 
 async function renderStatusTab() {
