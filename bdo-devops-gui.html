@@ -80,6 +80,7 @@
 <script src="scripts/views/status-lanes-view.js"></script>
 <script src="scripts/kanban-card-data.js"></script>
 <script src="scripts/kanban-move-plan.js"></script>
+<script src="scripts/sprint-iterations.js"></script>
 <script src="scripts/views/tshirt-tables.js"></script>
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
@@ -5759,36 +5760,12 @@ function sprintSelectedTeamForProject(project) {
 }
 
 function sprintAllowedAreaPathsForProject(project) {
-  const cleanProject = String(project || '').trim();
-  if (!cleanProject) return [];
-  if (!selectedProjects || selectedProjects.size === 0) return [];
-
-  const selectedTeams = [...(selectedProjects || new Set())]
-    .map(entry => String(entry || '').trim())
-    .filter(entry => entry.startsWith(`${cleanProject}::`))
-    .map(entry => entry.split('::')[1] || '')
-    .filter(Boolean);
-
-  const uniqueTeams = [...new Set(selectedTeams)];
-  const paths = new Set();
-  uniqueTeams.forEach(team => sprintTeamAreaPaths(cleanProject, team).forEach(path => paths.add(path)));
-  return [...paths];
+  return DevOpsSprintIterations.allowedAreaPaths(project, selectedProjects, sprintTeamAreaPaths);
 }
 
 function sprintItemMatchesAllowedAreaPaths(item) {
   try {
-    const project = workItemProject(item, '');
-    const allowedPaths = sprintAllowedAreaPathsForProject(project);
-    if (!allowedPaths.length) return true;
-
-    const itemAreaPath = String(item?.fields?.['System.AreaPath'] || '').trim();
-    if (!itemAreaPath) return false;
-
-    return allowedPaths.some(path => {
-      const cleanPath = String(path || '').trim();
-      if (!cleanPath) return false;
-      return itemAreaPath === cleanPath || itemAreaPath.startsWith(`${cleanPath}\\`);
-    });
+    return DevOpsSprintIterations.matchesAreaPaths(item, sprintAllowedAreaPathsForProject(workItemProject(item, '')));
   } catch (e) {
     console.error('sprintItemMatchesAllowedAreaPaths error:', e, item);
     return true;
@@ -5868,64 +5845,7 @@ function sprintSelectedTeamsForProject(project) {
 }
 
 function sprintFilterIterationCatalogByScope() {
-  if (!selectedProjects || selectedProjects.size === 0) {
-    return sprintIterationsCatalog;
-  }
-
-  const allowedProjects = new Set([...selectedProjects]
-    .map(entry => String(entry || '').trim())
-    .filter(entry => !entry.includes('::'))
-    .filter(Boolean)
-  );
-
-  const projectsWithSelectedTeams = new Set();
-  [...selectedProjects].forEach(entry => {
-    const cleanEntry = String(entry || '').trim();
-    if (cleanEntry.includes('::')) {
-      const project = cleanEntry.split('::')[0];
-      if (project) projectsWithSelectedTeams.add(project);
-    }
-  });
-
-  const validProjects = [...new Set([...allowedProjects, ...projectsWithSelectedTeams])];
-  if (validProjects.length === 0) {
-    return sprintIterationsCatalog;
-  }
-
-  const allSprintGoals = allItems
-    .filter(sprintGoalType);
-
-  const allGoalsByIterationPath = new Map();
-  allSprintGoals.forEach(goal => {
-    const iterPath = String(goal.fields?.['System.IterationPath'] || '').trim();
-    if (!iterPath) return;
-    if (!allGoalsByIterationPath.has(iterPath)) {
-      allGoalsByIterationPath.set(iterPath, []);
-    }
-    allGoalsByIterationPath.get(iterPath).push(goal);
-  });
-
-  const goalsInScope = allSprintGoals
-    .filter(sprintItemMatchesAllowedAreaPaths);
-
-  const iterationsWithGoalsInScope = new Set(
-    goalsInScope
-      .map(goal => (goal.fields['System.IterationPath'] || '').trim())
-      .filter(Boolean)
-  );
-
-  return sprintIterationsCatalog.filter(iter => {
-    const iterProject = String(iter.project || '').trim();
-    if (!validProjects.includes(iterProject)) return false;
-
-    const iterPath = String(iter.path || '').trim();
-    if (!iterPath) return true;
-
-    const hasAnyGoalsInIteration = allGoalsByIterationPath.has(iterPath);
-    if (!hasAnyGoalsInIteration) return true;
-
-    return iterationsWithGoalsInScope.has(iterPath);
-  });
+  return DevOpsSprintIterations.filterCatalogByScope(sprintIterationsCatalog, selectedProjects, allItems.filter(sprintGoalType), sprintItemMatchesAllowedAreaPaths);
 }
 
 // ── Sprint rank helpers ───────────────────────────────────────────────────────
@@ -6853,72 +6773,23 @@ async function sprintDropBeforeCard(event, beforeItemId) {
   }
 
 function sprintIterationCandidatesForProject(project, rawPath) {
-  const p = String(rawPath || '').trim();
-  if (!p) return [];
-
-  const normalized = p.replace(/\//g, '\\');
-  const last = normalized.split('\\').pop() || normalized;
-  const out = [normalized];
-
-  // Some catalogs return paths like Project\Iteration\Iteration N.
-  out.push(normalized.replace(/\\Iteration\\([^\\]+)$/i, '\\$1'));
-  out.push(`${project}\\${last}`);
-  out.push(`${project}\\Iteration ${last.replace(/^Iteration\s*/i, '').trim()}`);
-
-  return [...new Set(out.map(x => String(x || '').trim()).filter(Boolean))];
+  return DevOpsSprintIterations.candidatesForProject(project, rawPath);
 }
 
 function sprintResolveIterationPath(project, rawPath) {
-  const candidates = sprintIterationCandidatesForProject(project, rawPath);
-  if (!candidates.length) return '';
+  return DevOpsSprintIterations.resolveIterationPath(project, rawPath, sprintIterationsCatalog);
+}
 
-  const projectPaths = sprintIterationsCatalog
-    .filter(i => (i.project || '') === project)
-    .map(i => String(i.path || '').trim())
+// Iteration paths already used by loaded sprint goals in the project (item order).
+function sprintGoalIterationPathsForProject(project) {
+  return allItems
+    .filter(i => sprintGoalType(i) && (workItemProject(i, '') || '') === project)
+    .map(i => String(i.fields['System.IterationPath'] || '').trim())
     .filter(Boolean);
-  const projectPathSet = new Set(projectPaths);
-
-  for (const cand of candidates) {
-    if (projectPathSet.has(cand)) return cand;
-  }
-
-  const normalized = String(rawPath || '').replace(/\//g, '\\').trim();
-  const leaf = (normalized.split('\\').pop() || '').toLowerCase();
-  if (leaf) {
-    const byName = sprintIterationsCatalog.find(i =>
-      (i.project || '') === project && String(i.name || '').trim().toLowerCase() === leaf
-    );
-    if (byName?.path) return String(byName.path).trim();
-  }
-
-  // Fallback to first candidate if no catalog match exists.
-  return candidates[0];
 }
 
 function sprintIterationPatchCandidates(project, rawPath) {
-  const normalized = String(rawPath || '').replace(/\//g, '\\').trim();
-  const leaf = (normalized.split('\\').pop() || '').trim().toLowerCase();
-  const out = [];
-
-  // First, trust exact paths already used by loaded Sprint goals in same project.
-  allItems.forEach(i => {
-    if (!sprintGoalType(i)) return;
-    const p = workItemProject(i, '') || '';
-    if (p !== project) return;
-    const ip = String(i.fields['System.IterationPath'] || '').trim();
-    if (!ip) return;
-    if (ip === normalized) out.push(ip);
-    if (leaf && (ip.split('\\').pop() || '').trim().toLowerCase() === leaf) out.push(ip);
-  });
-
-  // Then, use catalog resolution.
-  const resolved = sprintResolveIterationPath(project, normalized);
-  if (resolved) out.push(resolved);
-
-  // Finally, keep heuristic candidates.
-  sprintIterationCandidatesForProject(project, normalized).forEach(c => out.push(c));
-
-  return [...new Set(out.map(x => String(x || '').trim()).filter(Boolean))];
+  return DevOpsSprintIterations.patchCandidates(project, rawPath, sprintIterationsCatalog, sprintGoalIterationPathsForProject(project));
 }
 
 async function sprintProjectIterationPathsFromApi(project) {
@@ -6992,106 +6863,21 @@ async function sprintTeamIterationCatalogFromApi(project, team) {
 async function sprintIterationPatchCandidatesValidated(project, rawPath) {
   const candidates = sprintIterationPatchCandidates(project, rawPath);
   if (!candidates.length) return [];
-
-  const proj = String(project || '').trim();
-  const normalized = String(rawPath || '').replace(/\//g, '\\').trim();
-
-  const knownProjectPaths = new Set(
-    [
-      ...sprintIterationsCatalog
-        .filter(i => String(i.project || '').trim() === proj)
-        .map(i => String(i.path || '').trim()),
-    ]
-      .map(x => String(x || '').trim())
-      .filter(Boolean)
-  );
-
   const apiPaths = await sprintProjectIterationPathsFromApi(project);
-  if (!apiPaths.length) {
-    // API unavailable: only trust paths already known in this project.
-    const knownLower = new Set([...knownProjectPaths].map(p => p.toLowerCase()));
-    if (normalized && knownLower.has(normalized.toLowerCase())) {
-      const out = [normalized];
-      sprintDebug('iter-candidates-no-api', { project: proj, rawPath, normalized, out, knownCount: knownProjectPaths.size });
-      return out;
-    }
-
-    const exactKnown = candidates.filter(c => knownLower.has(String(c || '').trim().toLowerCase()));
-    if (exactKnown.length) {
-      const out = [...new Set(exactKnown.map(x => String(x || '').trim()).filter(Boolean))];
-      sprintDebug('iter-candidates-no-api', { project: proj, rawPath, normalized, out, knownCount: knownProjectPaths.size });
-      return out;
-    }
-
-    const leaf = (normalized.split('\\').pop() || '').trim().toLowerCase();
-    if (leaf) {
-      const leafKnown = [...knownProjectPaths].filter(p => (String(p || '').split('\\').pop() || '').trim().toLowerCase() === leaf);
-      if (leafKnown.length) {
-        sprintDebug('iter-candidates-no-api', { project: proj, rawPath, normalized, out: leafKnown, knownCount: knownProjectPaths.size });
-        return leafKnown;
-      }
-    }
-    sprintDebug('iter-candidates-no-api-empty', { project: proj, rawPath, normalized, knownCount: knownProjectPaths.size });
-    return [];
-  }
-
-  const apiSet = new Set(apiPaths.map(p => String(p || '').trim().toLowerCase()));
-  if (normalized && apiSet.has(normalized.toLowerCase())) {
-    const out = [normalized];
-    sprintDebug('iter-candidates-api-exact', { project: proj, rawPath, normalized, out, apiCount: apiPaths.length });
-    return out;
-  }
-
-  // Prefer exact project + leaf canonical form for patterns like "Roadmap\\Iteration 1".
-  const normalizedLeaf = (normalized.split('\\').pop() || '').trim();
-  if (proj && normalizedLeaf) {
-    const canonical = `${proj}\\${normalizedLeaf}`;
-    if (apiSet.has(canonical.toLowerCase())) {
-      const out = [canonical];
-      sprintDebug('iter-candidates-api-canonical', { project: proj, rawPath, normalized, out, apiCount: apiPaths.length });
-      return out;
-    }
-  }
-
-  const exact = candidates.filter(c => apiSet.has(String(c || '').trim().toLowerCase()));
-  if (exact.length) {
-    const out = [...new Set(exact.map(x => String(x || '').trim()).filter(Boolean))];
-    sprintDebug('iter-candidates-api-exact-from-heuristic', { project: proj, rawPath, normalized, out, apiCount: apiPaths.length });
-    return out;
-  }
-
-  const leaf = (normalized.split('\\').pop() || '').trim().toLowerCase();
-  if (leaf) {
-    const leafMatches = apiPaths.filter(p => (String(p || '').split('\\').pop() || '').trim().toLowerCase() === leaf);
-    if (leafMatches.length) {
-      sprintDebug('iter-candidates-api-leaf', { project: proj, rawPath, normalized, out: leafMatches, apiCount: apiPaths.length });
-      return leafMatches;
-    }
-  }
-
-  // API list exists but no candidate matched -> avoid invalid heuristic paths.
-  sprintDebug('iter-candidates-api-empty', { project: proj, rawPath, normalized, apiCount: apiPaths.length });
-  return [];
+  return DevOpsSprintIterations.validateCandidates(project, rawPath, candidates, {
+    catalog: sprintIterationsCatalog,
+    apiPaths,
+    debug: sprintDebug,
+  });
 }
 
 function sprintProjectForPath(pathKey) {
-  const path = String(pathKey || '').trim();
-
-  if (path && path !== '__unscheduled__' && path !== '__backlog__') {
-    const meta = sprintColumnMetaForPath(path);
-    if (meta?.project) return meta.project;
-
-    const fromItem = allItems.find(i =>
-      sprintGoalType(i) && ((i.fields['System.IterationPath'] || '').trim() === path)
-    );
-    if (fromItem) return workItemProject(fromItem, '') || '';
-
-    const prefix = path.split('\\')[0] || '';
-    if (prefix) return prefix;
-  }
-
-  const uniqueProjects = [...new Set([...selectedProjects].map(entry => entry.includes('::') ? entry.split('::')[0] : entry))];
-  return uniqueProjects.length === 1 ? uniqueProjects[0] : '';
+  return DevOpsSprintIterations.projectForPath(pathKey, {
+    catalog: sprintIterationsCatalog,
+    sprintGoals: allItems.filter(sprintGoalType),
+    getProject: workItemProject,
+    selectedProjects,
+  });
 }
 
 function sprintStartInlineCreate(pathKey) {
@@ -7327,67 +7113,27 @@ async function createSprintGoal() {
 }
 
 function sprintColumnMetaForPath(path) {
-  if (sprintIsBacklogPathKey(path)) {
-    const project = sprintBacklogProjectFromKey(path);
-    return { path, name: 'Backlog', project, startDate: '', finishDate: '' };
-  }
-  if (path === '__backlog__') {
-    return { path, name: 'Backlog', startDate: '', finishDate: '' };
-  }
-  if (path === '__unscheduled__') {
-    return { path, name: 'Ej satt', startDate: '', finishDate: '' };
-  }
-  const hit = sprintIterationsCatalog.find(i => i.path === path);
-  if (hit) return hit;
-  return { path, name: path.split('\\').pop() || path, startDate: '', finishDate: '' };
+  return DevOpsSprintIterations.columnMeta(path, sprintIterationsCatalog);
 }
 
 function sprintBacklogPathKey(project) {
-  const proj = String(project || '').trim();
-  return proj ? `__backlog__::${proj}` : '__backlog__';
+  return DevOpsSprintIterations.backlogPathKey(project);
 }
 
 function sprintIsBacklogPathKey(path) {
-  const p = String(path || '').trim();
-  return p === '__backlog__' || p.startsWith('__backlog__::');
+  return DevOpsSprintIterations.isBacklogPathKey(path);
 }
 
 function sprintBacklogProjectFromKey(path) {
-  const p = String(path || '').trim();
-  if (!p.startsWith('__backlog__::')) return '';
-  return String(p.slice('__backlog__::'.length) || '').trim();
+  return DevOpsSprintIterations.backlogProjectFromKey(path);
 }
 
 function sprintIsIterationLikePath(path) {
-  const p = String(path || '').trim();
-  if (!p || sprintIsBacklogPathKey(p) || p === '__unscheduled__') return false;
-  const parts = p.split('\\').map(x => String(x || '').trim()).filter(Boolean);
-  const leaf = parts.length ? parts[parts.length - 1] : '';
-
-  // Any non-root iteration path under a project is a valid iteration even if the leaf
-  // name does not use a Sprint/Iteration prefix.
-  if (parts.length >= 2) return true;
-
-  // Common naming patterns: Iteration X, Sprint X, etc.
-  if (/^(iteration|sprint)\b/i.test(leaf)) return true;
-  if (parts.some(seg => /^iteration\b/i.test(seg))) return true;
-
-  // If catalog has dates, treat as a sprint column regardless of label.
-  const meta = sprintColumnMetaForPath(p);
-  if (meta.startDate || meta.finishDate) return true;
-
-  // Catalog path under a parent node (contains '\\') is typically an iteration node.
-  const inCatalog = sprintIterationsCatalog.some(i => String(i.path || '').trim() === p);
-  if (inCatalog && p.includes('\\')) return true;
-
-  return false;
+  return DevOpsSprintIterations.isIterationLikePath(path, sprintIterationsCatalog);
 }
 
 function sprintPathIdentity(path) {
-  const meta = sprintColumnMetaForPath(path);
-  const proj = String(meta.project || String(path || '').split('\\')[0] || '').toLowerCase();
-  const name = String(meta.name || String(path || '').split('\\').pop() || path || '').toLowerCase();
-  return `${proj}::${name}`;
+  return DevOpsSprintIterations.pathIdentity(path, sprintIterationsCatalog);
 }
 
 function kanbanIsNoSprintPath(path) {

@@ -99,6 +99,7 @@
         const statusLanesView = runStatusLanesViewTests(appWindow.DevOpsStatusLanesView, appWindow.DevOpsStatusFlowData, appWindow.escHtml);
         const kanbanCardData = runKanbanCardDataTests(appWindow.DevOpsKanbanCardData);
         const kanbanMovePlan = runKanbanMovePlanTests(appWindow.DevOpsKanbanMovePlan);
+        const sprintIterations = runSprintIterationsTests(appWindow.DevOpsSprintIterations);
         report = {
           domain,
           smoke,
@@ -183,6 +184,7 @@
           statusLanesView,
           kanbanCardData,
           kanbanMovePlan,
+          sprintIterations,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3839,6 +3841,45 @@
         ops.length === 2 && ops[0].op === 'replace' && ops[0].value === 'Active' && ops[1].path === '/fields/Microsoft.VSTS.Common.StackRank' && ops[1].value === 150,
         sameStateOps.length === 0 && plan.stateRetryOps(sameStateOps) === null && plan.stateRetryOps([{ op: 'add', path: '/fields/Microsoft.VSTS.Common.StackRank', value: 1 }]) === null,
         retry[0].op === 'add' && retry[0].path === '/fields/System.State' && retry[1] === ops[1] && ops[0].op === 'replace',
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runSprintIterationsTests(it) {
+      const catalog = [
+        { project: 'Alfa', path: 'Alfa\\Sprint 1', name: 'Sprint 1', startDate: '2026-01-05', finishDate: '2026-01-16' },
+        { project: 'Alfa', path: 'Alfa\\2026\\Q1', name: 'Q1', startDate: '', finishDate: '' },
+        { project: 'Roadmap', path: 'Roadmap\\Iteration 3', name: 'Iteration 3', startDate: '', finishDate: '' },
+        { project: 'Beta', path: 'Beta\\Sprint 9', name: 'Sprint 9', startDate: '', finishDate: '' },
+      ];
+      const goal = (id, project, iter, area) => ({ id, fields: { 'System.TeamProject': project, 'System.IterationPath': iter, 'System.AreaPath': area } });
+      const getProject = (item, fallback) => item.fields['System.TeamProject'] || fallback;
+      const events = [];
+      const debug = (event, data) => events.push(event);
+      const validate = (project, raw, apiPaths) => it.validateCandidates(project, raw, it.patchCandidates(project, raw, catalog, []), { catalog, apiPaths, debug });
+      const teamAreas = (project, team) => ({ 'Alfa::A': ['Alfa\\Team A'], 'Alfa::B': ['Alfa\\Team B', 'Alfa\\Team A'] })[`${project}::${team}`] || [];
+      const goals = [goal(1, 'Alfa', 'Alfa\\Sprint 1', 'Alfa\\Team B'), goal(2, 'Alfa', 'Alfa\\2026\\Q1', 'Alfa\\Team A\\Sub')];
+      const scoped = selected => it.filterCatalogByScope(catalog, new Set(selected), goals, g => it.matchesAreaPaths(g, it.allowedAreaPaths(getProject(g, ''), new Set(selected), teamAreas))).map(i => i.path).join('|');
+      const checks = [
+        it.backlogPathKey(' Alfa ') === '__backlog__::Alfa' && it.backlogPathKey('') === '__backlog__' && it.isBacklogPathKey('__backlog__::X') && !it.isBacklogPathKey('Alfa') && it.backlogProjectFromKey('__backlog__:: Beta ') === 'Beta',
+        it.columnMeta('Alfa\\Sprint 1', catalog) === catalog[0] && it.columnMeta('__unscheduled__', catalog).name === 'Ej satt' && it.columnMeta('__backlog__::Alfa', catalog).project === 'Alfa' && it.columnMeta('X\\Y', catalog).name === 'Y',
+        it.isIterationLikePath('Alfa\\Anything', catalog) && it.isIterationLikePath('Sprint 4', catalog) && !it.isIterationLikePath('Alfa', catalog) && !it.isIterationLikePath('__unscheduled__', catalog),
+        it.pathIdentity('Alfa\\Sprint 1', catalog) === 'alfa::sprint 1' && it.pathIdentity('Gamma\\Sprint X', catalog) === 'gamma::sprint x',
+        JSON.stringify(it.candidatesForProject('P', 'P/Iteration/Sprint 2')) === JSON.stringify(['P\\Iteration\\Sprint 2', 'P\\Sprint 2', 'P\\Iteration Sprint 2']) && it.candidatesForProject('P', ' ').length === 0,
+        it.resolveIterationPath('Alfa', 'Alfa\\Iteration\\Sprint 1', catalog) === 'Alfa\\Sprint 1' && it.resolveIterationPath('Alfa', 'Other\\Q1', catalog) === 'Alfa\\2026\\Q1' && it.resolveIterationPath('Alfa', 'Alfa\\Nytt', catalog) === 'Alfa\\Nytt',
+        JSON.stringify(it.patchCandidates('Alfa', 'X\\Sprint 1', catalog, ['Alfa\\Old\\Sprint 1', 'Alfa\\Q1'])) === JSON.stringify(['Alfa\\Old\\Sprint 1', 'Alfa\\Sprint 1', 'X\\Sprint 1', 'Alfa\\Iteration Sprint 1']),
+        JSON.stringify(validate('Alfa', 'Alfa\\Sprint 1', ['alfa\\sprint 1'])) === JSON.stringify(['Alfa\\Sprint 1']) && events.pop() === 'iter-candidates-api-exact',
+        JSON.stringify(validate('Roadmap', 'Roadmap\\Iteration\\Iteration 3', ['Roadmap\\Iteration 3'])) === JSON.stringify(['Roadmap\\Iteration 3']) && events.pop() === 'iter-candidates-api-canonical',
+        JSON.stringify(validate('Alfa', 'Z\\Q1', ['Alfa\\Archive\\Q1'])) === JSON.stringify(['Alfa\\Archive\\Q1']) && events.pop() === 'iter-candidates-api-leaf',
+        validate('Alfa', 'Alfa\\Saknas', ['Alfa\\Sprint 1']).length === 0 && events.pop() === 'iter-candidates-api-empty',
+        JSON.stringify(validate('Alfa', 'Alfa\\Sprint 1', [])) === JSON.stringify(['Alfa\\Sprint 1']) && events.pop() === 'iter-candidates-no-api',
+        validate('Alfa', 'Alfa\\Saknas', []).length === 0 && events.pop() === 'iter-candidates-no-api-empty',
+        JSON.stringify(it.allowedAreaPaths('Alfa', new Set(['Alfa::A', 'Alfa::B', 'Beta::A']), teamAreas)) === JSON.stringify(['Alfa\\Team A', 'Alfa\\Team B']) && it.allowedAreaPaths('Alfa', new Set(), teamAreas).length === 0,
+        it.matchesAreaPaths(goals[1], ['Alfa\\Team A']) && !it.matchesAreaPaths(goals[0], ['Alfa\\Team A']) && it.matchesAreaPaths(goals[0], []) && !it.matchesAreaPaths(goal(3, 'Alfa', '', ''), ['Alfa']),
+        scoped([]) === catalog.map(i => i.path).join('|') && scoped(['Beta']) === 'Beta\\Sprint 9' && scoped(['Alfa::A']) === 'Alfa\\2026\\Q1',
+        it.projectForPath('Alfa\\Sprint 1', { catalog, sprintGoals: [], getProject, selectedProjects: new Set() }) === 'Alfa' && it.projectForPath('Gamma\\X', { catalog, sprintGoals: [], getProject, selectedProjects: new Set() }) === 'Gamma',
+        it.projectForPath('__unscheduled__', { catalog, sprintGoals: [], getProject, selectedProjects: new Set(['Alfa', 'Alfa::A']) }) === 'Alfa' && it.projectForPath('', { catalog, sprintGoals: [], getProject, selectedProjects: new Set(['Alfa', 'Beta']) }) === '',
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
