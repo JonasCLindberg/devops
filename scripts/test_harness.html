@@ -95,6 +95,7 @@
         const navigation = runNavigationTests(appWindow.DevOpsNavigation);
         const uiPreferences = runUiPreferencesTests(appWindow.DevOpsUiPreferences);
         const backlogFilter = runBacklogFilterTests(appWindow.DevOpsBacklogFilter);
+        const statusPdfExport = runStatusPdfExportTests(appWindow.DevOpsStatusPdfExport);
         report = {
           domain,
           smoke,
@@ -175,6 +176,7 @@
           navigation,
           uiPreferences,
           backlogFilter,
+          statusPdfExport,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3652,6 +3654,69 @@
         ids({ showCompletedEpics: true, colFilters: { typ: 'feature' } }) === '2,4,6,10,12',
         filter.isCompletedState('closed') && filter.isCompletedState('mystery state') && !filter.isCompletedState('') && !filter.isCompletedState('in progress'),
         filter.filterItems(null, base, helpers).length === 0,
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function recordingPdfDoc() {
+      const log = [];
+      let pages = 1;
+      let finalY = null;
+      const internal = { pageSize: { getWidth: () => 842, getHeight: () => 595 }, getNumberOfPages: () => pages };
+      const doc = new Proxy({}, {
+        get(_, prop) {
+          if (prop === 'internal') return internal;
+          if (prop === 'lastAutoTable') return finalY == null ? undefined : { finalY };
+          if (prop === 'autoTable') return options => {
+            const statusColors = (options.body || []).map(row => {
+              const cell = { raw: row.status, styles: {} };
+              options.didParseCell?.({ section: 'body', column: { dataKey: 'status' }, cell, row: { raw: row } });
+              return cell.styles.textColor?.join('-');
+            });
+            log.push(['autoTable', options, statusColors]);
+            finalY = options.startY + 20 * (options.body || []).length;
+          };
+          return (...args) => { log.push([prop, args]); if (prop === 'addPage') pages++; return doc; };
+        },
+      });
+      return { doc, log, pages: () => pages };
+    }
+
+    function runStatusPdfExportTests(pdf) {
+      const day = n => new Date(2026, 0, n);
+      const row = (id, status) => ({ id, type: 'User Story', title: `Story ${id}`, status, prio: '1', remaining: '1', original: '2', changedDateText: '–' });
+      const snapshot = (overrides = {}) => ({
+        from: day(1), to: day(3), selectedPath: 'P\\S1', hasActiveFilter: true,
+        laneRows: { started: [row(1, 'In Progress')], testing: [], done: [row(2, 'Completed')], notStarted: [] },
+        burndown: { mode: 'estimates', totalLabel: 'Estimates', series: [1, 2, 3].map((n, i) => ({ date: day(n), remaining: 6 - i * 2 })), deltas: [0, 2, 2], totalValue: 8, start: 6, end: 2, burned: 4, donePct: 75 },
+        feature: { rows: [{ title: 'Feature A', original: 4, burned: 1 }] },
+        ...overrides,
+      });
+      const labels = { sprintLabel: 'S1', fromText: '2026-01-01', toText: '2026-01-03', exportedAt: 'NU', dateKey: d => `2026-01-0${d.getDate()}` };
+      const full = recordingPdfDoc();
+      pdf.renderDocument(full.doc, snapshot(), labels);
+      const texts = full.log.filter(([m]) => m === 'text').map(([, args]) => String(args[0]));
+      const tables = full.log.filter(([m]) => m === 'autoTable');
+      const empty = recordingPdfDoc();
+      pdf.renderDocument(empty.doc, snapshot({ hasActiveFilter: false, feature: { rows: [] } }), labels);
+      const emptyTexts = empty.log.filter(([m]) => m === 'text').map(([, args]) => String(args[0]));
+      const manyFeatures = recordingPdfDoc();
+      const featureEnd = pdf.drawPerFeatureChart(manyFeatures.doc, { rows: Array.from({ length: 25 }, (_, i) => ({ title: `F${i}`, original: 5, burned: 9 })) }, { y: 320, mode: 'tickets' });
+      const featureTexts = manyFeatures.log.filter(([m]) => m === 'text').map(([, args]) => String(args[0]));
+      const checks = [
+        pdf.totalLabelFor('tickets') === 'Tickets' && pdf.totalLabelFor('x') === 'Estimates' && pdf.doneLabelFor('tickets') === 'Done' && pdf.doneLabelFor('estimates') === 'Burned',
+        JSON.stringify(pdf.burndownSummary({ totalValue: 8, end: 2, deltas: [0, 2, 2.004] })) === JSON.stringify({ burned: 4, donePct: 75 }),
+        pdf.burndownSummary({ totalValue: 0, end: 3, deltas: [] }).donePct === 0 && pdf.burndownSummary({ totalValue: 4, end: 9, deltas: [] }).donePct === 0,
+        pdf.exportFileName(new Date('2026-03-04T10:00:00Z')) === 'Status_Export_2026-03-04.pdf',
+        pdf.colorForState(' In Progress ').join() === '36,99,235' && pdf.colorForState('Completed').join() === '22,163,74' && pdf.colorForState('New').join() === '70,76,84',
+        pdf.laneTitle('started') === 'Påbörjade' && pdf.laneTitle('notStarted') === 'Ej påbörjade' && pdf.laneTitle('done') === 'Klara' && pdf.laneTitle('x') === 'Klara',
+        texts.includes('Status Export') && texts.includes('Sprint: S1') && texts.includes('Intervall: 2026-01-01 -> 2026-01-03') && texts.includes('Exporterad: NU'),
+        texts.includes('Tickets 2   |   Estimates 8   |   Start 6   |   Nu 2   |   Burned 4   |   Klart 75%'),
+        texts.includes('01-01') && texts.includes('01-03') && texts.includes('Burned 1 / Estimates 4'),
+        tables.length === 4 && tables[1][1].body[0].title === 'Inga tickets' && tables[0][2][0] === '36-99-235' && tables[2][2][0] === '22-163-74',
+        emptyTexts.some(t => t.startsWith('Ingen burndown-data')) && emptyTexts.includes('Ingen feature-data i valt urval.'),
+        manyFeatures.pages() > 1 && featureTexts.includes('Per feature (fortsättning)') && featureTexts.includes('Done 5 / Tickets 5') && featureEnd > 0,
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
