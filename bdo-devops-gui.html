@@ -749,16 +749,12 @@ async function saveCreateChild(parentItemId) {
     const parentWorkItemUrl = `https://dev.azure.com/${ORG}/_apis/wit/workItems/${parentItemId}`;
     const ops = DevOpsWorkItemModal.createChildPatch(childName, parentWorkItemUrl);
     
-    console.log('Creating child:', { createUrl, ops, project, parentType, childType });
-    
     const res = await witCreate(createUrl, ops);
     if (!res.ok) {
       let errBody = await res.text();
-      console.error('API error response:', errBody);
       
       // If Feature doesn't exist and parent is Epic, try User Story instead
       if (DevOpsWorkItemModal.shouldRetryChildAsStory(parentType, childType, errBody)) {
-        console.log('Feature not available, trying User Story...');
         childType = 'User Story';
         const retryUrl = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/workitems/$${encodeURIComponent(childType)}?api-version=7.1`;
         const retryRes = await witCreate(retryUrl, ops);
@@ -786,7 +782,6 @@ async function saveCreateChild(parentItemId) {
       fetchItems();
     }, 500);
   } catch (e) {
-    console.error('Child creation error:', e);
     if (statusEl) statusEl.textContent = `Kunde inte skapa: ${formatApiError(e)}`;
     if (saveBtn) saveBtn.disabled = false;
   }
