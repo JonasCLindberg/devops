@@ -69,6 +69,7 @@
 <script src="scripts/views/analysis-view.js"></script>
 <script src="scripts/epic-analysis-data.js"></script>
 <script src="scripts/views/epic-analysis-view.js"></script>
+<script src="scripts/views/work-item-modal.js"></script>
 <script src="scripts/project-favorites-data.js"></script>
 <script src="scripts/views/project-panel-view.js"></script>
 <script src="scripts/tshirt-settings-data.js"></script>
@@ -857,94 +858,19 @@ async function saveWorkItemModal(itemId) {
   if (saveBtn) saveBtn.disabled = true;
   if (statusEl) statusEl.textContent = 'Sparar...';
 
+  // undefined for editors that are not in the form (they are not saved).
   const read = id => {
     const el = document.getElementById(id);
-    return el ? el.value.trim() : '';
+    return el ? el.value.trim() : undefined;
   };
-
-  const AO_FIELD = 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14';
-  const EFFORT_FIELD = 'Microsoft.VSTS.Scheduling.Effort';
-  const ASSIGNEE_FIELD = 'System.AssignedTo';
-  const PARENT_FIELD = 'System.Parent';
-  const assigneeNormalize = value => {
-    if (value == null) return '';
-    if (typeof value === 'object') {
-      return String(value.displayName || value.uniqueName || value.name || '').trim();
-    }
-    return String(value).trim();
-  };
-  const stateValue = read('wiEditState') || String(item.fields?.['System.State'] || '').trim();
-  const effortInputRaw = read('wiEditEffort').replace(',', '.');
-  if (effortInputRaw !== '' && isNaN(Number(effortInputRaw))) {
-    if (statusEl) statusEl.textContent = 'Effort måste vara ett numeriskt värde';
+  const collected = DevOpsWorkItemModal.collectEdits(item, read, { items: allItems, textToHtml: plainTextToHtml });
+  if (collected.error) {
+    if (statusEl) statusEl.textContent = collected.error;
     if (saveBtn) saveBtn.disabled = false;
     return;
   }
-  const effortValue = effortInputRaw === '' ? '' : String(Number(effortInputRaw));
-  const parentRaw = read('wiEditParent');
-  const parseParentValue = rawValue => {
-    const text = String(rawValue || '').trim();
-    if (!text) return '';
-    if (/^\d+$/.test(text)) return String(Number(text));
-
-    const idMatch = text.match(/^#?\s*(\d+)\b/);
-    if (idMatch) return String(Number(idMatch[1]));
-
-    const byExactTitle = allItems.find(i => String(i?.fields?.['System.Title'] || '').trim().toLowerCase() === text.toLowerCase());
-    if (byExactTitle) return String(Number(byExactTitle.id));
-
-    return null;
-  };
-  const parentValue = parseParentValue(parentRaw);
-  if (parentValue === null) {
-    if (statusEl) statusEl.textContent = 'Parent måste vara ett giltigt ID eller ett val ur listan';
-    if (saveBtn) saveBtn.disabled = false;
-    return;
-  }
-  const hasAssigneeEditor = !!document.getElementById('wiEditAssignee');
-
-  const edits = [];
-  const pushEditIfPresent = (editorId, field, value) => {
-    if (!document.getElementById(editorId)) return;
-    edits.push({ field, value });
-  };
-
-  pushEditIfPresent('wiEditTitle', 'System.Title', read('wiEditTitle'));
-  pushEditIfPresent('wiEditState', 'System.State', stateValue);
-  if (hasAssigneeEditor) pushEditIfPresent('wiEditAssignee', ASSIGNEE_FIELD, read('wiEditAssignee'));
-  pushEditIfPresent('wiEditSprintPath', 'System.IterationPath', read('wiEditSprintPath'));
-  pushEditIfPresent('wiEditEffort', EFFORT_FIELD, effortValue);
-  pushEditIfPresent('wiEditCustomTyp', 'Custom.Typ', read('wiEditCustomTyp'));
-  pushEditIfPresent('wiEditAo', AO_FIELD, read('wiEditAo'));
-  pushEditIfPresent('wiEditSuperEpic', 'Custom.SuperEpic', read('wiEditSuperEpic'));
-  pushEditIfPresent('wiEditRoadmap', 'Custom.Roadmap', read('wiEditRoadmap'));
-  pushEditIfPresent('wiEditTshirt', 'Custom.Tshirt', read('wiEditTshirt'));
-  pushEditIfPresent('wiEditMilestone', 'Custom.Milestone', read('wiEditMilestone'));
-  pushEditIfPresent('wiEditTargetApps', 'Custom.Targetapps', read('wiEditTargetApps'));
-  pushEditIfPresent('wiEditMaconomy', 'Custom.Maconomy', read('wiEditMaconomy'));
-  pushEditIfPresent('wiEditWikiPage', 'Custom.wikipage', read('wiEditWikiPage'));
-  pushEditIfPresent('wiEditLoopPage', 'Custom.Looppage', read('wiEditLoopPage'));
-  pushEditIfPresent('wiEditParent', PARENT_FIELD, parentValue);
-
-  const descText = read('wiEditDescription');
-  const descHtml = descText ? plainTextToHtml(descText) : '';
-  pushEditIfPresent('wiEditDescription', 'System.Description', descHtml);
-
-  const ops = [];
-  edits.forEach(({ field, value }) => {
-    const currentRaw = item.fields[field];
-    const current = field === EFFORT_FIELD
-      ? (currentRaw == null ? '' : String(Number(currentRaw)))
-      : field === ASSIGNEE_FIELD
-        ? assigneeNormalize(currentRaw)
-      : (currentRaw == null ? '' : String(currentRaw));
-    if (current === value) return;
-    if (!value) ops.push({ op: 'remove', path: `/fields/${field}` });
-    else {
-      const devopsValue = field === EFFORT_FIELD || field === PARENT_FIELD ? Number(value) : value;
-      ops.push({ op: 'add', path: `/fields/${field}`, value: devopsValue });
-    }
-  });
+  const { edits } = collected;
+  const ops = DevOpsWorkItemModal.patchOps(item, edits);
 
   if (!ops.length) {
     if (saveBtn) saveBtn.disabled = false;
@@ -956,10 +882,7 @@ async function saveWorkItemModal(itemId) {
     const res = await witPatch(itemId, ops);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-    edits.forEach(({ field, value }) => {
-      if (field === EFFORT_FIELD || field === PARENT_FIELD) item.fields[field] = value ? Number(value) : null;
-      else item.fields[field] = value || null;
-    });
+    DevOpsWorkItemModal.applyEdits(item, edits);
 
     boardSyncNodesFromWorkItem(itemId);
     closeWorkItemModal();
@@ -1079,188 +1002,18 @@ function openWorkItemModal(itemId) {
   if (!item) return;
   workItemModalOriginTab = activeTab;
 
-  const f = item.fields || {};
-  const AO_FIELD = 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14';
-  const AFFARSOM_OPTIONS = [
-    'Fler än ett',
-    'Företagsservice',
-    'Företagsservice, Revision',
-    'Företagsservice, Revision, Skatt',
-    'Företagsservice, Skatt',
-    'Gemensam',
-    'Revision',
-    'Revision, Skatt',
-    'Rådgivning',
-    'Skatt',
-    'Stab',
-  ];
-  const ROADMAP_OPTIONS = ROADMAP_CANONICAL_VALUES;
-  const TSHIRT_OPTIONS = ['XS','S','M','L','XL','XXL'];
-  const CUSTOM_TYP_OPTIONS = ['Underhåll','Projekt','Förbättring'];
-
-  const uniqueFieldValues = field => [...new Set(allItems.map(i => i.fields[field]).filter(Boolean))].sort();
-  const mergeOptions = (base, current) => {
-    const vals = [...base];
-    if (current && !vals.includes(current)) vals.push(current);
-    return vals;
-  };
-
-  const title = f['System.Title'] || `#${itemId}`;
-  const type = f['System.WorkItemType'] || '–';
-  const isUserStory = String(type || '').trim().toLowerCase() === 'user story';
-  const assignee = typeof f['System.AssignedTo'] === 'object'
-    ? String(f['System.AssignedTo']?.displayName || f['System.AssignedTo']?.uniqueName || f['System.AssignedTo']?.name || '').trim()
-    : String(f['System.AssignedTo'] || '').trim();
-  const customType = f['Custom.Typ'] || '';
-  const ao = f[AO_FIELD] || '';
-  const superEpic = f['Custom.SuperEpic'] || '';
-  const state = String(f['System.State'] || '').trim();
-  const stateOptions = [...new Set(
-    allItems
-      .filter(i => String(i.fields?.['System.WorkItemType'] || '').trim() === type)
-      .map(i => String(i.fields?.['System.State'] || '').trim())
-      .filter(Boolean)
-  )].sort((a, b) => a.localeCompare(b, 'sv-SE', { sensitivity: 'base' }));
-  if (state && !stateOptions.includes(state)) stateOptions.push(state);
-  if (!stateOptions.length) stateOptions.push('New');
-  const sprintPath = f['System.IterationPath'] || '';
-  const parent = f['System.Parent'] == null ? '' : String(f['System.Parent']).trim();
-  const effort = workItemEffort(item) ?? '';
-  const roadmap = normalizeRoadmapValue(f['Custom.Roadmap'], '');
-  const tshirt = f['Custom.Tshirt'] || '';
-  const milestone = f['Custom.Milestone'] || '';
-  const targetApps = f['Custom.Targetapps'] || '';
-  const maconomy = f['Custom.Maconomy'] || '';
-  const wikiPage = f['Custom.wikipage'] || '';
-  const loopPage = f['Custom.Looppage'] || '';
-  const description = f['System.Description'] || '';
-  const descriptionText = htmlToPlainText(description);
-  const devopsUrl = getWorkItemUrl(item);
-
-  const selectRow = (label, id, value, options, allowEmpty = true) =>
-    `<div class="wi-modal-row">
-      <div class="wi-modal-label">${label}</div>
-      <select class="wi-modal-input" id="${id}">
-        ${allowEmpty ? `<option value="" ${!value ? 'selected' : ''}>–</option>` : ''}
-        ${options.map(v => `<option value="${escHtml(v)}" ${value===v?'selected':''}>${escHtml(v)}</option>`).join('')}
-      </select>
-    </div>`;
-  const inputRow = (label, id, value, placeholder='') =>
-    `<div class="wi-modal-row">
-      <div class="wi-modal-label">${label}</div>
-      <input class="wi-modal-input" id="${id}" value="${escHtml(value || '')}" placeholder="${escHtml(placeholder)}" />
-    </div>`;
-  const linkInputRow = (label, id, value, placeholder='', buttonId='wiOpenLinkBtn', openFn='openWikiPageFromInput') =>
-    `<div class="wi-modal-row">
-      <div class="wi-modal-label">${label}</div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <input class="wi-modal-input" id="${id}" value="${escHtml(value || '')}" placeholder="${escHtml(placeholder)}" oninput="toggleWikiOpenButton('${id}','${buttonId}')" />
-        <button class="wi-modal-save-btn" id="${buttonId}" type="button" onclick="${openFn}('${id}')" title="Öppna ${escHtml(label)} i ny flik" style="padding:5px 8px;${String(value || '').trim() ? '' : 'display:none;'}">↗</button>
-      </div>
-    </div>`;
-  const sprintOptions = [...new Set([
-    ...sprintIterationsCatalog.map(s => String(s.path || '').trim()),
-    ...allItems.map(i => String(i.fields?.['System.IterationPath'] || '').trim())
-  ].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'sv-SE', { numeric: true, sensitivity: 'base' }));
-  const sprintInputRow = (label, id, value) =>
-    `<div class="wi-modal-row">
-      <div class="wi-modal-label">${label}</div>
-      <input class="wi-modal-input" id="${id}" list="wiSprintOptions" value="${escHtml(value || '')}" placeholder="Projekt\\Sprint X" />
-      <datalist id="wiSprintOptions">${sprintOptions.map(v => `<option value="${escHtml(v)}"></option>`).join('')}</datalist>
-    </div>`;
-  const parentInputRow = (label, id, value, options) =>
-    `<div class="wi-modal-row">
-      <div class="wi-modal-label">${label}</div>
-      <input class="wi-modal-input" id="${id}" list="wiParentOptions" value="${escHtml(value || '')}" placeholder="ID eller namn" />
-      <datalist id="wiParentOptions">${(options || []).map(v => `<option value="${escHtml(v)}"></option>`).join('')}</datalist>
-    </div>`;
-  const classificationStandardHtml =
-    selectRow('Typ', 'wiEditCustomTyp', customType, mergeOptions(CUSTOM_TYP_OPTIONS, customType)) +
-    selectRow('Affärsområde', 'wiEditAo', ao, mergeOptions(AFFARSOM_OPTIONS, ao)) +
-    selectRow('T-shirt', 'wiEditTshirt', tshirt, mergeOptions(TSHIRT_OPTIONS, tshirt));
-  const classificationUserStoryHtml =
-    inputRow('Assignee', 'wiEditAssignee', assignee, 'Assignee') +
-    selectRow('T-shirt', 'wiEditTshirt', tshirt, mergeOptions(TSHIRT_OPTIONS, tshirt));
-  const classificationHtml = isUserStory ? classificationUserStoryHtml : classificationStandardHtml;
-  const planningStandardHtml =
-    sprintInputRow('Sprint', 'wiEditSprintPath', sprintPath) +
-    selectRow('Roadmap', 'wiEditRoadmap', roadmap, mergeOptions(ROADMAP_OPTIONS, roadmap)) +
-    inputRow('Effort', 'wiEditEffort', effort, 'Effort');
-  const planningUserStoryHtml =
-    sprintInputRow('Sprint', 'wiEditSprintPath', sprintPath) +
-    inputRow('Effort', 'wiEditEffort', effort, 'Effort');
-  const planningHtml = isUserStory ? planningUserStoryHtml : planningStandardHtml;
-  const relationStandardHtml =
-    inputRow('Super epic', 'wiEditSuperEpic', superEpic, 'Super epic') +
-    inputRow('Milestone', 'wiEditMilestone', milestone, 'Milestone') +
-    inputRow('Maconomy', 'wiEditMaconomy', maconomy, 'Maconomy');
-  const parentItem = allItems.find(i => Number(i?.id || 0) === Number(parent || 0));
-  const parentTitle = String(parentItem?.fields?.['System.Title'] || '').trim();
-  const parentDisplay = parent && parentTitle ? `${parent} - ${parentTitle}` : parent;
-  const parentOptions = allItems
-    .filter(i => Number(i?.id || 0) !== Number(item.id))
-    .map(i => {
-      const pTitle = String(i?.fields?.['System.Title'] || '').trim() || `#${i.id}`;
-      return `${i.id} - ${pTitle}`;
-    })
-    .sort((a, b) => a.localeCompare(b, 'sv-SE', { numeric: true, sensitivity: 'base' }));
-  const relationUserStoryHtml =
-    parentInputRow('Parent', 'wiEditParent', parentDisplay, parentOptions);
-  const relationHtml = isUserStory ? relationUserStoryHtml : relationStandardHtml;
-
-  document.getElementById('wiTitle').innerHTML =
-    `<div class="wi-modal-title-block">` +
-      `<div class="wi-modal-title-kicker">${escHtml(type)} #${item.id}</div>` +
-      `<input class="wi-modal-title-input" id="wiEditTitle" value="${escHtml(title)}" placeholder="Titel" />` +
-    `</div>` +
-    `<div class="wi-modal-head-controls">` +
-      `<select class="wi-modal-header-state" id="wiEditState">${stateOptions.map(v => `<option value="${escHtml(v)}" ${state===v?'selected':''}>${escHtml(v)}</option>`).join('')}</select>` +
-      `<button onclick="closeWorkItemModal()" title="Stäng" aria-label="Stäng">✕</button>` +
-    `</div>`;
-  document.getElementById('wiBody').innerHTML =
-    `<div class="wi-modal-layout">` +
-      `<div class="wi-modal-section">` +
-        `<h4 class="wi-modal-section-title">Klassificering</h4>` +
-        `<div class="wi-modal-meta">` +
-          classificationHtml +
-        `</div>` +
-      `</div>` +
-      `<div class="wi-modal-section">` +
-        `<h4 class="wi-modal-section-title">Planering</h4>` +
-        `<div class="wi-modal-meta">` +
-          planningHtml +
-        `</div>` +
-      `</div>` +
-      `<div class="wi-modal-section">` +
-        `<h4 class="wi-modal-section-title">Relationer</h4>` +
-        `<div class="wi-modal-meta">` +
-          relationHtml +
-        `</div>` +
-      `</div>` +
-      `<div class="wi-modal-section wi-modal-desc">` +
-        `<h4 class="wi-modal-section-title">Beskrivning</h4>` +
-      `<textarea class="wi-modal-textarea" id="wiEditDescription" placeholder="Beskrivning...">${escHtml(descriptionText)}</textarea>` +
-      `</div>` +
-      `<div class="wi-modal-section">` +
-        `<h4 class="wi-modal-section-title">Mer info</h4>` +
-        `<div class="wi-modal-meta">` +
-          linkInputRow('Wikipage', 'wiEditWikiPage', wikiPage, 'Wikipage', 'wiOpenWikiBtn', 'openWikiPageFromInput') +
-          linkInputRow('Loop page', 'wiEditLoopPage', loopPage, 'Loop page', 'wiOpenLoopBtn', 'openLoopPageFromInput') +
-          inputRow('Target apps', 'wiEditTargetApps', targetApps, 'Target apps') +
-        `</div>` +
-      `</div>` +
-      `<div class="wi-modal-actions">` +
-        `<span class="wi-modal-save-status" id="wiSaveStatus"></span>` +
-        `<div class="wi-modal-action-buttons">` +
-          `<button class="wi-modal-save-btn wi-btn-danger" id="wiDeleteBtn" onclick="deleteWorkItemModal(${item.id})">Ta bort</button>` +
-          `<button class="wi-modal-save-btn" onclick="openCreateChildModal(${item.id})">Skapa child</button>` +
-          (isWorkItemType(item, WI_TYPE_EPIC) ? `<button class="wi-modal-save-btn wi-btn-hybrid" onclick="openEpicHybridAnalysis(${item.id})" title="Lokal analys av epicens hierarki">Hybrid analys</button><button class="wi-modal-save-btn" onclick="exportEpicToPDF(${item.id})" title="Exportera Epic med hierarki till PDF">Export PDF</button><button class="wi-modal-save-btn" onclick="exportEpicToExcel(${item.id})" title="Exportera Epic med hierarki till Excel">Export Excel</button>` : '') +
-          `<button class="wi-modal-save-btn wi-btn-primary" id="wiSaveBtn" onclick="saveWorkItemModal(${item.id})">Spara ändringar</button>` +
-        `</div>` +
-      `</div>` +
-      `<a class="wi-modal-link" href="${devopsUrl}" target="_blank" rel="noopener noreferrer">Öppna i DevOps ↗</a>` +
-    `</div>`;
-
+  const model = DevOpsWorkItemModal.buildModel(item, allItems, {
+    iterationCatalog: sprintIterationsCatalog,
+    roadmapOptions: ROADMAP_CANONICAL_VALUES,
+    normalizeRoadmap: normalizeRoadmapValue,
+    effort: workItemEffort,
+    htmlToText: htmlToPlainText,
+    workItemUrl: getWorkItemUrl,
+    isEpic: it => isWorkItemType(it, WI_TYPE_EPIC),
+  });
+  const { titleHtml, bodyHtml } = DevOpsWorkItemModal.render(model, escHtml);
+  document.getElementById('wiTitle').innerHTML = titleHtml;
+  document.getElementById('wiBody').innerHTML = bodyHtml;
   document.getElementById('wiOverlay').classList.add('open');
 }
 

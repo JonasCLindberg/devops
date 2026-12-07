@@ -108,6 +108,7 @@
         const boardCommands = runBoardCommandTests(appWindow.DevOpsBoardModel);
         const boardDevOpsFlows = runBoardDevOpsFlowTests(appWindow.DevOpsBoardData);
         const backlogRows = runBacklogRowsTests(appWindow.DevOpsBacklogRows);
+        const workItemModal = runWorkItemModalTests(appWindow.DevOpsWorkItemModal, appWindow.escHtml);
         const referenceIntegrity = await runReferenceIntegrityTests(appWindow);
         report = {
           domain,
@@ -202,6 +203,7 @@
           boardCommands,
           boardDevOpsFlows,
           backlogRows,
+          workItemModal,
           referenceIntegrity,
         };
       } catch (error) {
@@ -4260,6 +4262,42 @@
         JSON.stringify(grouped.map(r => r.type === 'group' ? `#${r.label}` : `${r.type[0]}${r.item.id}`)) === '["#Alfa","e9","#Beta","e1","f2","s3","#Tom"]',
         rows.rowClassFor(item(1, 'Bug')) === '' && rows.rowClassFor(item(1, 'User Story')) === 'story-row',
         rows.hierarchyRowMeta('story').dot === '·' && rows.hierarchyRowMeta('other').dot === '◆' && rows.hierarchyRowMeta('feature') !== rows.hierarchyRowMeta('feature'),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runWorkItemModalTests(modal, escHtml) {
+      const items = [
+        { id: 1, fields: { 'System.WorkItemType': 'Epic', 'System.State': 'Active', 'System.Title': 'Epic <1>', 'Custom.Tshirt': 'XXXL', 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14': 'Egen', 'Microsoft.VSTS.Scheduling.Effort': 5, 'System.IterationPath': 'P\\S1' } },
+        { id: 2, fields: { 'System.WorkItemType': 'Epic', 'System.State': 'New', 'System.Title': 'Andra' } },
+        { id: 3, fields: { 'System.WorkItemType': 'User Story', 'System.State': 'Active', 'System.Title': 'Story', 'System.Parent': 1, 'System.AssignedTo': { uniqueName: 'anna@x' } } },
+      ];
+      const helpers = { iterationCatalog: [{ path: 'P\\S0' }], roadmapOptions: ['Now', 'Next'], normalizeRoadmap: (v, fb) => v || fb, effort: it => it.fields['Microsoft.VSTS.Scheduling.Effort'], htmlToText: h => String(h).replace(/<[^>]+>/g, ''), workItemUrl: it => `https://x/${it.id}`, isEpic: it => it.fields['System.WorkItemType'] === 'Epic' };
+      const epic = modal.buildModel(items[0], items, helpers);
+      const story = modal.buildModel(items[2], items, helpers);
+      const epicHtml = modal.render(epic, escHtml);
+      const storyHtml = modal.render(story, escHtml);
+      const read = values => id => values[id];
+      const edits = modal.collectEdits(items[0], read({ wiEditTitle: 'Ny', wiEditState: '', wiEditEffort: '2,50', wiEditTshirt: '', wiEditDescription: 'A' }), { items, textToHtml: t => `<p>${t}</p>` });
+      const ops = modal.patchOps(items[0], edits.edits);
+      const updated = JSON.parse(JSON.stringify(items[0]));
+      modal.applyEdits(updated, edits.edits);
+      const checks = [
+        JSON.stringify(epic.stateOptions) === '["Active","New"]' && JSON.stringify(story.stateOptions) === '["Active"]',
+        JSON.stringify(epic.sprintOptions) === JSON.stringify(['P\\S0', 'P\\S1']) && epic.parentOptions.length === 2 && epic.parentOptions[0] === '2 - Andra',
+        story.parentDisplay === '1 - Epic <1>' && story.assignee === 'anna@x' && story.isUserStory && !story.isEpic && epic.effort === 5,
+        epicHtml.titleHtml.includes('Epic #1') && epicHtml.titleHtml.includes('value="Epic &lt;1&gt;"') && epicHtml.titleHtml.includes('<option value="Active" selected>'),
+        epicHtml.bodyHtml.includes('id="wiEditAo"') && epicHtml.bodyHtml.includes('<option value="Egen" selected>') && epicHtml.bodyHtml.includes('<option value="XXXL" selected>'),
+        epicHtml.bodyHtml.includes('Hybrid analys') && !storyHtml.bodyHtml.includes('Hybrid analys') && epicHtml.bodyHtml.includes('href="https://x/1"'),
+        storyHtml.bodyHtml.includes('id="wiEditAssignee"') && storyHtml.bodyHtml.includes('id="wiEditParent"') && !storyHtml.bodyHtml.includes('id="wiEditAo"') && !storyHtml.bodyHtml.includes('id="wiEditRoadmap"'),
+        modal.parseEffort('2,5') === '2.5' && modal.parseEffort('') === '' && modal.parseEffort('x') === null && modal.parseEffort('07') === '7',
+        modal.parseParent('12', items) === '12' && modal.parseParent('#3 Story', items) === '3' && modal.parseParent('andra', items) === '2' && modal.parseParent('nej', items) === null && modal.parseParent(' ', items) === '',
+        JSON.stringify(edits.edits.map(e => e.field)) === '["System.Title","System.State","Microsoft.VSTS.Scheduling.Effort","Custom.Tshirt","System.Description"]' && edits.edits[1].value === 'Active',
+        JSON.stringify(ops) === JSON.stringify([{ op: 'add', path: '/fields/System.Title', value: 'Ny' }, { op: 'add', path: '/fields/Microsoft.VSTS.Scheduling.Effort', value: 2.5 }, { op: 'remove', path: '/fields/Custom.Tshirt' }, { op: 'add', path: '/fields/System.Description', value: '<p>A</p>' }]),
+        updated.fields['Custom.Tshirt'] === null && updated.fields['Microsoft.VSTS.Scheduling.Effort'] === 2.5 && updated.fields['System.Title'] === 'Ny',
+        modal.collectEdits(items[0], read({ wiEditEffort: 'x' }), { items, textToHtml: t => t }).error.startsWith('Effort') && modal.collectEdits(items[2], read({ wiEditParent: 'nej' }), { items, textToHtml: t => t }).error.startsWith('Parent'),
+        modal.patchOps(items[2], [{ field: 'System.AssignedTo', value: 'anna@x' }, { field: 'System.Parent', value: '2' }]).length === 1 && modal.patchOps(items[2], [{ field: 'System.Parent', value: '2' }])[0].value === 2,
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
