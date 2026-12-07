@@ -100,6 +100,7 @@
         const kanbanCardData = runKanbanCardDataTests(appWindow.DevOpsKanbanCardData);
         const kanbanMovePlan = runKanbanMovePlanTests(appWindow.DevOpsKanbanMovePlan);
         const sprintIterations = runSprintIterationsTests(appWindow.DevOpsSprintIterations);
+        const sprintBoardChrome = runSprintBoardChromeTests(appWindow.DevOpsSprintBoardChrome, appWindow.DevOpsSprintIterations, appWindow.escHtml);
         report = {
           domain,
           smoke,
@@ -185,6 +186,7 @@
           kanbanCardData,
           kanbanMovePlan,
           sprintIterations,
+          sprintBoardChrome,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3880,6 +3882,39 @@
         scoped([]) === catalog.map(i => i.path).join('|') && scoped(['Beta']) === 'Beta\\Sprint 9' && scoped(['Alfa::A']) === 'Alfa\\2026\\Q1',
         it.projectForPath('Alfa\\Sprint 1', { catalog, sprintGoals: [], getProject, selectedProjects: new Set() }) === 'Alfa' && it.projectForPath('Gamma\\X', { catalog, sprintGoals: [], getProject, selectedProjects: new Set() }) === 'Gamma',
         it.projectForPath('__unscheduled__', { catalog, sprintGoals: [], getProject, selectedProjects: new Set(['Alfa', 'Alfa::A']) }) === 'Alfa' && it.projectForPath('', { catalog, sprintGoals: [], getProject, selectedProjects: new Set(['Alfa', 'Beta']) }) === '',
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runSprintBoardChromeTests(chrome, iterations, escHtml) {
+      const catalog = [
+        { project: 'Alfa', path: 'Alfa\\S1', name: 'Sprint 1', startDate: '2026-01-05T00:00:00Z', finishDate: '2026-01-16T00:00:00Z' },
+        { project: 'Alfa', path: 'Alfa\\S2', name: 'Sprint "2"', startDate: '2026-01-19T00:00:00Z', finishDate: '2026-01-30T00:00:00Z' },
+      ];
+      const helpers = { escHtml, columnMeta: path => iterations.columnMeta(path, catalog) };
+      const toolbar = options => chrome.renderToolbar({ teams: ['A & B', 'C'], selectedTeam: 'C', goalCount: 4, ...options }, escHtml);
+      const keys = ['__backlog__::Alfa', 'Alfa\\S1', 'Alfa\\S2', '__unscheduled__'];
+      const card = chrome.renderCreateSprintCard('Alfa', keys, helpers);
+      const buttons = chrome.renderCreateSprintButtons(keys, false, helpers);
+      const backlogOnly = chrome.lastSprintForProject(['__backlog__::Gamma'], 'Gamma', helpers.columnMeta, { skipProjectBacklogs: false });
+      const edit = chrome.renderSprintDialog('edit');
+      const create = chrome.renderSprintDialog('create');
+      const checks = [
+        toolbar({}).includes('<option value="A &amp; B" >') && toolbar({}).includes('<option value="C" selected>') && toolbar({}).includes('Sprint goal: 4'),
+        toolbar({}).includes(' disabled ') && toolbar({}).includes('>Fokus på nuvarande sprint</button>') && !toolbar({ currentSprintFocusPath: 'Alfa\\S1' }).includes(' disabled '),
+        toolbar({ focusPhase: 'Nu' }).includes('active text-accent-sm') && toolbar({ focusPhase: 'Nu' }).includes('Avsluta fokus'),
+        toolbar({ focusPath: 'Alfa\\S1', focusRestorePhase: 'Nu' }).includes('Visa alla nuvarande sprintar'),
+        card.includes('data-last-name="Sprint &quot;2&quot;"') && card.includes('data-last-start="2026-01-19T00:00:00Z"') && card.includes('margin-top:34px'),
+        buttons.includes('sprint-create-project-label">Alfa<') && buttons.includes('data-last-finish="2026-01-30T00:00:00Z"') && chrome.renderCreateSprintButtons(keys, true, helpers) === '',
+        backlogOnly.name === 'Backlog' && chrome.lastSprintForProject(['__backlog__::Gamma'], 'Gamma', helpers.columnMeta, { skipProjectBacklogs: true }).name === '',
+        chrome.renderContent(true, '<L>', '<C>').includes('<L>') && !chrome.renderContent(false, '<L>', '<C>').includes('<L>'),
+        edit.includes('id="sprintEditModal"') && edit.includes('id="sprintEditStartDate"') && edit.includes('onclick="sprintSaveEditModal()" id="sprintSaveBtn">Spara<'),
+        create.includes('Skapa Sprint</h3>') && create.includes('id="sprintCreateFinishDate"') && create.includes('id="sprintCreateBtn">Skapa<') && !/\n[ ]+\n/.test(create),
+        iterations.predictNextSprintName('Sprint 7') === 'Sprint 8' && iterations.predictNextSprintName('Iteration 09') === 'Iteration 10' && iterations.predictNextSprintName('Q') === 'Q 2',
+        iterations.normalizeStartToWeekday('2026-01-03') === '2026-01-05' && iterations.normalizeStartToWeekday('2026-01-04') === '2026-01-05' && iterations.normalizeStartToWeekday('2026-01-07') === '2026-01-07' && iterations.normalizeStartToWeekday('bad') === 'bad',
+        JSON.stringify(iterations.predictNextSprintDates('2026-01-05T00:00:00', '2026-01-16T00:00:00')) === JSON.stringify({ startDate: '2026-01-19', finishDate: '2026-01-30' }),
+        JSON.stringify(iterations.predictNextSprintDates('', '2026-01-16')) === JSON.stringify({ startDate: '', finishDate: '' }),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };

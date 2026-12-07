@@ -81,6 +81,7 @@
 <script src="scripts/kanban-card-data.js"></script>
 <script src="scripts/kanban-move-plan.js"></script>
 <script src="scripts/sprint-iterations.js"></script>
+<script src="scripts/views/sprint-board-chrome.js"></script>
 <script src="scripts/views/tshirt-tables.js"></script>
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
@@ -7324,62 +7325,15 @@ async function sprintSaveEditModal() {
 }
 
 function sprintPredictNextSprintName(lastSprintName) {
-  // Try to extract and increment a number from the end
-  const match = lastSprintName.match(/^(.+?)\s*(\d+)$/);
-  if (match) {
-    const prefix = match[1];
-    const num = parseInt(match[2], 10);
-    return `${prefix} ${num + 1}`;
-  }
-  // Fallback: just append " 2" or similar
-  return `${lastSprintName} 2`;
+  return DevOpsSprintIterations.predictNextSprintName(lastSprintName);
 }
 
 function sprintNormalizeStartDateToWeekday(dateStr) {
-  if (!dateStr) return '';
-  const d = new Date(dateStr + 'T00:00:00');
-  if (Number.isNaN(d.getTime())) return dateStr;
-
-  // Never start on weekend: move to next Monday.
-  const day = d.getDay();
-  if (day === 6) d.setDate(d.getDate() + 2); // Saturday -> Monday
-  if (day === 0) d.setDate(d.getDate() + 1); // Sunday -> Monday
-
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const dayNum = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${dayNum}`;
+  return DevOpsSprintIterations.normalizeStartToWeekday(dateStr);
 }
 
 function sprintPredictNextSprintDates(lastStartDate, lastFinishDate) {
-  if (!lastStartDate || !lastFinishDate) {
-    return { startDate: '', finishDate: '' };
-  }
-  
-  const start = new Date(lastStartDate);
-  const finish = new Date(lastFinishDate);
-  const durationMs = finish.getTime() - start.getTime();
-  
-  // Next sprint starts the day after current finishes, then normalized to weekday.
-  const rawNextStart = new Date(finish.getTime() + 24 * 60 * 60 * 1000);
-  const rawNextStartYear = rawNextStart.getFullYear();
-  const rawNextStartMonth = String(rawNextStart.getMonth() + 1).padStart(2, '0');
-  const rawNextStartDay = String(rawNextStart.getDate()).padStart(2, '0');
-  const normalizedStartStr = sprintNormalizeStartDateToWeekday(`${rawNextStartYear}-${rawNextStartMonth}-${rawNextStartDay}`);
-  const nextStart = new Date(normalizedStartStr + 'T00:00:00');
-  const nextFinish = new Date(nextStart.getTime() + durationMs);
-  
-  const formatDate = (d) => {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-  
-  return {
-    startDate: formatDate(nextStart),
-    finishDate: formatDate(nextFinish)
-  };
+  return DevOpsSprintIterations.predictNextSprintDates(lastStartDate, lastFinishDate);
 }
 
 function sprintOpenCreateModal(projectName, lastSprintName, lastStartDate, lastFinishDate) {
@@ -7648,168 +7602,39 @@ function sprintBindSprintMetaActions(wrap) {
 }
 
 function sprintBuildToolbarHtml(teams, goalCount, hasFocusPath, currentSprintFocusPath = '') {
-  const isCurrentFocus = sprintFocusPhase === 'Nu';
-  const canRestoreCurrentSprints = !sprintFocusPhase && !!sprintFocusPath && sprintFocusRestorePhase === 'Nu';
-  const focusBtnDisabled = !currentSprintFocusPath && !isCurrentFocus && !canRestoreCurrentSprints;
-  const focusBtnLabel = canRestoreCurrentSprints
-    ? 'Visa alla nuvarande sprintar'
-    : (isCurrentFocus ? 'Avsluta fokus' : 'Fokus på nuvarande sprint');
-  const focusBtnClass = (isCurrentFocus || canRestoreCurrentSprints) ? ' active text-accent-sm' : '';
-  return `<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;flex-wrap:wrap;">
-      <span style="font-size:0.71rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.06em;">Team</span>
-      <select class="col-filter sprint-team-filter" onchange="sprintTeamFilter=this.value;renderSprintGoals()">
-        <option value="">Alla team</option>
-        ${teams.map(t => `<option value="${escHtml(t)}" ${sprintTeamFilter===t?'selected':''}>${escHtml(t)}</option>`).join('')}
-      </select>
+  return DevOpsSprintBoardChrome.renderToolbar({
+    teams,
+    selectedTeam: sprintTeamFilter,
+    goalCount,
+    currentSprintFocusPath,
+    focusPhase: sprintFocusPhase,
+    focusPath: sprintFocusPath,
+    focusRestorePhase: sprintFocusRestorePhase,
+  }, escHtml);
+}
 
-      <button class="btn btn-outline sprint-focus-current-btn${focusBtnClass}" data-focus-path="${escHtml(currentSprintFocusPath)}" ${focusBtnDisabled ? 'disabled' : ''} style="width:auto;padding:4px 10px;font-size:0.8rem;white-space:nowrap;">${focusBtnLabel}</button>
-
-      <span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:0.78rem;color:var(--muted);">Sprint goal: ${goalCount}</span>
-    </div>`;
+function sprintBoardChromeHelpers() {
+  return { escHtml, columnMeta: sprintColumnMetaForPath };
 }
 
 function sprintBuildCreateSprintCardHtml(project, displayColumnKeys) {
-  const sprintsForProject = displayColumnKeys
-    .filter(k => {
-      const m = sprintColumnMetaForPath(k);
-      return m.project === project && !sprintIsBacklogPathKey(k) && k !== '__backlog__' && k !== '__unscheduled__';
-    })
-    .map(k => ({ path: k, meta: sprintColumnMetaForPath(k) }))
-    .sort((a, b) => {
-      const da = a.meta.startDate ? new Date(a.meta.startDate).getTime() : 0;
-      const db = b.meta.startDate ? new Date(b.meta.startDate).getTime() : 0;
-      return db - da;
-    });
-
-  const lastSprint = sprintsForProject[0] || null;
-  const lastName = lastSprint ? lastSprint.meta.name : '';
-  const lastStartDate = lastSprint ? lastSprint.meta.startDate : '';
-  const lastFinishDate = lastSprint ? lastSprint.meta.finishDate : '';
-
-  return `<div class="sprint-create-card" style="align-self:flex-start;margin-top:34px;">
-    <button class="btn sprint-create-btn sprint-create-btn-pad" data-project="${escHtml(project)}" data-last-name="${escHtml(lastName)}" data-last-start="${lastStartDate}" data-last-finish="${lastFinishDate}">+ Skapa sprint</button>
-  </div>`;
+  return DevOpsSprintBoardChrome.renderCreateSprintCard(project, displayColumnKeys, sprintBoardChromeHelpers());
 }
 
 function sprintBuildCreateSprintButtonsHtml(displayColumnKeys, hasFocusPath) {
-  if (hasFocusPath) return '';
-
-  const projectsInDisplay = [...new Set(displayColumnKeys
-    .map(k => sprintColumnMetaForPath(k).project)
-    .filter(p => p && p !== ''))];
-
-  return projectsInDisplay.map(project => {
-    // Find the last sprint in this project among displayed columns
-    const sprintsForProject = displayColumnKeys
-      .filter(k => {
-        const m = sprintColumnMetaForPath(k);
-        return m.project === project && k !== '__backlog__' && k !== '__unscheduled__';
-      })
-      .map(k => {
-        const m = sprintColumnMetaForPath(k);
-        return { path: k, meta: m };
-      })
-      .sort((a, b) => {
-        const da = a.meta.startDate ? new Date(a.meta.startDate).getTime() : 0;
-        const db = b.meta.startDate ? new Date(b.meta.startDate).getTime() : 0;
-        return db - da;
-      });
-
-    const lastSprint = sprintsForProject.length > 0 ? sprintsForProject[0] : null;
-    const lastName = lastSprint ? lastSprint.meta.name : '';
-    const lastStartDate = lastSprint ? lastSprint.meta.startDate : '';
-    const lastFinishDate = lastSprint ? lastSprint.meta.finishDate : '';
-
-    return `<div class="sprint-create-card">
-      <div class="sprint-create-project-label">${escHtml(project)}</div>
-      <button class="btn sprint-create-btn sprint-create-btn-pad" data-project="${escHtml(project)}" data-last-name="${escHtml(lastName)}" data-last-start="${lastStartDate}" data-last-finish="${lastFinishDate}">+ Skapa sprint</button>
-    </div>`;
-  }).join('');
+  return DevOpsSprintBoardChrome.renderCreateSprintButtons(displayColumnKeys, hasFocusPath, sprintBoardChromeHelpers());
 }
 
 function sprintBuildContentHtml(hasFocusPath, leftPanelHtml, allColumnsHtml) {
-  return hasFocusPath
-    ? `<div style="display:flex;gap:12px;align-items:flex-start;flex:1;overflow:auto;padding:12px;">
-         ${leftPanelHtml}
-         ${allColumnsHtml}
-       </div>`
-    : `<div style="flex:1;overflow:auto;padding:12px;display:flex;gap:12px;align-items:flex-start;">
-         ${allColumnsHtml}
-       </div>`;
-}
-
-function sprintBuildEditModalHtml() {
-  return `<div id="sprintEditModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:9999;justify-content:center;align-items:center;">
-      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:20px;max-width:400px;width:90%;box-shadow:0 4px 12px rgba(0,0,0,0.3);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-          <h3 style="margin:0;color:var(--text);">Redigera Sprint</h3>
-          <button style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.5rem;" onclick="sprintCloseEditModal()">×</button>
-        </div>
-        
-        <div style="display:flex;flex-direction:column;gap:12px;">
-          <div>
-            <label style="display:block;font-size:0.875rem;color:var(--muted);margin-bottom:4px;">Namn</label>
-            <input id="sprintEditName" class="col-filter sprint-input-full" placeholder="Sprintnamn" />
-          </div>
-          
-          <div>
-            <label style="display:block;font-size:0.875rem;color:var(--muted);margin-bottom:4px;">Startdatum</label>
-            <input id="sprintEditStartDate" type="date" class="col-filter sprint-input-full" />
-          </div>
-          
-          <div>
-            <label style="display:block;font-size:0.875rem;color:var(--muted);margin-bottom:4px;">Slutdatum</label>
-            <input id="sprintEditFinishDate" type="date" class="col-filter sprint-input-full" />
-          </div>
-
-          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
-            <button class="btn btn-outline" style="padding:6px 12px;" onclick="sprintCloseEditModal()">Avbryt</button>
-            <button class="btn" style="padding:6px 12px;" onclick="sprintSaveEditModal()" id="sprintSaveBtn">Spara</button>
-          </div>
-        </div>
-      </div>
-    </div>`;
-}
-
-function sprintBuildCreateModalHtml() {
-  return `<div id="sprintCreateModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:9999;justify-content:center;align-items:center;">
-      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:20px;max-width:400px;width:90%;box-shadow:0 4px 12px rgba(0,0,0,0.3);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-          <h3 style="margin:0;color:var(--text);">Skapa Sprint</h3>
-          <button style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.5rem;" onclick="sprintCloseCreateModal()">×</button>
-        </div>
-        
-        <div style="display:flex;flex-direction:column;gap:12px;">
-          <div>
-            <label style="display:block;font-size:0.875rem;color:var(--muted);margin-bottom:4px;">Namn</label>
-            <input id="sprintCreateName" class="col-filter sprint-input-full" placeholder="Sprintnamn" />
-          </div>
-          
-          <div>
-            <label style="display:block;font-size:0.875rem;color:var(--muted);margin-bottom:4px;">Startdatum</label>
-            <input id="sprintCreateStartDate" type="date" class="col-filter sprint-input-full" />
-          </div>
-          
-          <div>
-            <label style="display:block;font-size:0.875rem;color:var(--muted);margin-bottom:4px;">Slutdatum</label>
-            <input id="sprintCreateFinishDate" type="date" class="col-filter sprint-input-full" />
-          </div>
-
-          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
-            <button class="btn btn-outline" style="padding:6px 12px;" onclick="sprintCloseCreateModal()">Avbryt</button>
-            <button class="btn" style="padding:6px 12px;" onclick="sprintSaveCreateModal()" id="sprintCreateBtn">Skapa</button>
-          </div>
-        </div>
-      </div>
-    </div>`;
+  return DevOpsSprintBoardChrome.renderContent(hasFocusPath, leftPanelHtml, allColumnsHtml);
 }
 
 function sprintEnsureSprintModals() {
   if (!document.getElementById('sprintEditModal')) {
-    document.body.insertAdjacentHTML('beforeend', sprintBuildEditModalHtml());
+    document.body.insertAdjacentHTML('beforeend', DevOpsSprintBoardChrome.renderSprintDialog('edit'));
   }
   if (!document.getElementById('sprintCreateModal')) {
-    document.body.insertAdjacentHTML('beforeend', sprintBuildCreateModalHtml());
+    document.body.insertAdjacentHTML('beforeend', DevOpsSprintBoardChrome.renderSprintDialog('create'));
   }
 }
 

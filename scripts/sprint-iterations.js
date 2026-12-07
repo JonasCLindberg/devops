@@ -215,7 +215,44 @@
     return uniqueProjects.length === 1 ? uniqueProjects[0] : '';
   }
 
+  // "Sprint 7" -> "Sprint 8"; names without a trailing number get " 2".
+  function predictNextSprintName(lastSprintName) {
+    const match = lastSprintName.match(/^(.+?)\s*(\d+)$/);
+    if (match) return `${match[1]} ${parseInt(match[2], 10) + 1}`;
+    return `${lastSprintName} 2`;
+  }
+
+  function formatYmd(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  // Sprints never start on a weekend: Saturday/Sunday move to the following Monday.
+  function normalizeStartToWeekday(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(dateStr + 'T00:00:00');
+    if (Number.isNaN(d.getTime())) return dateStr;
+    const day = d.getDay();
+    if (day === 6) d.setDate(d.getDate() + 2);
+    if (day === 0) d.setDate(d.getDate() + 1);
+    return formatYmd(d);
+  }
+
+  // Next sprint starts the day after the last one finishes (moved off weekends) and keeps its length.
+  function predictNextSprintDates(lastStartDate, lastFinishDate) {
+    if (!lastStartDate || !lastFinishDate) return { startDate: '', finishDate: '' };
+    const start = new Date(lastStartDate);
+    const finish = new Date(lastFinishDate);
+    const durationMs = finish.getTime() - start.getTime();
+    const rawNextStart = new Date(finish.getTime() + 24 * 60 * 60 * 1000);
+    const nextStart = new Date(normalizeStartToWeekday(formatYmd(rawNextStart)) + 'T00:00:00');
+    const nextFinish = new Date(nextStart.getTime() + durationMs);
+    return { startDate: formatYmd(nextStart), finishDate: formatYmd(nextFinish) };
+  }
+
   global.DevOpsSprintIterations = Object.freeze({
+    predictNextSprintName,
+    normalizeStartToWeekday,
+    predictNextSprintDates,
     BACKLOG_KEY,
     UNSCHEDULED_KEY,
     backlogPathKey,
