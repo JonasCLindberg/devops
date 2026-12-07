@@ -32,7 +32,11 @@ Varje fil är en IIFE som exponerar ett fryst objekt på `window`, med namnet `D
   finnas på `window` efter en utbrytning.
 - Innan en inline-funktion tas bort: sök efter namnet som ord (`\bnamn\b`), inte bara som anrop `namn(`.
   Funktioner skickas ofta som referenser i helper-objekt (t.ex. `startOfWeekMs: boardNativeStartOfWeekMs`),
-  och de vägarna täcks inte alltid av testerna.
+  och de vägarna täcks inte alltid av testerna. Två automatiska kontroller fångar de vanligaste missarna:
+  - `run_tests.py` jämför med senaste commit och fallerar om en borttagen funktion fortfarande används.
+    Kör därför testerna *före* incheckning.
+  - Testharnessen (`referenceIntegrity`) kontrollerar att varje `DevOpsXxx.medlem` finns och att varje
+    funktion som anropas från ett inline-attribut (`onclick="..."` m.fl., även i genererad HTML) är global.
 
 ## Tester
 

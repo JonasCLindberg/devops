@@ -8754,8 +8754,34 @@ function renderTimeline() {
   if (globalEditMode) attachTimelineDrag(rangeStart, totalMs, totalW, SF, TF);
 }
 
-function activityGitSetMetric(metric) {
+// Activity tab handlers (called from inline onclick/onchange in the rendered tab).
+function activityFormatYmd(date) {
+  return DevOpsActivityDateRange.formatYmd(date);
+}
+
+function activitySelectedDateRange() {
+  return DevOpsActivityDateRange.selectedDateRange(activityTabFromDate, activityTabToDate);
+}
+
+function activitySetDate(field, value) {
+  if (field === 'from') activityTabFromDate = String(value || '').trim();
+  else activityTabToDate = String(value || '').trim();
+  renderActivityTab();
+}
+
+function activitySetView(view) {
+  activityView = view === 'commits' ? 'commits' : 'tickets';
+  if (view === 'heatmap' || view === 'sparkline') activityTicketMode = view;
+  renderActivityTab();
+}
+
+function activitySetGitMetric(metric) {
   activityGitMetric = metric === 'prs' ? 'prs' : 'commits';
+  renderActivityTab();
+}
+
+function activitySetTicketMode(mode) {
+  activityTicketMode = mode === 'sparkline' ? 'sparkline' : 'heatmap';
   renderActivityTab();
 }
 

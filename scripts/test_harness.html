@@ -105,6 +105,7 @@
         const sprintGoalLinks = runSprintGoalLinksTests(appWindow.DevOpsSprintGoalLinks);
         const boardModel = runBoardModelTests(appWindow.DevOpsBoardModel);
         const boardData = runBoardDataTests(appWindow.DevOpsBoardData, appWindow.escHtml);
+        const referenceIntegrity = await runReferenceIntegrityTests(appWindow);
         report = {
           domain,
           smoke,
@@ -195,6 +196,7 @@
           sprintGoalLinks,
           boardModel,
           boardData,
+          referenceIntegrity,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -4072,6 +4074,68 @@
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    // Static reference checks over the app HTML and every module it loads:
+    // 1. every DevOpsXxx.member used must exist on the loaded module object;
+    // 2. every function called from an inline event handler attribute (onclick="..." etc., also in
+    //    generated HTML) must be a global function in the app.
+    async function runReferenceIntegrityTests(appWindow) {
+      const scriptSrcs = [...appWindow.document.querySelectorAll('script[src]')]
+        .map(script => script.getAttribute('src'))
+        .filter(src => src && src.startsWith('scripts/'));
+      const sources = await Promise.all(['bdo-devops-gui.html', ...scriptSrcs].map(async path => {
+        const res = await fetch(`../${path}`, { cache: 'no-store' });
+        return { path, text: await res.text() };
+      }));
+      const failures = [];
+      let memberChecks = 0;
+      let handlerChecks = 0;
+
+      const seenMembers = new Set();
+      sources.forEach(({ path, text }) => {
+        for (const match of text.matchAll(/\b(DevOps[A-Z][\w$]*)\.([A-Za-z_$][\w$]*)/g)) {
+          const key = `${match[1]}.${match[2]}`;
+          if (seenMembers.has(key)) continue;
+          seenMembers.add(key);
+          memberChecks++;
+          const moduleObject = appWindow[match[1]];
+          if (!moduleObject) failures.push(`${path}: module ${match[1]} is not loaded`);
+          else if (!(match[2] in moduleObject)) failures.push(`${path}: ${key} does not exist`);
+        }
+      });
+
+      // Template expressions (${...}) are removed first so quotes inside them do not end the attribute.
+      const stripTemplates = text => {
+        let previous;
+        let current = text;
+        do {
+          previous = current;
+          current = current.replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, '');
+        } while (current !== previous);
+        return current;
+      };
+      const notFunctions = new Set(['if', 'for', 'while', 'switch', 'return', 'typeof', 'function', 'catch', 'new', 'async']);
+      const seenHandlers = new Set();
+      sources.forEach(({ path, text }) => {
+        for (const attr of stripTemplates(text).matchAll(/\son[a-z]+="([^"]*)"/g)) {
+          // String literals inside the handler (e.g. CSS values like 'var(--x)') are not calls.
+          const code = attr[1].replace(/'[^']*'/g, "''");
+          for (const call of code.matchAll(/(?:^|[^\w$.])([A-Za-z_$][\w$]*)\s*\(/g)) {
+            const name = call[1];
+            if (notFunctions.has(name) || seenHandlers.has(name)) continue;
+            seenHandlers.add(name);
+            handlerChecks++;
+            let type;
+            try { type = appWindow.eval(`typeof ${name}`); } catch (_) { type = 'error'; }
+            if (type !== 'function') failures.push(`${path}: inline handler calls ${name}(), which is ${type}`);
+          }
+        }
+      });
+
+      const checks = [memberChecks > 100, handlerChecks > 50, failures.length === 0];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed, memberChecks, handlerChecks, failures };
     }
 
     function runEstimationViewTests(view) {

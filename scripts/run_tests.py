@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -79,8 +80,50 @@ def check_master_size() -> bool:
     return True
 
 
+FUNCTION_DEF = re.compile(r"^(?:async )?function (\w+)\(", re.M)
+
+
+def check_removed_functions() -> bool:
+    """Fails when a top-level function that exists in the last commit's bdo-devops-gui.html was
+    removed but its name is still used (called, or passed as a reference) in the HTML or scripts."""
+    try:
+        committed = subprocess.run(
+            ["git", "show", "HEAD:bdo-devops-gui.html"],
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError):
+        print("Removed-function check skipped (git or HEAD not available).")
+        return True
+
+    current = MASTER_PATH.read_text(encoding="utf-8")
+    removed = sorted(set(FUNCTION_DEF.findall(committed)) - set(FUNCTION_DEF.findall(current)))
+    if not removed:
+        return True
+
+    sources = {"bdo-devops-gui.html": current}
+    for path in sorted((ROOT / "scripts").rglob("*.js")) + [ROOT / "scripts" / "test_harness.html"]:
+        sources[str(path.relative_to(ROOT))] = path.read_text(encoding="utf-8")
+
+    dangling = {}
+    for name in removed:
+        # A bare use: not a member access (obj.name), not part of a longer identifier.
+        pattern = re.compile(r"(?<![\w$.])" + re.escape(name) + r"(?![\w$])")
+        hits = [f"{file}:{text.count(chr(10), 0, m.start()) + 1}" for file, text in sources.items() for m in pattern.finditer(text)]
+        if hits:
+            dangling[name] = hits
+    if dangling:
+        print("Functions removed since the last commit are still referenced:", file=sys.stderr)
+        for name, hits in dangling.items():
+            print(f"  {name}: {', '.join(hits[:5])}{' ...' if len(hits) > 5 else ''}", file=sys.stderr)
+        return False
+    print(f"Removed since last commit (no remaining references): {', '.join(removed)}")
+    return True
+
+
 def main() -> int:
     if not check_master_size():
+        return 1
+    if not check_removed_functions():
         return 1
 
     browser = find_browser()
@@ -237,6 +280,7 @@ def main() -> int:
     print("Sprint goal links tests: passed ({passed})".format(**report["sprintGoalLinks"]))
     print("Board model tests: passed ({passed})".format(**report["boardModel"]))
     print("Board data tests: passed ({passed})".format(**report["boardData"]))
+    print("Reference integrity: {memberChecks} module members and {handlerChecks} inline handlers checked".format(**report["referenceIntegrity"]))
     return 0
 
 
