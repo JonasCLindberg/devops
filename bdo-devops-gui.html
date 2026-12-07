@@ -83,6 +83,7 @@
 <script src="scripts/sprint-iterations.js"></script>
 <script src="scripts/views/sprint-board-chrome.js"></script>
 <script src="scripts/sprint-move-plan.js"></script>
+<script src="scripts/sprint-goal-links.js"></script>
 <script src="scripts/views/tshirt-tables.js"></script>
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
@@ -6280,8 +6281,7 @@ async function sprintFetchWorkItemWithRelations(itemId, project) {
 }
 
 function sprintRelationTargetId(relUrl) {
-  const m = String(relUrl || '').match(/\/workitems\/(\d+)(?:$|\?|\/)/i);
-  return m ? Number(m[1]) : null;
+  return DevOpsSprintGoalLinks.relationTargetId(relUrl);
 }
 
 async function sprintLoadGoalLinkMarkers(ticketIds) {
@@ -6295,13 +6295,7 @@ async function sprintLoadGoalLinkMarkers(ticketIds) {
   const unresolved = new Set(ids);
 
   const applyMarkerForRelations = (wid, relations) => {
-    const linkedGoalIds = new Set();
-    (relations || []).forEach(r => {
-      const relName = String(r.rel || '').toLowerCase();
-      if (!relName.includes('related')) return;
-      const targetId = sprintRelationTargetId(r.url);
-      if (!!targetId && sprintGoalIds.has(targetId)) linkedGoalIds.add(targetId);
-    });
+    const linkedGoalIds = DevOpsSprintGoalLinks.linkedGoalIds(relations, sprintGoalIds);
     const hasGoalLink = linkedGoalIds.size > 0;
 
     const hadMarker = sprintLinkedTicketIds.has(wid);
@@ -6315,7 +6309,7 @@ async function sprintLoadGoalLinkMarkers(ticketIds) {
     }
 
     const prevLinks = sprintTicketGoalLinkMap.get(wid) || new Set();
-    const sameLinks = prevLinks.size === linkedGoalIds.size && [...prevLinks].every(id => linkedGoalIds.has(id));
+    const sameLinks = DevOpsSprintGoalLinks.sameIdSet(prevLinks, linkedGoalIds);
     if (!sameLinks) {
       changed = true;
       if (hasGoalLink) sprintTicketGoalLinkMap.set(wid, linkedGoalIds);
@@ -6374,10 +6368,7 @@ async function sprintLinkTicketToGoal(ticketId, goalId) {
     const withRelations = await sprintFetchWorkItemWithRelations(ticketId, project);
     const sprintGoalIds = new Set(allItems.filter(sprintGoalType).map(i => Number(i.id)).filter(Boolean));
     const relations = withRelations?.relations || [];
-    const existing = relations.some(r => {
-      if (String(r.rel || '').toLowerCase() !== 'system.linktypes.related') return false;
-      return String(r.url || '').toLowerCase().endsWith(`/workitems/${goalId}`);
-    });
+    const existing = DevOpsSprintGoalLinks.hasRelatedUrlTo(relations, goalId);
 
     if (existing) {
       sprintLinkedTicketIds.add(ticketId);
@@ -6389,25 +6380,7 @@ async function sprintLinkTicketToGoal(ticketId, goalId) {
       return;
     }
 
-    const sprintGoalRelationIndexes = [];
-    relations.forEach((r, idx) => {
-      if (String(r.rel || '').toLowerCase() !== 'system.linktypes.related') return;
-      const targetId = sprintRelationTargetId(r.url);
-      if (targetId && sprintGoalIds.has(targetId)) sprintGoalRelationIndexes.push(idx);
-    });
-
-    const patchOps = sprintGoalRelationIndexes
-      .sort((a, b) => b - a)
-      .map(idx => ({ op: 'remove', path: `/relations/${idx}` }));
-
-    patchOps.push({
-      op: 'add',
-      path: '/relations/-',
-      value: {
-        rel: 'System.LinkTypes.Related',
-        url: relationUrl
-      }
-    });
+    const { ops: patchOps, replacedCount } = DevOpsSprintGoalLinks.relinkPatch(relations, sprintGoalIds, relationUrl);
 
     const res = await witPatch(ticketId, patchOps);
 
@@ -6418,10 +6391,7 @@ async function sprintLinkTicketToGoal(ticketId, goalId) {
 
     const verified = await sprintFetchWorkItemWithRelations(ticketId, project);
     const verifiedRelations = verified?.relations || [];
-    const persisted = verifiedRelations.some(r => {
-      if (String(r.rel || '').toLowerCase() !== 'system.linktypes.related') return false;
-      return sprintRelationTargetId(r.url) === goalId;
-    });
+    const persisted = DevOpsSprintGoalLinks.hasRelatedLinkTo(verifiedRelations, goalId);
     if (!persisted) {
       throw new Error('Länken sparades inte i Azure DevOps.');
     }
@@ -6432,7 +6402,7 @@ async function sprintLinkTicketToGoal(ticketId, goalId) {
     ticket.relations = verifiedRelations;
     if (activeTab === 'sprint' && (sprintFocusPath || sprintFocusPhase)) scheduleSprintRender();
 
-    showToast(sprintGoalRelationIndexes.length ? 'Ticket flyttad till nytt sprintmål' : 'Ticket länkad till sprintmål');
+    showToast(replacedCount ? 'Ticket flyttad till nytt sprintmål' : 'Ticket länkad till sprintmål');
   } catch (e) {
     showToast(`Kunde inte länka ticket till sprintmål: ${formatApiError(e)}`);
   }
@@ -6446,13 +6416,7 @@ async function sprintDropOnGoalCard(event, goalId) {
 
   let linkTicketId = null;
   try {
-    const data = event.dataTransfer.getData('sprintLinkTicketId');
-    if (data) linkTicketId = Number(data);
-    if (!linkTicketId) {
-      const plain = String(event.dataTransfer.getData('text/plain') || '').trim();
-      const match = plain.match(/^sprint-link-ticket:(\d+)$/i);
-      if (match) linkTicketId = Number(match[1]);
-    }
+    linkTicketId = DevOpsSprintGoalLinks.linkTicketIdFromTransfer(key => event.dataTransfer.getData(key));
   } catch (e) {
     // dataTransfer might not be accessible
   }
@@ -6471,31 +6435,7 @@ async function sprintDropOnGoalCard(event, goalId) {
 }
 
 function sprintGoalLinkedTicketItems(goalId) {
-  const out = [];
-  const allowedTypes = new Set(['epic', 'feature', 'user story']);
-
-  for (const [ticketId, goalIds] of sprintTicketGoalLinkMap.entries()) {
-    if (!goalIds || !goalIds.has(goalId)) continue;
-    const item = allItems.find(i => i.id === ticketId);
-    if (!item) continue;
-    const typeRaw = String(item.fields['System.WorkItemType'] || '').toLowerCase().trim();
-    if (!allowedTypes.has(typeRaw)) continue;
-    out.push(item);
-  }
-
-  const typeOrder = { 'epic': 1, 'feature': 2, 'user story': 3 };
-  out.sort((a, b) => {
-    const ta = String(a.fields['System.WorkItemType'] || '').toLowerCase().trim();
-    const tb = String(b.fields['System.WorkItemType'] || '').toLowerCase().trim();
-    const oa = typeOrder[ta] || 99;
-    const ob = typeOrder[tb] || 99;
-    if (oa !== ob) return oa - ob;
-    const sa = String(a.fields['System.Title'] || '');
-    const sb = String(b.fields['System.Title'] || '');
-    return sa.localeCompare(sb, 'sv-SE', { numeric: true, sensitivity: 'base' });
-  });
-
-  return out;
+  return DevOpsSprintGoalLinks.linkedTicketItems(sprintTicketGoalLinkMap, allItems, goalId);
 }
 
 async function sprintDropOnColumn(event) {
@@ -6627,11 +6567,7 @@ async function sprintDropBeforeCard(event, beforeItemId) {
     if (currentIdentity === targetIdentity) {
       try {
         // Try to set to project root (just project name)
-        const rootCandidates = [
-          project,  // Just the project name (root)
-          `${project}\\Backlog`,
-          `${project}\\Iteration`,
-        ];
+        const rootCandidates = DevOpsSprintGoalLinks.rootIterationCandidates(project);
         
         let clearedPath = '';
         let lastErr = '';

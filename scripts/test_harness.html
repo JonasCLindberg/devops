@@ -102,6 +102,7 @@
         const sprintIterations = runSprintIterationsTests(appWindow.DevOpsSprintIterations);
         const sprintBoardChrome = runSprintBoardChromeTests(appWindow.DevOpsSprintBoardChrome, appWindow.DevOpsSprintIterations, appWindow.escHtml);
         const sprintMovePlan = runSprintMovePlanTests(appWindow.DevOpsSprintMovePlan);
+        const sprintGoalLinks = runSprintGoalLinksTests(appWindow.DevOpsSprintGoalLinks);
         report = {
           domain,
           smoke,
@@ -189,6 +190,7 @@
           sprintIterations,
           sprintBoardChrome,
           sprintMovePlan,
+          sprintGoalLinks,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3955,6 +3957,33 @@
         JSON.stringify(live.unique) === JSON.stringify(['A\\S2', 'a\\s2', 'A\\Other\\S2']) && live.live.length === 5,
         plan.rootIterationPath('', 'Alfa\\S1') === 'Alfa' && plan.rootIterationPath('Beta', 'Alfa\\S1') === 'Beta',
         JSON.stringify(plan.rankOp(1500)) === '{"op":"add","path":"/fields/Microsoft.VSTS.Common.StackRank","value":1500}',
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runSprintGoalLinksTests(links) {
+      const rel = (id, type = 'System.LinkTypes.Related') => ({ rel: type, url: `https://dev.azure.com/O/P/_apis/wit/workItems/${id}` });
+      const goals = new Set([100, 101, 102]);
+      const relations = [rel(101), rel(5, 'System.LinkTypes.Hierarchy-Reverse'), rel(102), rel(100, 'Custom.related.x')];
+      const patch = links.relinkPatch(relations, goals, 'https://dev.azure.com/O/P/_apis/wit/workItems/100');
+      const item = (id, type, title) => ({ id, fields: { 'System.WorkItemType': type, 'System.Title': title } });
+      const items = [item(1, 'User Story', 'Öst'), item(2, 'Feature', 'beta'), item(3, 'Epic', 'Zeta'), item(4, 'Bug', 'Bugg'), item(5, 'Epic', 'alfa'), item(6, 'User Story', 'Story 10'), item(7, 'User Story', 'Story 9')];
+      const linkMap = new Map([[1, new Set([100])], [2, new Set([100])], [3, new Set([100, 101])], [4, new Set([100])], [5, new Set([100])], [6, new Set([100])], [7, new Set([100])], [999, new Set([100])], [8, null]]);
+      const transfer = values => key => values[key] || '';
+      const checks = [
+        links.relationTargetId('https://x/_apis/wit/workItems/42') === 42 && links.relationTargetId('https://x/workitems/42?x=1') === 42 && links.relationTargetId('https://x/workitems/42abc') === null && links.relationTargetId('') === null,
+        JSON.stringify([...links.linkedGoalIds(relations, goals)].sort()) === '[100,101,102]' && links.linkedGoalIds([rel(5)], goals).size === 0,
+        links.sameIdSet(new Set([1, 2]), new Set([2, 1])) && !links.sameIdSet(new Set([1]), new Set([1, 2])) && links.sameIdSet(new Set(), new Set()),
+        links.hasRelatedUrlTo([rel(100)], 100) && !links.hasRelatedUrlTo([rel(1100)], 100) && !links.hasRelatedUrlTo([rel(100, 'Custom.related.x')], 100),
+        links.hasRelatedLinkTo([rel(100)], 100) && !links.hasRelatedLinkTo([rel(1100)], 100) && !links.hasRelatedLinkTo([], 100),
+        patch.replacedCount === 2 && JSON.stringify(patch.ops.slice(0, 2)) === '[{"op":"remove","path":"/relations/2"},{"op":"remove","path":"/relations/0"}]',
+        patch.ops[2].op === 'add' && patch.ops[2].path === '/relations/-' && patch.ops[2].value.rel === 'System.LinkTypes.Related' && patch.ops[2].value.url.endsWith('/100'),
+        links.relinkPatch([], goals, 'u').replacedCount === 0 && links.relinkPatch([], goals, 'u').ops.length === 1,
+        JSON.stringify(links.linkedTicketItems(linkMap, items, 100).map(i => i.id)) === '[5,3,2,7,6,1]' && links.linkedTicketItems(linkMap, items, 101).map(i => i.id).join() === '3',
+        links.linkTicketIdFromTransfer(transfer({ sprintLinkTicketId: '12' })) === 12 && links.linkTicketIdFromTransfer(transfer({ 'text/plain': ' sprint-link-ticket:34 ' })) === 34,
+        links.linkTicketIdFromTransfer(transfer({ sprintLinkTicketId: 'x', 'text/plain': 'annat' })) === null && links.linkTicketIdFromTransfer(transfer({})) === null,
+        JSON.stringify(links.rootIterationCandidates('Alfa')) === JSON.stringify(['Alfa', 'Alfa\\Backlog', 'Alfa\\Iteration']),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
