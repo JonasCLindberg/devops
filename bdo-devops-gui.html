@@ -76,6 +76,7 @@
 <script src="scripts/navigation.js"></script>
 <script src="scripts/ui-preferences.js"></script>
 <script src="scripts/backlog-filter.js"></script>
+<script src="scripts/backlog-rows.js"></script>
 <script src="scripts/status-pdf-export.js"></script>
 <script src="scripts/views/status-lanes-view.js"></script>
 <script src="scripts/kanban-card-data.js"></script>
@@ -1350,10 +1351,7 @@ function getInfoItems(items = allItems) {
 }
 
 function workItemRowClass(item) {
-  if (isWorkItemType(item, WI_TYPE_EPIC)) return 'epic-row';
-  if (isWorkItemType(item, WI_TYPE_FEATURE)) return 'feature-row';
-  if (isWorkItemType(item, WI_TYPE_STORY)) return 'story-row';
-  return '';
+  return DevOpsBacklogRows.rowClassFor(item);
 }
 
 function workItemState(item) { return DOMAIN.workItemState(item); }
@@ -2899,41 +2897,11 @@ function featureExpandBtnHtml(featureId) {
 }
 
 function buildGroupedHierarchyRows(groups, epics, groupKey, features, stories, includeStories = true) {
-  const featuresByEpic = {};
-  const storiesByFeature = {};
-
-  features.forEach(ft => {
-    const pid = workItemParentId(ft);
-    if (!pid) return;
-    if (!featuresByEpic[pid]) featuresByEpic[pid] = [];
-    featuresByEpic[pid].push(ft);
+  return DevOpsBacklogRows.groupedHierarchyRows(groups, epics, groupKey, features, stories, includeStories, {
+    getParentId: workItemParentId,
+    isEpicExpanded,
+    isFeatureExpanded,
   });
-
-  stories.forEach(story => {
-    const pid = workItemParentId(story);
-    if (!pid) return;
-    if (!storiesByFeature[pid]) storiesByFeature[pid] = [];
-    storiesByFeature[pid].push(story);
-  });
-
-  const rows = [];
-  groups.forEach(group => {
-    rows.push({ type: 'group', label: group });
-    epics.filter(ep => groupKey(ep) === group).forEach(ep => {
-      rows.push({ type: 'epic', item: ep });
-      if (isEpicExpanded(ep.id)) {
-        (featuresByEpic[ep.id] || []).forEach(ft => {
-          rows.push({ type: 'feature', item: ft });
-          if (includeStories && isFeatureExpanded(ft.id)) {
-            (storiesByFeature[ft.id] || []).forEach(story => {
-              rows.push({ type: 'story', item: story });
-            });
-          }
-        });
-      }
-    });
-  });
-  return rows;
 }
 
 function standardHierarchyGroupLabel(item, groupMode = 'projekt') {
@@ -3124,34 +3092,7 @@ function renderBacklogControlBar() {
 }
 
 function hierarchyRowMeta(type) {
-  if (type === 'story') {
-    return {
-      indent: 'padding-left:44px;',
-      dot: '·',
-      dotColor: 'var(--story-color)',
-      titleColor: 'var(--story-color)',
-      titleWeight: '400',
-      titleSize: '0.8rem',
-    };
-  }
-  if (type === 'feature') {
-    return {
-      indent: 'padding-left:24px;',
-      dot: '◦',
-      dotColor: 'var(--feature-color)',
-      titleColor: 'var(--feature-color)',
-      titleWeight: '500',
-      titleSize: '0.86rem',
-    };
-  }
-  return {
-    indent: '',
-    dot: '◆',
-    dotColor: 'var(--epic-color)',
-    titleColor: 'var(--epic-color)',
-    titleWeight: '600',
-    titleSize: '0.86rem',
-  };
+  return DevOpsBacklogRows.hierarchyRowMeta(type);
 }
 
 function hierarchyExpandBtnForRow(type, itemId, hasChildren) {
@@ -4922,180 +4863,28 @@ function priorityDot(prio) {
 
 // Build sorted rows: Project → Epic → Feature → Story → orphans at bottom
 // Order within each group follows the WIQL StackRank order (insertion order of allItems)
+// Backlog table rows per grouping mode (scripts/backlog-rows.js).
 function buildSortedRows(filtered) {
-  // Preserve the order items arrived from the API (StackRank order)
-  const byProject = {};
-  filtered.forEach(item => {
-    const proj = workItemProject(item, 'Okänt');
-    if (!byProject[proj]) byProject[proj] = [];
-    byProject[proj].push(item);
+  return DevOpsBacklogRows.byProject(filtered, {
+    getProject: workItemProject,
+    isEpicExpanded,
+    isFeatureExpanded,
+    isKnownEpic: id => !!epicMap[id],
+    isKnownFeature: id => !!featureMap[id],
   });
-
-  const rows = [];
-
-  Object.keys(byProject).sort().forEach(proj => {
-    const projectItems = byProject[proj]; // already in StackRank order
-
-    // Split by type, preserving order
-    const epics    = getEpicItems(projectItems);
-    const features = getFeatureItems(projectItems);
-    const stories  = getStoryItems(projectItems);
-    // Exclude Epics, Features, and User Stories from 'others' to avoid duplicates
-    const others   = projectItems.filter(i => !['Epic','Feature','User Story'].includes(i.fields['System.WorkItemType']));
-
-    // Build local sets for fast parent lookup within this project
-    const epicIds   = new Set(epics.map(e => e.id));
-    const featureIds = new Set(features.map(f => f.id));
-
-    // Features grouped by epic parent (order preserved)
-    const featuresByEpic = {};
-    const orphanFeatures = [];
-    features.forEach(f => {
-      const pid = workItemParentId(f);
-      if (pid && (epicIds.has(pid) || epicMap[pid])) {
-        if (!featuresByEpic[pid]) featuresByEpic[pid] = [];
-        featuresByEpic[pid].push(f);
-      } else {
-        orphanFeatures.push(f);
-      }
-    });
-
-    // Stories grouped by feature or epic parent (order preserved)
-    const storiesByFeature = {};
-    const storiesByEpic = {};
-    const orphanStories = [];
-    stories.forEach(s => {
-      const pid = workItemParentId(s);
-      if (pid && (featureIds.has(pid) || featureMap[pid])) {
-        if (!storiesByFeature[pid]) storiesByFeature[pid] = [];
-        storiesByFeature[pid].push(s);
-      } else if (pid && (epicIds.has(pid) || epicMap[pid])) {
-        if (!storiesByEpic[pid]) storiesByEpic[pid] = [];
-        storiesByEpic[pid].push(s);
-      } else {
-        orphanStories.push(s);
-      }
-    });
-
-    rows.push({ item: null, rowClass: 'project-row', projectName: proj, groupKey: proj });
-
-    epics.forEach(epic => {
-      rows.push({ item: epic, rowClass: 'epic-row' });
-      {
-        const epicExpanded = isEpicExpanded(epic.id);
-        if (epicExpanded) {
-          (featuresByEpic[epic.id] || []).forEach(feat => {
-            rows.push({ item: feat, rowClass: 'feature-row' });
-            if (isFeatureExpanded(feat.id)) {
-              (storiesByFeature[feat.id] || []).forEach(story => rows.push({ item: story, rowClass: 'story-row' }));
-            }
-          });
-          // Stories directly under this epic (no feature parent)
-          (storiesByEpic[epic.id] || []).forEach(story => rows.push({ item: story, rowClass: 'story-row' }));
-        }
-      }
-    });
-
-    if (orphanFeatures.length > 0) {
-      rows.push({ item: null, rowClass: 'separator-row' });
-      orphanFeatures.forEach(feat => {
-        rows.push({ item: feat, rowClass: '' });
-        if (isFeatureExpanded(feat.id)) {
-          (storiesByFeature[feat.id] || []).forEach(story => rows.push({ item: story, rowClass: 'story-row' }));
-        }
-      });
-    }
-
-    if (orphanStories.length > 0) {
-      rows.push({ item: null, rowClass: 'separator-row' });
-      orphanStories.forEach(s => rows.push({ item: s, rowClass: '' }));
-    }
-
-    if (others.length > 0) {
-      rows.push({ item: null, rowClass: 'separator-row' });
-      others.forEach(item => rows.push({ item, rowClass: '' }));
-    }
-  });
-
-  return rows;
 }
 
-// AO-perspektiv: group by Affärsområde instead of project
 const AFFARSOM_FIELD_CONST = 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14';
 function buildSortedRowsByAO(filtered) {
-  const byAO = {};
-  filtered.forEach(item => {
-    const ao = item.fields[AFFARSOM_FIELD_CONST] || '–';
-    if (!byAO[ao]) byAO[ao] = [];
-    byAO[ao].push(item);
-  });
-
-  const rows = [];
-  Object.keys(byAO).sort((a, b) => {
-    if (a === '–') return 1;
-    if (b === '–') return -1;
-    return a.localeCompare(b);
-  }).forEach(ao => {
-    rows.push({ item: null, rowClass: 'project-row', projectName: ao, groupKey: ao, isAOHeader: true });
-    byAO[ao].forEach(item => {
-      rows.push({ item, rowClass: workItemRowClass(item) });
-    });
-  });
-  return rows;
+  return DevOpsBacklogRows.byAffarsomrade(filtered);
 }
 
-// Roadmap-perspektiv: group by Custom.Roadmap value
-const RM_ORDER = ['Now', 'Next', 'Later', 'Finishing', 'Continous', 'Completed'];
 function buildSortedRowsByRoadmap(filtered) {
-  const byRm = {};
-  filtered.forEach(item => {
-    const rm = roadmapValue(item, '–');
-    if (!byRm[rm]) byRm[rm] = [];
-    byRm[rm].push(item);
-  });
-
-  const rows = [];
-  const keys = Object.keys(byRm).sort((a, b) => {
-    const ai = RM_ORDER.indexOf(a), bi = RM_ORDER.indexOf(b);
-    if (a === '–') return 1;
-    if (b === '–') return -1;
-    if (ai === -1 && bi === -1) return a.localeCompare(b);
-    if (ai === -1) return 1;
-    if (bi === -1) return -1;
-    return ai - bi;
-  });
-
-  keys.forEach(rm => {
-    const badgeCls = roadmapClass(rm.toLowerCase());
-    const headerName = rm === '–' ? '(inget roadmap-värde)' : rm;
-    rows.push({ item: null, rowClass: 'project-row', projectName: headerName, groupKey: rm, roadmapKey: rm });
-    byRm[rm].forEach(item => {
-      rows.push({ item, rowClass: workItemRowClass(item) });
-    });
-  });
-  return rows;
+  return DevOpsBacklogRows.byRoadmap(filtered, roadmapValue);
 }
 
-// Maconomy-perspektiv: group by Custom.Maconomy
 function buildSortedRowsByMaconomy(filtered) {
-  const byMac = {};
-  filtered.forEach(item => {
-    const mac = item.fields['Custom.Maconomy'] || '–';
-    if (!byMac[mac]) byMac[mac] = [];
-    byMac[mac].push(item);
-  });
-  const rows = [];
-  Object.keys(byMac).sort((a,b) => a==='–'?1:b==='–'?-1:a.localeCompare(b)).forEach(mac => {
-    const name = getMaconomyName(mac);
-    const headerLabel = mac === '–'
-      ? '(inget Maconomy-värde)'
-      : (name ? `${mac} – ${name}` : mac);
-    rows.push({ item: null, rowClass: 'project-row', projectName: headerLabel, groupKey: mac });
-    byMac[mac].forEach(item => {
-      rows.push({ item, rowClass: workItemRowClass(item) });
-    });
-  });
-  return rows;
+  return DevOpsBacklogRows.byMaconomy(filtered, getMaconomyName);
 }
 
 function renderTable() {

@@ -107,6 +107,7 @@
         const boardData = runBoardDataTests(appWindow.DevOpsBoardData, appWindow.escHtml);
         const boardCommands = runBoardCommandTests(appWindow.DevOpsBoardModel);
         const boardDevOpsFlows = runBoardDevOpsFlowTests(appWindow.DevOpsBoardData);
+        const backlogRows = runBacklogRowsTests(appWindow.DevOpsBacklogRows);
         const referenceIntegrity = await runReferenceIntegrityTests(appWindow);
         report = {
           domain,
@@ -200,6 +201,7 @@
           boardData,
           boardCommands,
           boardDevOpsFlows,
+          backlogRows,
           referenceIntegrity,
         };
       } catch (error) {
@@ -4228,6 +4230,36 @@
         filtered.skipped === 0 && filtered.updates.length === 1 && filtered.updates[0].sprint === 'Backlog',
         data.sprintAssignmentMessage({ selectedCount: 4, skipped: 1, savedInDevOps: false }) === 'Sprint uppdaterad för 3 noder. (1 saknade matchande sprint) Spara noder för att applicera i DevOps.',
         data.sprintAssignmentMessage({ skipped: 2, saved: 3, failed: 1, savedInDevOps: true }) === 'Sprint sparat för 3 noder. 1 misslyckades. 2 saknade matchande sprint.' && data.sprintAssignmentMessage({ skipped: 0, saved: 3, failed: 0, savedInDevOps: true }) === 'Sprint sparat för 3 noder.',
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runBacklogRowsTests(rows) {
+      const item = (id, type, project, parent, fields = {}) => ({ id, fields: { 'System.WorkItemType': type, 'System.TeamProject': project, 'System.Parent': parent, ...fields } });
+      const items = [
+        item(1, 'Epic', 'Beta'), item(2, 'Feature', 'Beta', 1), item(3, 'User Story', 'Beta', 2), item(4, 'User Story', 'Beta', 1),
+        item(5, 'Feature', 'Beta', 99), item(6, 'User Story', 'Beta', 5), item(7, 'User Story', 'Beta'), item(8, 'Bug', 'Beta', 2),
+        item(9, 'Epic', 'Alfa'), item(10, 'Feature', 'Alfa', 50),
+      ];
+      const expanded = new Set([1, 2, 5, 9]);
+      const helpers = { getProject: (it, fb) => it.fields['System.TeamProject'] || fb, isEpicExpanded: id => expanded.has(id), isFeatureExpanded: id => expanded.has(id), isKnownEpic: id => id === 50, isKnownFeature: () => false };
+      const shape = list => list.map(r => (r.item ? `${r.item.id}${r.rowClass ? ':' + r.rowClass[0] : ''}` : `[${r.rowClass === 'separator-row' ? '-' : r.projectName}]`)).join(' ');
+      const valued = [item(1, 'Epic', 'A', null, { 'Custom.Roadmap': 'Later', 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14': 'Skatt', 'Custom.Maconomy': '10200' }), item(2, 'Feature', 'A', null, { 'Custom.Roadmap': 'Now' }), item(3, 'Task', 'A', null, { 'Custom.Roadmap': 'Zeta', 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14': 'Revision' }), item(4, 'User Story', 'A', null, { 'Custom.Roadmap': 'Alfa' })];
+      const roadmapValue = (it, fb) => it.fields['Custom.Roadmap'] || fb;
+      const grouped = rows.groupedHierarchyRows(['Alfa', 'Beta', 'Tom'], items.filter(i => i.fields['System.WorkItemType'] === 'Epic'), ep => ep.fields['System.TeamProject'], items.filter(i => i.fields['System.WorkItemType'] === 'Feature'), items.filter(i => i.fields['System.WorkItemType'] === 'User Story'), true, { getParentId: it => it.fields['System.Parent'], isEpicExpanded: id => expanded.has(id), isFeatureExpanded: id => expanded.has(id) });
+      const checks = [
+        // Feature 10's epic (50) is known but filtered out: the feature is hidden, not listed as orphan.
+        shape(rows.byProject(items, helpers)) === '[Alfa] 9:e [Beta] 1:e 2:f 3:s 4:s [-] 5 6:s [-] 7 [-] 8',
+        shape(rows.byProject(items, { ...helpers, isFeatureExpanded: () => false })) === '[Alfa] 9:e [Beta] 1:e 2:f 4:s [-] 5 [-] 7 [-] 8',
+        rows.byProject([], helpers).length === 0,
+        shape(rows.byRoadmap(valued, roadmapValue)) === '[Now] 2:f [Later] 1:e [Alfa] 4:s [Zeta] 3',
+        rows.byRoadmap([item(1, 'Epic', 'A')], roadmapValue)[0].projectName === '(inget roadmap-värde)' && rows.byRoadmap([item(1, 'Epic', 'A')], roadmapValue)[0].roadmapKey === '–',
+        shape(rows.byAffarsomrade(valued)) === '[Revision] 3 [Skatt] 1:e [–] 2:f 4:s' && rows.byAffarsomrade(valued)[0].isAOHeader === true,
+        shape(rows.byMaconomy(valued, code => (code === '10200' ? 'Projekt X' : ''))) === '[10200 – Projekt X] 1:e [(inget Maconomy-värde)] 2:f 3 4:s',
+        JSON.stringify(grouped.map(r => r.type === 'group' ? `#${r.label}` : `${r.type[0]}${r.item.id}`)) === '["#Alfa","e9","#Beta","e1","f2","s3","#Tom"]',
+        rows.rowClassFor(item(1, 'Bug')) === '' && rows.rowClassFor(item(1, 'User Story')) === 'story-row',
+        rows.hierarchyRowMeta('story').dot === '·' && rows.hierarchyRowMeta('other').dot === '◆' && rows.hierarchyRowMeta('feature') !== rows.hierarchyRowMeta('feature'),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
