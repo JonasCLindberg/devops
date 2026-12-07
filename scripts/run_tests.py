@@ -16,8 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS_PATH = "/scripts/test_harness.html"
 MASTER_PATH = ROOT / "bdo-devops-gui.html"
-MASTER_MAX_BYTES = 597_000
-MASTER_MAX_LINES = 14_860
+MASTER_MAX_BYTES = 595_000
+MASTER_MAX_LINES = 14_800
 CHROME_CANDIDATES = (
     os.environ.get("CHROME_BIN"),
     shutil.which("google-chrome"),
@@ -281,6 +281,7 @@ def main() -> int:
     print("Board model tests: passed ({passed})".format(**report["boardModel"]))
     print("Board data tests: passed ({passed})".format(**report["boardData"]))
     print("Board command tests: passed ({passed})".format(**report["boardCommands"]))
+    print("Board DevOps flow tests: passed ({passed})".format(**report["boardDevOpsFlows"]))
     print("Reference integrity: {memberChecks} module members and {handlerChecks} inline handlers checked".format(**report["referenceIntegrity"]))
     return 0
 

@@ -10139,11 +10139,10 @@ async function boardLinkNodeToParentInAdo(childNode, parentNode) {
   const project = boardNodeProject(childNode);
   if (!project) return { ok: false, reason: 'missing_project' };
 
-  const patchWithAdd = [{ op: 'add', path: '/fields/System.Parent', value: parentWorkItemId }];
-  let res = await witPatchByProjectItem(project, childWorkItemId, patchWithAdd);
-  if (!res.ok) {
-    const patchWithReplace = [{ op: 'replace', path: '/fields/System.Parent', value: parentWorkItemId }];
-    res = await witPatchByProjectItem(project, childWorkItemId, patchWithReplace);
+  let res = null;
+  for (const patch of DevOpsBoardData.parentPatchVariants(parentWorkItemId)) {
+    res = await witPatchByProjectItem(project, childWorkItemId, patch);
+    if (res.ok) break;
   }
   if (!res.ok) {
     const err = await res.text();
@@ -10213,21 +10212,8 @@ async function boardSaveNodeToDevOps(nodeId) {
   const title = String(node.title || '').trim() || `New ${adoType}`;
   const createUrl = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/workitems/$${encodeURIComponent(adoType)}?api-version=7.1`;
 
-  const ops = [{ op: 'add', path: '/fields/System.Title', value: title }];
-  let parentNode = null;
-  if (node.parentId != null) {
-    parentNode = boardFindNodeById(runtime, node.parentId);
-    if (parentNode?.sourceWorkItemId) {
-      ops.push({
-        op: 'add',
-        path: '/relations/-',
-        value: {
-          rel: 'System.LinkTypes.Hierarchy-Reverse',
-          url: boardParentWorkItemUrl(parentNode.sourceWorkItemId),
-        },
-      });
-    }
-  }
+  const parentNode = node.parentId != null ? boardFindNodeById(runtime, node.parentId) : null;
+  const ops = DevOpsBoardData.createWorkItemPatch(title, parentNode?.sourceWorkItemId ? boardParentWorkItemUrl(parentNode.sourceWorkItemId) : '');
 
   node.savingToAdo = true;
   boardNativeRender(runtime);
@@ -10414,29 +10400,19 @@ async function boardAssignSprintToSelected(phaseKey) {
   if (!selectedNodes.length) return;
 
   boardNativePushUndo(runtime);
-  const toSave = [];
-  let skippedNoPath = 0;
-
-  selectedNodes.forEach(node => {
-    const nodeProject = boardNodeProject(node);
-    if (projectFilter && nodeProject !== projectFilter) return;
-    const targetPath = boardResolveTargetSprintPath(node, phase, catalog);
-    if (!targetPath) {
-      skippedNoPath++;
-      return;
-    }
-    const sprintName = phase === 'backlog' ? 'Backlog' : sprintColumnMetaForPath(targetPath).name;
-    node.sprint = sprintName;
-    if (node.sourceWorkItemId) {
-      toSave.push({ node, targetPath });
-    }
+  const { updates, skipped: skippedNoPath } = DevOpsBoardData.sprintAssignments(selectedNodes, phase, projectFilter, {
+    nodeProject: boardNodeProject,
+    resolvePath: node => boardResolveTargetSprintPath(node, phase, catalog),
+    sprintName: path => sprintColumnMetaForPath(path).name,
   });
+  updates.forEach(update => { update.node.sprint = update.sprint; });
+  const toSave = updates.filter(update => update.node.sourceWorkItemId);
 
   boardNativeRender(runtime);
   boardSaveActiveState();
 
   if (!toSave.length) {
-    boardSetStatus(`Sprint uppdaterad för ${selectedNodes.length - skippedNoPath} noder.${skippedNoPath ? ` (${skippedNoPath} saknade matchande sprint)` : ''} Spara noder för att applicera i DevOps.`);
+    boardSetStatus(DevOpsBoardData.sprintAssignmentMessage({ selectedCount: selectedNodes.length, skipped: skippedNoPath, savedInDevOps: false }));
     return;
   }
 
@@ -10472,11 +10448,7 @@ async function boardAssignSprintToSelected(phaseKey) {
     }
   }
 
-  if (errorCount > 0) {
-    boardSetStatus(`Sprint sparat för ${successCount} noder. ${errorCount} misslyckades.${skippedNoPath ? ` ${skippedNoPath} saknade matchande sprint.` : ''}`);
-  } else {
-    boardSetStatus(`Sprint sparat för ${successCount} noder.${skippedNoPath ? ` ${skippedNoPath} saknade matchande sprint.` : ''}`);
-  }
+  boardSetStatus(DevOpsBoardData.sprintAssignmentMessage({ skipped: skippedNoPath, saved: successCount, failed: errorCount, savedInDevOps: true }));
 }
 
 function boardNativeRenderSprintChips(runtime) {
@@ -11701,43 +11673,16 @@ function boardAddIssueToWhiteboard(itemId) {
     return;
   }
 
-  // Collect item + all descendants recursively from allItems (BFS order = parent before child)
-  const toAdd = [];
-  const visited = new Set();
-  const queue = [{ wiId: id, depth: 0 }];
-  while (queue.length) {
-    const { wiId, depth } = queue.shift();
-    if (visited.has(wiId)) continue;
-    visited.add(wiId);
-    const wi = allItems.find(i => i.id === wiId);
-    if (!wi) continue;
-    toAdd.push({ wi, depth });
-    allItems.forEach(child => {
-      if (workItemParentId(child) === wiId) queue.push({ wiId: child.id, depth: depth + 1 });
-    });
-  }
-
-  // Skip work items already on the board
+  // The item and all its descendants that are not on the board yet (parents before children).
   const existingSourceIds = new Set(boardNativeRuntime.state.nodes.map(n => n.sourceWorkItemId).filter(Boolean));
-  const newItems = toAdd.filter(entry => !existingSourceIds.has(entry.wi.id));
-  if (!newItems.length) {
+  const descriptors = DevOpsBoardData.placementDescriptors(allItems, id, existingSourceIds, {
+    getParentId: workItemParentId,
+    mapType: boardMapTypeToSpike,
+  });
+  if (!descriptors.length) {
     showToast('Alla items är redan på boarden.');
     return;
   }
-
-  const descriptors = newItems.map((entry, idx) => {
-    const wi = entry.wi;
-    return {
-      wi,
-      depth: entry.depth,
-      wiParentId: workItemParentId(wi),
-      nodeType: boardMapTypeToSpike(wi.fields['System.WorkItemType'] || ''),
-      rawStart: wi.fields['Microsoft.VSTS.Scheduling.StartDate'] || wi.fields['Custom.StartDate'] || '',
-      rawEnd: wi.fields['Microsoft.VSTS.Scheduling.FinishDate'] || wi.fields['Microsoft.VSTS.Scheduling.TargetDate'] || wi.fields['Custom.EndDate'] || '',
-      relX: (idx % 6) * 240,
-      relY: Math.floor(idx / 6) * 130,
-    };
-  });
 
   const viewportRect = boardNativeRuntime.viewport.getBoundingClientRect();
   const centerBoardX = ((viewportRect.width / 2) - boardNativeRuntime.state.panX) / boardNativeRuntime.state.zoom;

@@ -190,7 +190,96 @@
     }).join('');
   }
 
+  // ── DevOps flows (API calls stay with the caller) ──
+  const PLACEMENT_COLUMNS = 6;
+
+  // Work item and all its descendants (breadth-first, so parents come before children) that are not
+  // on the board yet, laid out in rows of six. helpers: { getParentId(item), mapType(adoType) }
+  function placementDescriptors(items, rootId, existingSourceIds, helpers) {
+    const byId = new Map();
+    const childrenByParent = new Map();
+    (items || []).forEach(item => {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+      const parentId = helpers.getParentId(item);
+      if (!childrenByParent.has(parentId)) childrenByParent.set(parentId, []);
+      childrenByParent.get(parentId).push(item);
+    });
+
+    const toAdd = [];
+    const visited = new Set();
+    const queue = [{ wiId: rootId, depth: 0 }];
+    while (queue.length) {
+      const { wiId, depth } = queue.shift();
+      if (visited.has(wiId)) continue;
+      visited.add(wiId);
+      const wi = byId.get(wiId);
+      if (!wi) continue;
+      toAdd.push({ wi, depth });
+      (childrenByParent.get(wiId) || []).forEach(child => queue.push({ wiId: child.id, depth: depth + 1 }));
+    }
+
+    return toAdd
+      .filter(entry => !existingSourceIds.has(entry.wi.id))
+      .map((entry, idx) => {
+        const f = entry.wi.fields;
+        return {
+          wi: entry.wi,
+          depth: entry.depth,
+          wiParentId: helpers.getParentId(entry.wi),
+          nodeType: helpers.mapType(f['System.WorkItemType'] || ''),
+          rawStart: f['Microsoft.VSTS.Scheduling.StartDate'] || f['Custom.StartDate'] || '',
+          rawEnd: f['Microsoft.VSTS.Scheduling.FinishDate'] || f['Microsoft.VSTS.Scheduling.TargetDate'] || f['Custom.EndDate'] || '',
+          relX: (idx % PLACEMENT_COLUMNS) * 240,
+          relY: Math.floor(idx / PLACEMENT_COLUMNS) * 130,
+        };
+      });
+  }
+
+  // Create-patch for a board node: title, plus a parent relation when the parent is in DevOps.
+  function createWorkItemPatch(title, parentUrl) {
+    const ops = [{ op: 'add', path: '/fields/System.Title', value: title }];
+    if (parentUrl) ops.push({ op: 'add', path: '/relations/-', value: { rel: 'System.LinkTypes.Hierarchy-Reverse', url: parentUrl } });
+    return ops;
+  }
+
+  // System.Parent patches to try in order (add first, replace as fallback).
+  function parentPatchVariants(parentWorkItemId) {
+    return ['add', 'replace'].map(op => [{ op, path: '/fields/System.Parent', value: parentWorkItemId }]);
+  }
+
+  // Sprint for each selected node in a phase. Nodes outside projectFilter are ignored; nodes without
+  // a matching sprint are counted as skipped. helpers: { nodeProject(node), resolvePath(node), sprintName(path) }
+  // Returns { updates: [{ node, sprint, targetPath }], skipped }.
+  function sprintAssignments(nodes, phase, projectFilter, helpers) {
+    const updates = [];
+    let skipped = 0;
+    nodes.forEach(node => {
+      if (projectFilter && helpers.nodeProject(node) !== projectFilter) return;
+      const targetPath = helpers.resolvePath(node);
+      if (!targetPath) {
+        skipped++;
+        return;
+      }
+      updates.push({ node, targetPath, sprint: phase === 'backlog' ? 'Backlog' : helpers.sprintName(targetPath) });
+    });
+    return { updates, skipped };
+  }
+
+  function sprintAssignmentMessage({ selectedCount, skipped, saved, failed, savedInDevOps }) {
+    const skippedNote = skipped ? ` ${skipped} saknade matchande sprint.` : '';
+    if (!savedInDevOps) {
+      return `Sprint uppdaterad för ${selectedCount - skipped} noder.${skipped ? ` (${skipped} saknade matchande sprint)` : ''} Spara noder för att applicera i DevOps.`;
+    }
+    if (failed > 0) return `Sprint sparat för ${saved} noder. ${failed} misslyckades.${skippedNote}`;
+    return `Sprint sparat för ${saved} noder.${skippedNote}`;
+  }
+
   global.DevOpsBoardData = Object.freeze({
+    placementDescriptors,
+    createWorkItemPatch,
+    parentPatchVariants,
+    sprintAssignments,
+    sprintAssignmentMessage,
     selectedProjectNames,
     selectedProjectScopeKey,
     projectForTicket,

@@ -106,6 +106,7 @@
         const boardModel = runBoardModelTests(appWindow.DevOpsBoardModel);
         const boardData = runBoardDataTests(appWindow.DevOpsBoardData, appWindow.escHtml);
         const boardCommands = runBoardCommandTests(appWindow.DevOpsBoardModel);
+        const boardDevOpsFlows = runBoardDevOpsFlowTests(appWindow.DevOpsBoardData);
         const referenceIntegrity = await runReferenceIntegrityTests(appWindow);
         report = {
           domain,
@@ -198,6 +199,7 @@
           boardModel,
           boardData,
           boardCommands,
+          boardDevOpsFlows,
           referenceIntegrity,
         };
       } catch (error) {
@@ -4196,6 +4198,36 @@
         placedNode(11).parentId === 5 && placedNode(11).title === '#11' && placedNode(11).linkedParentWorkItemId === 10 && placedNode(11).collapsed,
         placedNode(12).parentId === 4,
         model.removeWorkItemNodes(removal, 77) && removal.nodes.length === 3 && !model.removeWorkItemNodes(removal, 77),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runBoardDevOpsFlowTests(data) {
+      const wi = (id, type, parent, fields = {}) => ({ id, fields: { 'System.WorkItemType': type, 'System.Parent': parent, ...fields } });
+      const items = [wi(1, 'Epic', undefined, { 'Microsoft.VSTS.Scheduling.StartDate': 'S', 'Microsoft.VSTS.Scheduling.TargetDate': 'T' }), wi(2, 'Feature', 1), wi(3, 'Feature', 1, { 'Custom.StartDate': 'CS', 'Custom.EndDate': 'CE' }), wi(4, 'User Story', 2), wi(5, 'Task', 4), wi(6, 'Bug', 3), wi(7, 'Task', 5), wi(1, 'Epic', 7), ...[10, 11, 12, 13, 14].map(id => wi(id, 'User Story', 3))];
+      const helpers = { getParentId: item => item.fields['System.Parent'], mapType: type => ({ Epic: 'Epic', Feature: 'Feature', 'User Story': 'Story' })[type] || 'Task' };
+      const all = data.placementDescriptors(items, 1, new Set(), helpers);
+      const partial = data.placementDescriptors(items, 3, new Set([3, 10]), helpers);
+      const sprint = data.sprintAssignments([{ id: 1, p: 'Alfa' }, { id: 2, p: 'Beta' }, { id: 3, p: 'Alfa', none: true }], 'active', '', {
+        nodeProject: node => node.p,
+        resolvePath: node => (node.none ? '' : `${node.p}\\S2`),
+        sprintName: path => path.split('\\').pop(),
+      });
+      const filtered = data.sprintAssignments([{ id: 1, p: 'Alfa' }, { id: 2, p: 'Beta' }], 'backlog', 'Beta', { nodeProject: node => node.p, resolvePath: node => node.p, sprintName: () => 'x' });
+      const checks = [
+        JSON.stringify(all.map(d => [d.wi.id, d.depth])) === '[[1,0],[2,1],[3,1],[4,2],[6,2],[10,2],[11,2],[12,2],[13,2],[14,2],[5,3],[7,4]]',
+        all[0].rawStart === 'S' && all[0].rawEnd === 'T' && all[2].rawStart === 'CS' && all[2].rawEnd === 'CE' && all[1].rawStart === '' && all[0].nodeType === 'Epic' && all[3].nodeType === 'Story',
+        all[5].relX === 1200 && all[5].relY === 0 && all[6].relX === 0 && all[6].relY === 130 && all[1].wiParentId === 1,
+        JSON.stringify(partial.map(d => d.wi.id)) === '[6,11,12,13,14]' && partial[0].relX === 0,
+        data.placementDescriptors(items, 999, new Set(), helpers).length === 0,
+        JSON.stringify(data.createWorkItemPatch('Titel', '')) === '[{"op":"add","path":"/fields/System.Title","value":"Titel"}]',
+        data.createWorkItemPatch('T', 'https://x/1')[1].value.rel === 'System.LinkTypes.Hierarchy-Reverse' && data.createWorkItemPatch('T', 'https://x/1')[1].value.url === 'https://x/1',
+        JSON.stringify(data.parentPatchVariants(5)) === '[[{"op":"add","path":"/fields/System.Parent","value":5}],[{"op":"replace","path":"/fields/System.Parent","value":5}]]',
+        sprint.skipped === 1 && JSON.stringify(sprint.updates.map(u => [u.node.id, u.targetPath, u.sprint])) === '[[1,"Alfa\\\\S2","S2"],[2,"Beta\\\\S2","S2"]]',
+        filtered.skipped === 0 && filtered.updates.length === 1 && filtered.updates[0].sprint === 'Backlog',
+        data.sprintAssignmentMessage({ selectedCount: 4, skipped: 1, savedInDevOps: false }) === 'Sprint uppdaterad för 3 noder. (1 saknade matchande sprint) Spara noder för att applicera i DevOps.',
+        data.sprintAssignmentMessage({ skipped: 2, saved: 3, failed: 1, savedInDevOps: true }) === 'Sprint sparat för 3 noder. 1 misslyckades. 2 saknade matchande sprint.' && data.sprintAssignmentMessage({ skipped: 0, saved: 3, failed: 0, savedInDevOps: true }) === 'Sprint sparat för 3 noder.',
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
