@@ -105,6 +105,7 @@
         const sprintGoalLinks = runSprintGoalLinksTests(appWindow.DevOpsSprintGoalLinks);
         const boardModel = runBoardModelTests(appWindow.DevOpsBoardModel);
         const boardData = runBoardDataTests(appWindow.DevOpsBoardData, appWindow.escHtml);
+        const boardCommands = runBoardCommandTests(appWindow.DevOpsBoardModel);
         const referenceIntegrity = await runReferenceIntegrityTests(appWindow);
         report = {
           domain,
@@ -196,6 +197,7 @@
           sprintGoalLinks,
           boardModel,
           boardData,
+          boardCommands,
           referenceIntegrity,
         };
       } catch (error) {
@@ -4136,6 +4138,67 @@
       const checks = [memberChecks > 100, handlerChecks > 50, failures.length === 0];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed, memberChecks, handlerChecks, failures };
+    }
+
+    function runBoardCommandTests(model) {
+      const fresh = () => model.normalizeState({
+        nodes: [
+          { id: 1, title: 'E', type: 'Epic', x: 100, y: 0, sprint: 'Alfa\\S1', sourceProject: 'Alfa', timeStartDate: '2026-01-05', timeEndDate: '2026-01-19' },
+          { id: 2, title: 'F', type: 'Feature', parentId: 1, x: 0, y: 200, collapsed: true, boardWidth: 160 },
+          { id: 3, title: 'S', type: 'Story', parentId: 2, x: 0, y: 400 },
+          { id: 4, title: 'T', type: 'Task', parentId: 3, x: 0, y: 600, sourceWorkItemId: 77 },
+        ],
+        xMarkers: [{ id: 1, x: 0 }, { id: 2, x: 5 }], yMarkers: [{ id: 1000, y: 0 }], timeMilestones: [{ id: 2000, date: '2026-01-10' }],
+        timeStartDate: '2026-01-05', timeEndDate: '2026-03-02', timeWeekPx: 50,
+      });
+      const sib = fresh();
+      const sibling = model.addNodeFrom(sib, sib.nodes[1], { asChild: false });
+      const ch = fresh();
+      const child = model.addNodeFrom(ch, ch.nodes[1], { asChild: true });
+      const none = fresh();
+      const noChild = model.addNodeFrom(none, none.nodes[3], { asChild: true });
+      const del = fresh();
+      model.deleteNodesWithDescendants(del, new Set([2]));
+      const markers = fresh();
+      model.deleteMarkers(markers, { x: new Set([2]), y: new Set(), time: new Set([2000]) });
+      const scale = fresh();
+      scale.showTimeAxis = true;
+      scale.nodes[1].timeStartDate = '';
+      model.setTimeWeekPx(scale, 70);
+      const axis = fresh();
+      model.setTimeAxis(axis, true, Date.UTC(2026, 0, 1));
+      const fit = model.fitView({ nodes: [{ x: 0, y: 0, boardWidth: 220 }, { x: 400, y: 300, boardWidth: 220 }] }, 900, 600);
+      const place = fresh();
+      place.treeLayout = false;
+      const placed = model.placeWorkItems(place, {
+        rootWorkItemId: 10,
+        descriptors: [
+          { wi: { id: 10, fields: { 'System.Title': 'Epic 10' } }, nodeType: 'Epic', relX: 0, relY: 0, depth: 0, wiParentId: null, rawStart: '2026-02-01', rawEnd: '' },
+          { wi: { id: 11, fields: {} }, nodeType: 'Feature', relX: 30, relY: 160, depth: 1, wiParentId: 10 },
+          { wi: { id: 12, fields: { 'System.Title': 'Under befintlig' } }, nodeType: 'Task', relX: 0, relY: 0, depth: 1, wiParentId: 77 },
+        ],
+      }, 500, 100, { getProject: () => 'Alfa', sprintName: () => 'Sprint 9' });
+      const placedNode = id => place.nodes.find(n => n.sourceWorkItemId === id);
+      const removal = fresh();
+      const checks = [
+        sibling.id === 5 && sib.idSeq === 6 && sibling.type === 'Feature' && sibling.parentId === 1 && sibling.title === 'New Feature' && sibling.boardWidth === 160,
+        sibling.x === 34 && sibling.y === 218 && sibling.sprint === 'Ej satt' && sib.nodes.length === 5,
+        child.type === 'Story' && child.parentId === 2 && ch.nodes[1].collapsed === false && child.x === 178 && child.y === 400,
+        noChild === null && none.nodes.length === 4 && none.idSeq === 5,
+        JSON.stringify(del.nodes.map(n => n.id)) === '[1]',
+        JSON.stringify(markers.xMarkers.map(m => m.id)) === '[1]' && markers.yMarkers.length === 1 && markers.timeMilestones.length === 0,
+        model.nextTimeWeekPx(fresh(), 8) === 58 && model.nextTimeWeekPx({ timeWeekPx: 300 }, 8) === null && model.nextTimeWeekPx(fresh(), 0) === null && model.nextTimeWeekPx(fresh(), 'x') === null,
+        scale.timeWeekPx === 70 && scale.nodes[1].timeStartDate !== '' && scale.nodes[0].timeStartDate === '2026-01-05',
+        axis.showTimeAxis && axis.timeStartDate === '2026-01-05' && axis.nodes.every(n => /^\d{4}-\d{2}-\d{2}$/.test(n.timeStartDate) && /^\d{4}-\d{2}-\d{2}$/.test(n.timeEndDate)),
+        Math.abs(fit.zoom - 600 / 472) < 1e-9 && Math.abs(fit.panX - (900 - 620 * 600 / 472) / 2) < 1e-9 && JSON.stringify(model.fitView({ nodes: [] }, 1, 1)) === '{"zoom":1,"panX":0,"panY":0}',
+        placed.rootNodeId === 5 && JSON.stringify(placed.addedIds) === '[5,6,7]' && place.idSeq === 8,
+        placedNode(10).collapsed && placedNode(10).timeStartDate === '2026-02-01' && placedNode(10).sprint === 'Sprint 9' && placedNode(10).x === 500,
+        placedNode(11).parentId === 5 && placedNode(11).title === '#11' && placedNode(11).linkedParentWorkItemId === 10 && placedNode(11).collapsed,
+        placedNode(12).parentId === 4,
+        model.removeWorkItemNodes(removal, 77) && removal.nodes.length === 3 && !model.removeWorkItemNodes(removal, 77),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
     }
 
     function runEstimationViewTests(view) {

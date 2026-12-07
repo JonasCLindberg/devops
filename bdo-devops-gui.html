@@ -10554,18 +10554,9 @@ function boardNativeDescendants(runtime, rootId) {
 function boardNativeDeleteSelected(runtime) {
   if (!runtime || !runtime.selectedIds || !runtime.selectedIds.size) return;
   boardNativePushUndo(runtime);
-  const all = new Set();
-  runtime.selectedIds.forEach(id => {
-    all.add(id);
-    boardNativeDescendants(runtime, id).forEach(d => all.add(d));
-  });
-  runtime.state.nodes = runtime.state.nodes.filter(n => !all.has(n.id));
-  runtime.state.nodes.forEach(n => {
-    if (n.parentId != null && all.has(n.parentId)) n.parentId = null;
-  });
+  DevOpsBoardModel.deleteNodesWithDescendants(runtime.state, runtime.selectedIds);
   runtime.selectedIds = new Set();
   runtime.state.selectedId = null;
-  if (runtime.state.treeLayout) boardNativeApplyTreeLayout(runtime);
   boardNativeRender(runtime);
 }
 
@@ -11031,25 +11022,7 @@ function boardNativeRender(runtime) {
       const base = runtime.state.nodes.find(n => n.id === id);
       if (!base) return;
       boardNativePushUndo(runtime);
-      const pos = boardNativeFindSiblingPos(runtime, base);
-      const node = {
-        id: runtime.state.idSeq++,
-        title: `New ${base.type}`,
-        type: base.type,
-        x: pos.x,
-        y: pos.y,
-        parentId: base.parentId || null,
-        sourceWorkItemId: null,
-        sourceProject: String(base.sourceProject || ''),
-        linkedParentWorkItemId: null,
-        sprint: boardNativeNodeSprint(base),
-        timeStartDate: String(base.timeStartDate || ''),
-        timeEndDate: String(base.timeEndDate || ''),
-        boardWidth: Number.isFinite(Number(base.boardWidth)) ? Math.max(80, Number(base.boardWidth)) : 220,
-      };
-      runtime.state.nodes.push(node);
-      if (runtime.state.showTimeAxis && (!node.timeStartDate || !node.timeEndDate)) boardNativeSyncNodeDatesFromLayout(runtime, node);
-      if (runtime.state.treeLayout) boardNativeApplyTreeLayout(runtime);
+      const node = DevOpsBoardModel.addNodeFrom(runtime.state, base, { asChild: false });
       runtime.state.selectedId = node.id;
       runtime.selectedIds = new Set([node.id]);
       boardNativeRender(runtime);
@@ -11062,29 +11035,9 @@ function boardNativeRender(runtime) {
       const id = Number(el.getAttribute('data-child-node-id'));
       const parent = runtime.state.nodes.find(n => n.id === id);
       if (!parent) return;
-      const childType = boardNativeNextType(parent.type);
-      if (!childType) return;
+      if (!boardNativeNextType(parent.type)) return;
       boardNativePushUndo(runtime);
-      const pos = boardNativeFindChildPos(runtime, parent);
-      const node = {
-        id: runtime.state.idSeq++,
-        title: `New ${childType}`,
-        type: childType,
-        x: pos.x,
-        y: pos.y,
-        parentId: parent.id,
-        sourceWorkItemId: null,
-        sourceProject: String(parent.sourceProject || ''),
-        linkedParentWorkItemId: null,
-        sprint: boardNativeNodeSprint(parent),
-        timeStartDate: String(parent.timeStartDate || ''),
-        timeEndDate: String(parent.timeEndDate || ''),
-        boardWidth: Number.isFinite(Number(parent.boardWidth)) ? Math.max(80, Number(parent.boardWidth)) : 220,
-      };
-      runtime.state.nodes.push(node);
-      parent.collapsed = false;
-      if (runtime.state.showTimeAxis && (!node.timeStartDate || !node.timeEndDate)) boardNativeSyncNodeDatesFromLayout(runtime, node);
-      if (runtime.state.treeLayout) boardNativeApplyTreeLayout(runtime);
+      const node = DevOpsBoardModel.addNodeFrom(runtime.state, parent, { asChild: true });
       runtime.state.selectedId = node.id;
       runtime.selectedIds = new Set([node.id]);
       boardNativeRender(runtime);
@@ -11164,9 +11117,7 @@ function boardNativeDeleteSelectedMarkers(runtime) {
   const tSel = runtime.selectedTimeMilestoneIds || new Set();
   if (!xSel.size && !ySel.size && !tSel.size) return false;
   boardNativePushUndo(runtime);
-  if (xSel.size) runtime.state.xMarkers = runtime.state.xMarkers.filter(m => !xSel.has(m.id));
-  if (ySel.size) runtime.state.yMarkers = runtime.state.yMarkers.filter(m => !ySel.has(m.id));
-  if (tSel.size) runtime.state.timeMilestones = runtime.state.timeMilestones.filter(m => !tSel.has(m.id));
+  DevOpsBoardModel.deleteMarkers(runtime.state, { x: xSel, y: ySel, time: tSel });
   runtime.selectedXMarkerIds = new Set();
   runtime.selectedYMarkerIds = new Set();
   runtime.selectedTimeMilestoneIds = new Set();
@@ -11663,48 +11614,17 @@ function boardToggleTimeAxis(checked) {
   const on = !!checked;
   if (boardNativeRuntime.state.showTimeAxis === on) return;
   boardNativePushUndo(boardNativeRuntime);
-  boardNativeRuntime.state.showTimeAxis = on;
-  if (on) {
-    const { startMs, endMs } = boardNativeTimeRange(boardNativeRuntime);
-    boardNativeRuntime.state.timeStartDate = boardNativeIsoDate(startMs);
-    boardNativeRuntime.state.timeEndDate = boardNativeIsoDate(endMs);
-    boardNativeRuntime.state.nodes.forEach(n => {
-      const layoutWidth = Number.isFinite(Number(n.boardWidth)) ? Math.max(80, Number(n.boardWidth)) : 220;
-      const startDateMs = boardNativeBoardXToDate(boardNativeRuntime, n.x);
-      const endDateMs = boardNativeBoardXToDate(boardNativeRuntime, n.x + layoutWidth);
-      n.timeStartDate = boardNativeIsoDate(startDateMs);
-      n.timeEndDate = boardNativeIsoDate(endDateMs);
-    });
-  }
+  DevOpsBoardModel.setTimeAxis(boardNativeRuntime.state, on);
   boardNativeRender(boardNativeRuntime);
 }
 
 function boardAdjustTimeScale(delta) {
   if (!boardNativeRuntime) return;
   const rt = boardNativeRuntime;
-  const step = Number(delta);
-  if (!Number.isFinite(step) || !step) return;
-
-  const prev = boardNativeClampTimeWeekPx(rt.state.timeWeekPx);
-  const next = boardNativeClampTimeWeekPx(prev + step);
-  if (next === prev) return;
-
+  const next = DevOpsBoardModel.nextTimeWeekPx(rt.state, delta);
+  if (next == null) return;
   boardNativePushUndo(rt);
-  if (rt.state.showTimeAxis) {
-    // Preserve node screen layout while changing scale by re-basing dates to current geometry.
-    rt.state.nodes.forEach(n => {
-      if (!n.timeStartDate || !n.timeEndDate) {
-        boardNativeSyncNodeDatesFromLayout(rt, n);
-      } else {
-        const s = boardNativeParseIsoDate(n.timeStartDate);
-        const e = boardNativeParseIsoDate(n.timeEndDate);
-        if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) {
-          boardNativeSyncNodeDatesFromLayout(rt, n);
-        }
-      }
-    });
-  }
-  rt.state.timeWeekPx = next;
+  DevOpsBoardModel.setTimeWeekPx(rt.state, next);
   boardNativeRenderAxes(rt);
 }
 
@@ -11750,57 +11670,21 @@ function boardCommitPendingPlacement(runtime, boardX, boardY) {
 
   boardNativePushUndo(runtime);
 
-  const wiIdToNodeId = new Map();
-  runtime.state.nodes.forEach(n => {
-    if (n.sourceWorkItemId) wiIdToNodeId.set(n.sourceWorkItemId, n.id);
+  const { addedIds, rootNodeId } = DevOpsBoardModel.placeWorkItems(runtime.state, pending, boardX, boardY, {
+    getProject: workItemProject,
+    sprintName: sprintNameFromIteration,
   });
-
-  const prepared = pending.descriptors.map(desc => {
-    const nodeId = runtime.state.idSeq++;
-    wiIdToNodeId.set(desc.wi.id, nodeId);
-    return { desc, nodeId };
-  });
-
-  prepared.forEach(({ desc, nodeId }) => {
-    const wi = desc.wi;
-    const node = {
-      id: nodeId,
-      title: wi.fields['System.Title'] || `#${wi.id}`,
-      type: desc.nodeType,
-      x: boardX + desc.relX,
-      y: boardY + desc.relY,
-      parentId: desc.wiParentId ? (wiIdToNodeId.get(desc.wiParentId) ?? null) : null,
-      sourceWorkItemId: wi.id,
-      sourceProject: workItemProject(wi, ''),
-      linkedParentWorkItemId: Number.isFinite(Number(desc.wiParentId)) ? Number(desc.wiParentId) : null,
-      sprint: sprintNameFromIteration(wi),
-      timeStartDate: boardNativeIsoDate(desc.rawStart),
-      timeEndDate: boardNativeIsoDate(desc.rawEnd),
-      boardWidth: 220,
-      collapsed: (desc.depth >= 1) || (desc.depth === 0 && desc.nodeType === 'Epic'),
-    };
-    runtime.state.nodes.push(node);
-    if (runtime.state.showTimeAxis && (!node.timeStartDate || !node.timeEndDate)) boardNativeSyncNodeDatesFromLayout(runtime, node);
-    if (runtime.state.showTimeAxis) boardNativeSyncNodeFromDates(runtime, node);
-  });
-
-  if (runtime.state.treeLayout) {
-    boardNativeApplyTreeLayout(runtime);
-  }
-
-  const rootAdded = prepared.find(p => Number(p.desc.wi.id) === Number(pending.rootWorkItemId));
-  const addedNodeIds = new Set(prepared.map(p => p.nodeId));
-  runtime.state.selectedId = rootAdded?.nodeId ?? null;
+  runtime.state.selectedId = rootNodeId;
   runtime.selectedIds = runtime.state.treeLayout
-    ? (rootAdded ? new Set([rootAdded.nodeId]) : new Set())
-    : addedNodeIds;
+    ? (rootNodeId != null ? new Set([rootNodeId]) : new Set())
+    : new Set(addedIds);
   runtime.selectedXMarkerIds = new Set();
   runtime.selectedYMarkerIds = new Set();
   runtime.selectedTimeMilestoneIds = new Set();
 
   runtime.pendingPlacement = null;
   boardNativeRender(runtime);
-  const added = prepared.length;
+  const added = addedIds.length;
   boardSetStatus(`Lade till ${added} item${added !== 1 ? 's' : ''} (#${pending.descriptors.map(d => d.wi.id).join(', #')}) i board`);
 }
 
@@ -11899,9 +11783,7 @@ async function boardDeleteIssue(itemId) {
     if (idx >= 0) allItems.splice(idx, 1);
 
     if (boardNativeRuntime) {
-      const before = boardNativeRuntime.state.nodes.length;
-      boardNativeRuntime.state.nodes = boardNativeRuntime.state.nodes.filter(n => n.sourceWorkItemId !== id);
-      if (boardNativeRuntime.state.nodes.length !== before) {
+      if (DevOpsBoardModel.removeWorkItemNodes(boardNativeRuntime.state, id)) {
         boardNativeRuntime.selectedIds = new Set([...boardNativeRuntime.selectedIds].filter(nodeId => {
           const node = boardNativeRuntime.state.nodes.find(n => n.id === nodeId);
           return !!node;
@@ -11950,33 +11832,8 @@ function boardRunSpikeCommand(command) {
     if (boardNativeRuntime.state.showTimeAxis) {
       boardNativeRuntime.state.nodes.forEach(n => boardNativeSyncNodeFromDates(boardNativeRuntime, n));
     }
-    const nodes = boardNativeRuntime.state.nodes;
-    if (!nodes.length) {
-      boardNativeRuntime.state.zoom = 1;
-      boardNativeRuntime.state.panX = 0;
-      boardNativeRuntime.state.panY = 0;
-      boardNativeSetTransform(boardNativeRuntime);
-      return;
-    }
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    nodes.forEach(n => {
-      const w = boardNativeNodeWidth(boardNativeRuntime, n);
-      minX = Math.min(minX, n.x);
-      minY = Math.min(minY, n.y);
-      maxX = Math.max(maxX, n.x + w);
-      maxY = Math.max(maxY, n.y + 92);
-    });
-    const vw = boardNativeRuntime.viewport.clientWidth;
-    const vh = boardNativeRuntime.viewport.clientHeight;
-    const bw = Math.max(80, maxX - minX + 80);
-    const bh = Math.max(80, maxY - minY + 80);
-    const z = Math.max(0.4, Math.min(2.2, Math.min(vw / bw, vh / bh)));
-    boardNativeRuntime.state.zoom = z;
-    boardNativeRuntime.state.panX = (vw - (maxX - minX) * z) / 2 - minX * z;
-    boardNativeRuntime.state.panY = (vh - (maxY - minY) * z) / 2 - minY * z;
+    const view = DevOpsBoardModel.fitView(boardNativeRuntime.state, boardNativeRuntime.viewport.clientWidth, boardNativeRuntime.viewport.clientHeight);
+    Object.assign(boardNativeRuntime.state, view);
     boardNativeSetTransform(boardNativeRuntime);
     return;
   }

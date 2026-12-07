@@ -418,7 +418,174 @@
     });
   }
 
+  // ── Commands (mutate the state; undo, rendering and messages stay with the caller) ──
+  // New node next to base: a sibling of the same type, or (asChild) a child of the next type.
+  // Inherits project, sprint, dates and width. Returns the node, or null when base has no child type.
+  function addNodeFrom(state, base, { asChild }) {
+    const type = asChild ? nextType(base.type) : base.type;
+    if (!type) return null;
+    const pos = asChild ? childPosition(state, base) : siblingPosition(state, base);
+    const node = {
+      id: state.idSeq++,
+      title: `New ${type}`,
+      type,
+      x: pos.x,
+      y: pos.y,
+      parentId: asChild ? base.id : (base.parentId || null),
+      sourceWorkItemId: null,
+      sourceProject: String(base.sourceProject || ''),
+      linkedParentWorkItemId: null,
+      sprint: nodeSprint(base),
+      timeStartDate: String(base.timeStartDate || ''),
+      timeEndDate: String(base.timeEndDate || ''),
+      boardWidth: nodeWidth(base),
+    };
+    state.nodes.push(node);
+    if (asChild) base.collapsed = false;
+    if (state.showTimeAxis && (!node.timeStartDate || !node.timeEndDate)) syncNodeDatesFromLayout(state, node);
+    if (state.treeLayout) applyTreeLayout(state);
+    return node;
+  }
+
+  // Removes the nodes and everything below them; children of removed nodes become roots.
+  function deleteNodesWithDescendants(state, ids) {
+    const all = new Set();
+    ids.forEach(id => {
+      all.add(id);
+      descendants(state, id).forEach(d => all.add(d));
+    });
+    state.nodes = state.nodes.filter(n => !all.has(n.id));
+    state.nodes.forEach(n => {
+      if (n.parentId != null && all.has(n.parentId)) n.parentId = null;
+    });
+    if (state.treeLayout) applyTreeLayout(state);
+  }
+
+  // Removes selected X/Y markers and time milestones. Sets: { x, y, time }.
+  function deleteMarkers(state, { x, y, time }) {
+    if (x.size) state.xMarkers = state.xMarkers.filter(m => !x.has(m.id));
+    if (y.size) state.yMarkers = state.yMarkers.filter(m => !y.has(m.id));
+    if (time.size) state.timeMilestones = state.timeMilestones.filter(m => !time.has(m.id));
+  }
+
+  // New week width after a +/- step, or null when it does not change (limits reached, bad step).
+  function nextTimeWeekPx(state, delta) {
+    const step = Number(delta);
+    if (!Number.isFinite(step) || !step) return null;
+    const prev = clampTimeWeekPx(state.timeWeekPx);
+    const next = clampTimeWeekPx(prev + step);
+    return next === prev ? null : next;
+  }
+
+  // Before rescaling the time axis: nodes without valid dates get dates from their current
+  // position so they keep their place on screen.
+  function setTimeWeekPx(state, weekPx) {
+    if (state.showTimeAxis) {
+      state.nodes.forEach(n => {
+        const s = parseIsoDate(n.timeStartDate);
+        const e = parseIsoDate(n.timeEndDate);
+        if (!n.timeStartDate || !n.timeEndDate || !Number.isFinite(s) || !Number.isFinite(e) || e <= s) {
+          syncNodeDatesFromLayout(state, n);
+        }
+      });
+    }
+    state.timeWeekPx = weekPx;
+  }
+
+  // Turning the time axis on fixes the period and gives every node dates from its position.
+  function setTimeAxis(state, on, nowMs) {
+    state.showTimeAxis = on;
+    if (!on) return;
+    const { startMs, endMs } = timeRange(state, nowMs);
+    state.timeStartDate = isoDate(startMs);
+    state.timeEndDate = isoDate(endMs);
+    state.nodes.forEach(n => {
+      n.timeStartDate = isoDate(boardXToDate(state, n.x, nowMs));
+      n.timeEndDate = isoDate(boardXToDate(state, n.x + nodeWidth(n), nowMs));
+    });
+  }
+
+  // Zoom and pan that fit all nodes into the viewport (with 40px margin each side).
+  function fitView(state, viewportWidth, viewportHeight) {
+    const nodes = state.nodes;
+    if (!nodes.length) return { zoom: 1, panX: 0, panY: 0 };
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    nodes.forEach(n => {
+      minX = Math.min(minX, n.x);
+      minY = Math.min(minY, n.y);
+      maxX = Math.max(maxX, n.x + nodeWidth(n));
+      maxY = Math.max(maxY, n.y + NODE_HEIGHT_TO_CHILD_PORT);
+    });
+    const bw = Math.max(80, maxX - minX + 80);
+    const bh = Math.max(80, maxY - minY + 80);
+    const zoom = Math.max(0.4, Math.min(2.2, Math.min(viewportWidth / bw, viewportHeight / bh)));
+    return {
+      zoom,
+      panX: (viewportWidth - (maxX - minX) * zoom) / 2 - minX * zoom,
+      panY: (viewportHeight - (maxY - minY) * zoom) / 2 - minY * zoom,
+    };
+  }
+
+  // Adds work items (with relative positions) at (boardX, boardY). Parents are resolved among
+  // existing and newly added nodes. Below the top level, and top-level epics, start collapsed.
+  // helpers: { getProject(item, fallback), sprintName(item) }. Returns { addedIds, rootNodeId }.
+  function placeWorkItems(state, pending, boardX, boardY, helpers) {
+    const wiIdToNodeId = new Map();
+    state.nodes.forEach(n => {
+      if (n.sourceWorkItemId) wiIdToNodeId.set(n.sourceWorkItemId, n.id);
+    });
+    const prepared = pending.descriptors.map(desc => {
+      const nodeId = state.idSeq++;
+      wiIdToNodeId.set(desc.wi.id, nodeId);
+      return { desc, nodeId };
+    });
+    prepared.forEach(({ desc, nodeId }) => {
+      const wi = desc.wi;
+      const node = {
+        id: nodeId,
+        title: wi.fields['System.Title'] || `#${wi.id}`,
+        type: desc.nodeType,
+        x: boardX + desc.relX,
+        y: boardY + desc.relY,
+        parentId: desc.wiParentId ? (wiIdToNodeId.get(desc.wiParentId) ?? null) : null,
+        sourceWorkItemId: wi.id,
+        sourceProject: helpers.getProject(wi, ''),
+        linkedParentWorkItemId: finiteOr(desc.wiParentId, null),
+        sprint: helpers.sprintName(wi),
+        timeStartDate: isoDate(desc.rawStart),
+        timeEndDate: isoDate(desc.rawEnd),
+        boardWidth: DEFAULT_NODE_WIDTH,
+        collapsed: (desc.depth >= 1) || (desc.depth === 0 && desc.nodeType === 'Epic'),
+      };
+      state.nodes.push(node);
+      if (state.showTimeAxis && (!node.timeStartDate || !node.timeEndDate)) syncNodeDatesFromLayout(state, node);
+      if (state.showTimeAxis) syncNodeFromDates(state, node);
+    });
+    if (state.treeLayout) applyTreeLayout(state);
+    const root = prepared.find(p => Number(p.desc.wi.id) === Number(pending.rootWorkItemId));
+    return { addedIds: prepared.map(p => p.nodeId), rootNodeId: root ? root.nodeId : null };
+  }
+
+  // Removes nodes linked to a deleted work item; true when any were removed.
+  function removeWorkItemNodes(state, workItemId) {
+    const before = state.nodes.length;
+    state.nodes = state.nodes.filter(n => n.sourceWorkItemId !== workItemId);
+    return state.nodes.length !== before;
+  }
+
   global.DevOpsBoardModel = Object.freeze({
+    addNodeFrom,
+    deleteNodesWithDescendants,
+    deleteMarkers,
+    nextTimeWeekPx,
+    setTimeWeekPx,
+    setTimeAxis,
+    fitView,
+    placeWorkItems,
+    removeWorkItemNodes,
     TYPE_ORDER,
     mapTypeToSpike,
     clampTimeWeekPx,
