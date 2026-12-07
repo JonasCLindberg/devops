@@ -94,6 +94,7 @@
         const settingsView = runSettingsViewTests(appWindow.DevOpsSettingsView);
         const navigation = runNavigationTests(appWindow.DevOpsNavigation);
         const uiPreferences = runUiPreferencesTests(appWindow.DevOpsUiPreferences);
+        const backlogFilter = runBacklogFilterTests(appWindow.DevOpsBacklogFilter);
         report = {
           domain,
           smoke,
@@ -173,6 +174,7 @@
           settingsView,
           navigation,
           uiPreferences,
+          backlogFilter,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3601,6 +3603,55 @@
         prefs.readStrictFlag(storage, 'on') && !prefs.readStrictFlag(storage, 'odd') && !prefs.readStrictFlag(storage, 'missing'),
         written.getItem('a') === '1' && written.getItem('b') === '0',
         !prefs.readFlag(throwing, 'x') && !prefs.readStrictFlag(throwing, 'x') && (prefs.writeFlag(throwing, 'x', true), true),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runBacklogFilterTests(filter) {
+      const nowMs = Date.UTC(2026, 5, 1);
+      const daysAgo = days => new Date(nowMs - days * 86400000).toISOString();
+      const item = (id, type, state, extra = {}) => ({
+        id,
+        fields: { 'System.WorkItemType': type, 'System.State': state, 'System.Title': extra.title || `Item ${id}`, ...extra.fields },
+      });
+      const items = [
+        item(1, 'Epic', 'Active', { fields: { 'System.TeamProject': 'Roadmap', 'Custom.Targetapps': 'CRM' } }),
+        item(2, 'Feature', 'New', { fields: { 'System.Parent': 1, 'System.Tags': 'Backend', 'Custom.Prioritylevel': '1 - High' } }),
+        item(3, 'User Story', 'In Progress', { title: 'Login fix', fields: { 'System.Parent': 2, 'System.Tags': 'ux; api', 'System.IterationPath': 'Proj\\2026\\Sprint 12' } }),
+        item(4, 'Feature', 'Active', { fields: { 'System.Parent': 99 } }),
+        item(5, 'Task', 'Active', { fields: { 'System.Parent': 3 } }),
+        item(6, 'Epic', 'Closed', { fields: { 'System.ChangedDate': daysAgo(30) } }),
+        item(7, 'Epic', 'Done', { fields: { 'System.ChangedDate': daysAgo(200) } }),
+        item(8, 'Feature', 'Closed', { fields: { 'System.ChangedDate': daysAgo(5) } }),
+        item(9, 'User Story', 'Mystery State'),
+        item(10, 'Feature', 'Active', { fields: { 'System.Parent': 1 } }),
+        item(11, 'User Story', 'New', { fields: { 'System.Parent': 10, 'System.Tags': 'API' } }),
+        item(12, 'Epic', 'Closed', { fields: { 'System.ChangedDate': 'inte ett datum' } }),
+      ];
+      const statusFilters = [
+        { key: 'new', match: ['new', 'proposed'] },
+        { key: 'inprogress', match: ['active', 'in progress'] },
+      ];
+      const base = { search: '', orphanFilter: false, showCompletedEpics: false, selectedStatuses: new Set(['new', 'inprogress']), statusFilters, colFilters: {}, priorityField: 'Custom.Prioritylevel', nowMs };
+      const helpers = { normalizeRoadmapValue: value => String(value || ''), workItemProject: it => it.fields['System.TeamProject'] || 'Alfa' };
+      const ids = (options = {}) => filter.filterItems(items, { ...base, ...options }, helpers).map(it => it.id).join(',');
+      const checks = [
+        ids() === '1,2,3,4,10,11',
+        ids({ showCompletedEpics: true }) === '1,2,3,4,6,10,11,12',
+        ids({ selectedStatuses: new Set(['new']) }) === '2,11',
+        ids({ selectedStatuses: new Set() }) === '',
+        ids({ orphanFilter: true }) === '4',
+        ids({ search: 'LOGIN' }) === '3' && ids({ search: '1' }) === '1,10,11',
+        ids({ colFilters: { tags: 'api' } }) === '1,2,3,10,11',
+        ids({ colFilters: { tags: 'backend' } }) === '1,2',
+        ids({ colFilters: { priority: '1 - high' } }) === '1,2',
+        ids({ colFilters: { sprint: 'sprint 12' } }) === '3' && ids({ colFilters: { sprint: '2026' } }) === '3',
+        ids({ colFilters: { targetapps: 'erp' } }) === '2,3,4,10,11' && ids({ colFilters: { targetapps: 'crm' } }) === '1,2,3,4,10,11',
+        ids({ colFilters: { typ: 'feature', status: 'active' } }) === '4,10',
+        ids({ showCompletedEpics: true, colFilters: { typ: 'feature' } }) === '2,4,6,10,12',
+        filter.isCompletedState('closed') && filter.isCompletedState('mystery state') && !filter.isCompletedState('') && !filter.isCompletedState('in progress'),
+        filter.filterItems(null, base, helpers).length === 0,
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };

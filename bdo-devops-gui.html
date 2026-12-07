@@ -75,6 +75,7 @@
 <script src="scripts/views/settings-view.js"></script>
 <script src="scripts/navigation.js"></script>
 <script src="scripts/ui-preferences.js"></script>
+<script src="scripts/backlog-filter.js"></script>
 <script src="scripts/views/tshirt-tables.js"></script>
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
@@ -4878,136 +4879,17 @@ async function fetchItems(options = {}) {
 // ──────────────────────────────────────────
 // Table rendering
 // ──────────────────────────────────────────
+// Items shown in the backlog table, after type, orphan, status, column and search filters.
 function getFilteredItems() {
-  const search = document.getElementById('searchBox').value.toLowerCase();
-  const AFFARSOM_FIELD = 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14';
-  const allItemIds = new Set(allItems.map(i => i.id));
-  // Only show Epics, Features, and User Stories in Backlog tab (exclude Task, Sprint Goal, Bug, etc)
-  return allItems.filter(item => {
-    const allowedTypes = ['Epic', 'Feature', 'User Story'];
-    const type = item.fields['System.WorkItemType'];
-    if (!allowedTypes.includes(type)) return false;
-    const f = item.fields;
-    const typeNorm = String(type).toLowerCase().trim();
-    const state = workItemStateLower(item);
-
-    // Orphan filter: non-Epic items whose parent is missing or not in allItems
-    if (orphanFilter) {
-      if (type === 'Epic') return false; // Epics are never orphans
-      const parentId = f['System.Parent'];
-      if (parentId && allItemIds.has(parentId)) return false; // has a visible parent → not an orphan
-      // no parent or parent not loaded → orphan, keep it
-    }
-
-    // Status filter
-    const COMPLETED_STATES = ['completed', 'done', 'resolved', 'closed', 'ready for prod', 'released', 'deployed', 'finished', 'cancelled', 'canceled', 'removed', 'archived', 'won\'t fix'];
-    const isCompleted = COMPLETED_STATES.some(m => state.includes(m));
-    // Also treat as "completed" if state doesn't match ANY active/new/todo pattern
-    const ACTIVE_PATTERNS = ['new', 'to do', 'todo', 'active', 'in progress', 'in development', 'in review', 'committed', 'open', 'pending', 'doing', 'waiting', 'proposed', 'ready to start', 'assigned'];
-    const isKnownActive = ACTIVE_PATTERNS.some(m => state.includes(m));
-    const treatAsCompleted = isCompleted || (state !== '' && !isKnownActive);
-
-    if (typeNorm === 'sprint goal') {
-      // Sprint goals are shown in Sprint board even when state is Closed.
-    } else if (treatAsCompleted) {
-      // Completed items only shown when showCompletedEpics is on, type is Epic, and within 180 days
-      if (!showCompletedEpics || type !== 'Epic') return false;
-      const changed = f['System.ChangedDate'];
-      if (!changed) return false;
-      const daysDiff = (Date.now() - new Date(changed).getTime()) / (1000 * 60 * 60 * 24);
-      if (daysDiff > 180) return false;
-      return true; // explicit pass for completed epics within 180d
-    } else {
-      // Non-completed: must pass at least one selected status
-      // If no statuses selected AND no completedEpics → show nothing (empty selection = nothing matches)
-      if (selectedStatuses.size === 0) return false;
-      const passesStatus = [...selectedStatuses].some(key => {
-        const sf = STATUS_FILTERS.find(s => s.key === key);
-        return sf && sf.match.some(m => state.includes(m));
-      });
-      if (!passesStatus) return false;
-    }
-
-    // Column filters
-    if (colFilters.typ && type.toLowerCase() !== colFilters.typ) return false;
-    if (colFilters.status && !state.includes(colFilters.status)) return false;
-    if (colFilters.sprint) {
-      const iterPath = f['System.IterationPath'] || '';
-      const sprintLabel = (iterPath.split('\\').filter(Boolean).pop() || iterPath || '').toLowerCase();
-      const iterPathLower = iterPath.toLowerCase();
-      if (!sprintLabel.includes(colFilters.sprint) && !iterPathLower.includes(colFilters.sprint)) return false;
-    }
-    if (colFilters.valuearea) {
-      const ao = (f[AFFARSOM_FIELD] || '').toLowerCase();
-      if (!ao.includes(colFilters.valuearea)) return false;
-    }
-    if (colFilters.priority) {
-      if (type !== 'Epic') {
-        const prio = (f[PRIORITY_FIELD] || '').toLowerCase();
-        if (!prio || prio !== colFilters.priority) return false;
-      }
-    }
-    if (colFilters.customtyp) {
-      const ctyp = (f['Custom.Typ'] || '').toLowerCase();
-      if (!ctyp || ctyp !== colFilters.customtyp) return false;
-    }
-    if (colFilters.tshirt) {
-      const ts = (f['Custom.Tshirt'] || '').toLowerCase();
-      if (!ts || ts !== colFilters.tshirt) return false;
-    }
-    if (colFilters.roadmap) {
-      const rm = normalizeRoadmapValue(f['Custom.Roadmap'], '').toLowerCase();
-      if (!rm || rm !== colFilters.roadmap) return false;
-    }
-    if (colFilters.milestone) {
-      const ms = (f['Custom.Milestone'] || '').toLowerCase();
-      if (!ms.includes(colFilters.milestone)) return false;
-    }
-    if (colFilters.superepic) {
-      const se = (f['Custom.SuperEpic'] || '').toLowerCase();
-      if (!se || se !== colFilters.superepic) return false;
-    }
-    if (colFilters.maconomy) {
-      const mac = (f['Custom.Maconomy'] || '').toLowerCase();
-      if (!mac.includes(colFilters.maconomy)) return false;
-    }
-    if (colFilters.targetapps) {
-      const itemProj = workItemProject(item, '');
-      if (itemProj === 'Roadmap') {
-        const ta = (f['Custom.Targetapps'] || '').toLowerCase();
-        if (ta !== colFilters.targetapps) return false;
-      }
-    }
-    if (colFilters.tags) {
-      const itemTags = (f['System.Tags'] || '').split(';').map(t => t.trim().toLowerCase()).filter(Boolean);
-      const hasTag = itemTags.includes(colFilters.tags);
-      if (type === 'Epic') {
-        // Epics always pass — they are section headers
-      } else if (type === 'Feature') {
-        // Feature passes if it has the tag OR any of its children do
-        const childHasTag = allItems.some(child =>
-          child.fields['System.Parent'] === item.id &&
-          (child.fields['System.Tags'] || '').split(';').map(t => t.trim().toLowerCase()).some(t => t === colFilters.tags)
-        );
-        if (!hasTag && !childHasTag) return false;
-      } else {
-        if (!hasTag) return false;
-      }
-    }
-    if (colFilters.app) {
-      const proj = workItemProject(item, '').toLowerCase();
-      if (!proj.includes(colFilters.app)) return false;
-    }
-    if (colFilters.title) {
-      const title = (f['System.Title'] || '').toLowerCase();
-      if (!title.includes(colFilters.title)) return false;
-    }
-
-    if (!search) return true;
-    const title = (f['System.Title'] || '').toLowerCase();
-    const id    = String(item.id);
-    return title.includes(search) || id.includes(search);
-  });
+  return DevOpsBacklogFilter.filterItems(allItems, {
+    search: document.getElementById('searchBox').value,
+    orphanFilter,
+    showCompletedEpics,
+    selectedStatuses,
+    statusFilters: STATUS_FILTERS,
+    colFilters,
+    priorityField: PRIORITY_FIELD,
+  }, { normalizeRoadmapValue, workItemProject });
 }
 
 function assignedName(val) {
