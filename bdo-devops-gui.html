@@ -78,6 +78,7 @@
 <script src="scripts/backlog-filter.js"></script>
 <script src="scripts/status-pdf-export.js"></script>
 <script src="scripts/views/status-lanes-view.js"></script>
+<script src="scripts/kanban-card-data.js"></script>
 <script src="scripts/views/tshirt-tables.js"></script>
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
@@ -14152,50 +14153,15 @@ function boardIssueTreeRowsHtml(options = {}) {
 }
 
 function kanbanAssigneeText(item) {
-  const raw = item?.fields?.['System.AssignedTo'];
-  if (raw == null || raw === '') return 'Ej tilldelad';
-  if (typeof raw === 'object') {
-    const text = String(raw.displayName || raw.name || raw.uniqueName || '').trim();
-    return text || 'Ej tilldelad';
-  }
-  const text = String(raw).trim();
-  return text || 'Ej tilldelad';
+  return DevOpsKanbanCardData.assigneeText(item);
 }
 
 function kanbanAssigneeInitials(assigneeText) {
-  const raw = String(assigneeText || '').trim();
-  if (!raw || raw.toLowerCase() === 'ej tilldelad') return 'Ej tilldelad';
-
-  const cleaned = raw
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/[()]/g, ' ')
-    .trim();
-
-  const emailMatch = cleaned.match(/([A-Za-z0-9._%+-]+)@/);
-  if (emailMatch && emailMatch[1]) {
-    const localParts = emailMatch[1]
-      .split(/[._-]+/)
-      .map(p => p.trim())
-      .filter(Boolean);
-    if (localParts.length >= 1) return localParts[0];
-  }
-
-  const parts = cleaned
-    .split(/\s+/)
-    .map(p => p.trim())
-    .filter(Boolean);
-  return parts[0] || cleaned || 'Ej tilldelad';
+  return DevOpsKanbanCardData.assigneeInitials(assigneeText);
 }
 
 function kanbanParentText(item, itemById) {
-  const parentRaw = item?.fields?.['System.Parent'];
-  const parentId = Number(parentRaw);
-  if (!Number.isFinite(parentId) || parentId <= 0) return '-';
-
-  const parentItem = itemById?.get(parentId);
-  const parentTitle = String(parentItem?.fields?.['System.Title'] || '').trim();
-  if (parentTitle) return parentTitle;
-  return `#${parentId}`;
+  return DevOpsKanbanCardData.parentText(item, itemById);
 }
 
 function kanbanProjectText(item) {
@@ -14203,45 +14169,17 @@ function kanbanProjectText(item) {
 }
 
 function kanbanCardTypeIconMeta(item) {
-  const type = workItemType(item);
-  const lower = String(type || '').trim().toLowerCase();
-  if (!lower || lower.startsWith('test')) return null;
-
-  if (lower === 'bug') return { icon: '🐞', key: 'bug', label: 'Bug' };
-  if (lower === 'epic') return { icon: '👑', key: 'epic', label: 'Epic' };
-  if (lower === 'feature') return { icon: '🏆', key: 'feature', label: 'Feature' };
-  if (lower === 'issue') return { icon: '⚠', key: 'issue', label: 'Issue' };
-  if (lower === 'task') return { icon: '☑', key: 'task', label: 'Task' };
-  if (lower === 'user story') return { icon: '📖', key: 'story', label: 'User Story' };
-
-  return null;
+  return DevOpsKanbanCardData.typeIconMeta(workItemType(item));
 }
 
-const KANBAN_PROJECT_PALETTE = [
-'#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4',
-'#42d4f4', '#f032e6', '#bfef45', '#fabed4', '#469990',
-'#dcbeff', '#9a6324', '#800000', '#808000', '#000075', '#a9a9a9'
-];
-
-const kanbanProjectColorMap = new Map();
+const kanbanProjectColors = DevOpsKanbanCardData.createProjectColors();
 
 function kanbanRebuildProjectColorMap(projectNames) {
-  const ordered = [...new Set((projectNames || []).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, 'sv-SE', { numeric: true, sensitivity: 'base' }));
-
-  kanbanProjectColorMap.clear();
-  ordered.forEach((project, index) => {
-    kanbanProjectColorMap.set(project, KANBAN_PROJECT_PALETTE[index % KANBAN_PROJECT_PALETTE.length]);
-  });
+  kanbanProjectColors.rebuild(projectNames);
 }
 
 function kanbanProjectColor(project) {
-  const text = String(project || '').trim();
-  if (!text) return 'hsl(210 12% 52%)';
-  if (kanbanProjectColorMap.has(text)) return kanbanProjectColorMap.get(text);
-  const fallback = KANBAN_PROJECT_PALETTE[(kanbanProjectColorMap.size + 1) % KANBAN_PROJECT_PALETTE.length];
-  kanbanProjectColorMap.set(text, fallback);
-  return fallback;
+  return kanbanProjectColors.colorFor(project);
 }
 
 function kanbanRankValue(item) {
@@ -14264,19 +14202,7 @@ function kanbanColumnState(state) {
   return DevOpsWorkflowRules.kanbanColumnState(state);
 }
 
-const KANBAN_STATE_ORDER_CANONICAL = [
-  'New',
-  'Pending',
-  'Waiting',
-  'Ready to start',
-  'In progress',
-  'Ready for test',
-  'Ready for deploy to production',
-  'In production',
-  'Completed',
-  'Closed',
-  'Archived',
-];
+const KANBAN_STATE_ORDER_CANONICAL = DevOpsKanbanCardData.STATE_ORDER_CANONICAL;
 
 function kanbanBuildSprintCatalog(items) {
   return DevOpsKanbanSprintData.buildSprintCatalog(items, sprintIterationsCatalog, kanbanSprintDataHelpers());
@@ -14402,64 +14328,11 @@ function kanbanDaysInStateCacheKey(itemOrId, project = '') {
 }
 
 function kanbanRevisionFieldValue(value) {
-  if (value == null) return '';
-  if (typeof value === 'object') {
-    if (value.newValue != null) return value.newValue;
-    if (value.value != null) return value.value;
-  }
-  return value;
+  return DevOpsKanbanCardData.revisionFieldValue(value);
 }
 
 function kanbanDaysInCurrentStateFromRevisions(item, revisions) {
-  const currentState = String(workItemState(item) || '').trim();
-  if (!currentState) return null;
-  const currentStateLower = currentState.toLowerCase();
-
-  if (currentStateLower === 'new') {
-    const createdDate = new Date(item?.fields?.['System.CreatedDate'] || '');
-    if (!Number.isFinite(createdDate.getTime())) return null;
-    return Math.max(0, Math.floor((Date.now() - createdDate.getTime()) / 86400000));
-  }
-
-  const timeline = (revisions || []).map((rev, idx) => {
-    const state = String(kanbanRevisionFieldValue(rev?.fields?.['System.State']) || '').trim();
-    const changedDateText = String(
-      rev?.revisedDate
-      || kanbanRevisionFieldValue(rev?.fields?.['System.ChangedDate'])
-      || rev?.changedDate
-      || ''
-    ).trim();
-    const changedDate = new Date(changedDateText);
-    if (!state || !Number.isFinite(changedDate.getTime())) return null;
-    const revNumber = Number(rev?.rev || rev?.revisionNumber || 0) || idx;
-    return { state, changedDate, revNumber, idx };
-  })
-    .filter(Boolean)
-    .sort((a, b) => {
-      const dateDelta = a.changedDate.getTime() - b.changedDate.getTime();
-      if (dateDelta !== 0) return dateDelta;
-      const revDelta = a.revNumber - b.revNumber;
-      if (revDelta !== 0) return revDelta;
-      return a.idx - b.idx;
-    });
-
-  let enteredAt = null;
-  for (let index = 0; index < timeline.length; index++) {
-    const point = timeline[index];
-    const previousState = index > 0 ? timeline[index - 1].state : '';
-    if (point.state === currentState && previousState !== currentState) {
-      enteredAt = point.changedDate;
-    }
-  }
-
-  if (!enteredAt) {
-    const fallbackText = item?.fields?.['System.ChangedDate'] || item?.fields?.['System.CreatedDate'] || '';
-    const fallbackDate = new Date(fallbackText);
-    if (!Number.isFinite(fallbackDate.getTime())) return null;
-    enteredAt = fallbackDate;
-  }
-
-  return Math.max(0, Math.floor((Date.now() - enteredAt.getTime()) / 86400000));
+  return DevOpsKanbanCardData.daysInCurrentState(item, revisions);
 }
 
 async function kanbanEnsureDaysInStateLoaded(item) {
@@ -14496,13 +14369,7 @@ function kanbanDaysInStateText(item) {
 function kanbanDaysInStateTone(item) {
   const cacheKey = kanbanDaysInStateCacheKey(item);
   if (!kanbanDaysInStateCache.has(cacheKey)) return '';
-  const value = kanbanDaysInStateCache.get(cacheKey);
-  if (!Number.isFinite(Number(value))) return '';
-  const days = Number(value);
-  if (days <= 5) return 'tone-green';
-  if (days <= 15) return 'tone-yellow';
-  if (days <= 30) return 'tone-red';
-  return 'tone-purple';
+  return DevOpsKanbanCardData.daysInStateTone(kanbanDaysInStateCache.get(cacheKey));
 }
 
 function kanbanSetUpdatedFromDate(value) {
@@ -14832,42 +14699,17 @@ function kanbanSaveStateOrder() {
 }
 
 function kanbanNormalizeStateOrder(states) {
-  const incoming = [...new Set((states || []).map(v => String(v || '').trim()).filter(Boolean))];
-  if (!incoming.length) return [];
-
-  const incomingByLower = new Map();
-  incoming.forEach(s => {
-    const key = s.toLowerCase();
-    if (!incomingByLower.has(key)) incomingByLower.set(key, s);
-  });
-
-  const canonical = KANBAN_STATE_ORDER_CANONICAL
-    .map(s => incomingByLower.get(String(s).toLowerCase()))
-    .filter(Boolean);
-
-  const canonicalLower = new Set(canonical.map(s => String(s).toLowerCase()));
-  const appended = incoming
-    .filter(s => !canonicalLower.has(String(s).toLowerCase()))
-    .sort((a, b) => String(a).localeCompare(String(b), 'sv-SE', { numeric: true, sensitivity: 'base' }));
-
-  kanbanStateOrder = [...canonical, ...appended];
+  const order = DevOpsKanbanCardData.normalizeStateOrder(states);
+  if (!order.length) return [];
+  kanbanStateOrder = order;
   kanbanSaveStateOrder();
   return kanbanStateOrder.slice();
 }
 
 function kanbanMoveStateColumn(state, direction) {
-  const key = String(state || '').trim();
-  if (!key || !Number.isFinite(Number(direction))) return;
-
-  const idx = kanbanStateOrder.indexOf(key);
-  if (idx < 0) return;
-  const delta = Number(direction) < 0 ? -1 : 1;
-  const nextIdx = idx + delta;
-  if (nextIdx < 0 || nextIdx >= kanbanStateOrder.length) return;
-
-  const copy = kanbanStateOrder.slice();
-  [copy[idx], copy[nextIdx]] = [copy[nextIdx], copy[idx]];
-  kanbanStateOrder = copy;
+  const next = DevOpsKanbanCardData.moveStateInOrder(kanbanStateOrder, state, direction);
+  if (!next) return;
+  kanbanStateOrder = next;
   kanbanSaveStateOrder();
   renderKanbanTab();
 }
@@ -15243,21 +15085,7 @@ function kanbanDownloadCsv() {
     return;
   }
 
-  const csvEscape = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
-  const headers = ['ID', 'Namn', 'Description', 'State', 'Type', 'Parent link'];
-  const rows = items.map(item => {
-    const parentId = Number(workItemParentId(item));
-    const parentLink = parentId > 0 ? `https://dev.azure.com/${ORG}/_workitems/edit/${parentId}` : '';
-    return [
-      item.id,
-      item.fields?.['System.Title'] || '',
-      kanbanDescriptionText(item.fields?.['System.Description']),
-      workItemState(item),
-      workItemType(item),
-      parentLink,
-    ].map(csvEscape).join(',');
-  });
-  const csv = ['\uFEFF' + headers.map(csvEscape).join(','), ...rows].join('\r\n');
+  const csv = DevOpsKanbanCardData.csvContent(items, { org: ORG, descriptionText: kanbanDescriptionText });
   const objectUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
   const link = document.createElement('a');
   link.href = objectUrl;

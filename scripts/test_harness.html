@@ -97,6 +97,7 @@
         const backlogFilter = runBacklogFilterTests(appWindow.DevOpsBacklogFilter);
         const statusPdfExport = runStatusPdfExportTests(appWindow.DevOpsStatusPdfExport);
         const statusLanesView = runStatusLanesViewTests(appWindow.DevOpsStatusLanesView, appWindow.DevOpsStatusFlowData, appWindow.escHtml);
+        const kanbanCardData = runKanbanCardDataTests(appWindow.DevOpsKanbanCardData);
         report = {
           domain,
           smoke,
@@ -179,6 +180,7 @@
           backlogFilter,
           statusPdfExport,
           statusLanesView,
+          kanbanCardData,
         };
       } catch (error) {
         report = { ok: false, error: String(error?.stack || error) };
@@ -3769,6 +3771,44 @@
         flowData.remainingZeroMessage({ ok: 2, failed: 0, skipped: 1 }) === 'Klara: satte Remaining Work = 0 för 2 ticket(s). Hoppade över 1 med 0 eller tomt värde.',
         flowData.remainingZeroMessage({ ok: 1, failed: 2, skipped: 0 }) === 'Klara: uppdaterade 1, misslyckades 2.',
         flowData.remainingZeroMessage({ ok: 0, failed: 0, skipped: 3 }).startsWith('Klara: inga ändringar behövdes. 3') && flowData.remainingZeroMessage({ ok: 0, failed: 1, skipped: 3 }) === 'Kunde inte uppdatera Remaining Work i Klara.',
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runKanbanCardDataTests(data) {
+      const nowMs = Date.UTC(2026, 5, 15, 12);
+      const daysAgo = days => new Date(nowMs - days * 86400000).toISOString();
+      const withState = (state, extra = {}) => ({ id: 1, fields: { 'System.State': state, ...extra } });
+      const colors = data.createProjectColors();
+      colors.rebuild(['Zeta', 'Alfa', '', 'Alfa']);
+      const unknownFirst = colors.colorFor('Okänd');
+      const csv = data.csvContent([
+        { id: 7, fields: { 'System.Title': 'Säg "hej"', 'System.Description': '<p>A</p>', 'System.State': 'New', 'System.WorkItemType': 'Bug', 'System.Parent': 3 } },
+        { id: 8, fields: { 'System.Title': '', 'System.State': 'Active', 'System.WorkItemType': 'Task' } },
+      ], { org: 'Org', descriptionText: html => String(html || '').replace(/<[^>]+>/g, '') });
+      const csvLines = csv.split('\r\n');
+      const checks = [
+        data.assigneeText(withState('New', { 'System.AssignedTo': { displayName: ' Anna Berg ' } })) === 'Anna Berg' && data.assigneeText(withState('New')) === 'Ej tilldelad' && data.assigneeText(withState('New', { 'System.AssignedTo': { } })) === 'Ej tilldelad',
+        data.assigneeInitials('Bo Ek <bo.ek@bdo.se>') === 'Bo' && data.assigneeInitials('first.last@bdo.se') === 'first' && data.assigneeInitials('EJ TILLDELAD') === 'Ej tilldelad' && data.assigneeInitials('(Kalle) Anka') === 'Kalle',
+        data.parentText(withState('New', { 'System.Parent': 5 }), new Map([[5, { fields: { 'System.Title': ' Epic A ' } }]])) === 'Epic A' && data.parentText(withState('New', { 'System.Parent': 9 }), new Map()) === '#9' && data.parentText(withState('New'), null) === '-',
+        data.typeIconMeta(' User Story ').key === 'story' && data.typeIconMeta('Bug').icon === '🐞' && data.typeIconMeta('Test Case') === null && data.typeIconMeta('constructor') === null && data.typeIconMeta('') === null,
+        data.typeIconMeta('Epic') !== data.typeIconMeta('Epic'),
+        colors.colorFor('Alfa') === data.PROJECT_PALETTE[0] && colors.colorFor('Zeta') === data.PROJECT_PALETTE[1] && unknownFirst === data.PROJECT_PALETTE[3] && colors.colorFor('Okänd') === unknownFirst && colors.colorFor(' ') === 'hsl(210 12% 52%)',
+        data.revisionFieldValue({ newValue: 0 }) === 0 && data.revisionFieldValue({ value: 'v' }) === 'v' && data.revisionFieldValue(null) === '' && data.revisionFieldValue('x') === 'x',
+        data.daysInCurrentState(withState('New', { 'System.CreatedDate': daysAgo(12) }), [], nowMs) === 12 && data.daysInCurrentState(withState('New', { 'System.CreatedDate': 'bad' }), [], nowMs) === null,
+        data.daysInCurrentState(withState('Active', { 'System.ChangedDate': daysAgo(2) }), [
+          { rev: 1, revisedDate: daysAgo(20), fields: { 'System.State': 'Active' } },
+          { rev: 2, revisedDate: daysAgo(15), fields: { 'System.State': { newValue: 'Blocked' } } },
+          { rev: 3, revisedDate: daysAgo(9), fields: { 'System.State': 'Active' } },
+          { rev: 4, revisedDate: daysAgo(4), fields: { 'System.State': 'Active' } },
+        ], nowMs) === 9,
+        data.daysInCurrentState(withState('Active', { 'System.ChangedDate': daysAgo(6) }), [], nowMs) === 6 && data.daysInCurrentState(withState(''), [], nowMs) === null,
+        data.daysInStateTone(5) === 'tone-green' && data.daysInStateTone('15') === 'tone-yellow' && data.daysInStateTone(30) === 'tone-red' && data.daysInStateTone(31) === 'tone-purple' && data.daysInStateTone('x') === '',
+        JSON.stringify(data.normalizeStateOrder(['Closed', 'new', 'Zeta', 'alpha', 'New', '', null])) === JSON.stringify(['new', 'Closed', 'alpha', 'Zeta']) && data.normalizeStateOrder([]).length === 0,
+        JSON.stringify(data.moveStateInOrder(['A', 'B', 'C'], 'B', -1)) === JSON.stringify(['B', 'A', 'C']) && data.moveStateInOrder(['A', 'B'], 'A', -1) === null && data.moveStateInOrder(['A'], 'X', 1) === null && data.moveStateInOrder(['A', 'B'], 'A', 'x') === null,
+        csvLines[0] === '﻿"ID","Namn","Description","State","Type","Parent link"',
+        csvLines[1] === '"7","Säg ""hej""","A","New","Bug","https://dev.azure.com/Org/_workitems/edit/3"' && csvLines[2] === '"8","","","Active","Task",""',
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
