@@ -81,6 +81,7 @@
 <script src="scripts/status-pdf-export.js"></script>
 <script src="scripts/views/status-lanes-view.js"></script>
 <script src="scripts/kanban-card-data.js"></script>
+<script src="scripts/kanban-state.js"></script>
 <script src="scripts/kanban-move-plan.js"></script>
 <script src="scripts/sprint-iterations.js"></script>
 <script src="scripts/views/sprint-board-chrome.js"></script>
@@ -1815,44 +1816,10 @@ let boardAutoSaveEnabled = false;
 let boardAutoSaveTimer = null;
 let boardAutoSaveInFlight = false;
 let boardLastSavedSignature = '';
-let kanbanSelectedSprintPaths = new Set();
-let kanbanAssigneeFilter = '';
-let kanbanDragItemId = null;
-let kanbanDropBeforeItemId = null;
-let kanbanDropTargetState = '';
-let kanbanSprintSelectionInitialized = false;
-let kanbanHideCompletedSprints = true;
-let kanbanTypeFilter = { epic: true, feature: true, storyBug: true };
-let kanbanShowEmptyColumns = false;
-let kanbanShowDaysInState = false;
-let kanbanUpdatedFromDate = '';
-let kanbanUpdatedToDate = '';
-let kanbanFocusedState = '';
-let kanbanSelectedCardIds = new Set();
-let kanbanSelectionBaseIds = new Set();
-let kanbanSelecting = null;
-let kanbanSelectionAnchorId = null;
-let kanbanFixedScrollbarSyncing = false;
-let kanbanFixedScrollbarResizeObserver = null;
-let kanbanDaysInStateCache = new Map();
-let kanbanDaysInStatePending = new Set();
-const LS_KANBAN_STATE_ORDER = 'devops_kanban_state_order_v1';
-const LS_KANBAN_LEFT_COLLAPSED = 'devops_kanban_left_collapsed_v1';
-let kanbanStateOrder = [];
-let kanbanLeftCollapsed = false;
-try {
-  const parsed = JSON.parse(localStorage.getItem(LS_KANBAN_STATE_ORDER) || '[]');
-  kanbanStateOrder = Array.isArray(parsed)
-    ? parsed.map(v => String(v || '').trim()).filter(Boolean)
-    : [];
-} catch (_) {
-  kanbanStateOrder = [];
-}
-try {
-  kanbanLeftCollapsed = localStorage.getItem(LS_KANBAN_LEFT_COLLAPSED) === '1';
-} catch (_) {
-  kanbanLeftCollapsed = false;
-}
+// All Kanban tab state (scripts/kanban-state.js).
+const kanbanState = DevOpsKanbanState.create(localStorage);
+const LS_KANBAN_STATE_ORDER = DevOpsKanbanState.STORAGE_KEYS.stateOrder;
+const LS_KANBAN_LEFT_COLLAPSED = DevOpsKanbanState.STORAGE_KEYS.leftCollapsed;
 try {
   boardAutoSaveEnabled = localStorage.getItem(LS_BOARD_AUTOSAVE_ENABLED) === '1';
 } catch (_) {
@@ -12402,14 +12369,12 @@ function kanbanCardTypeIconMeta(item) {
   return DevOpsKanbanCardData.typeIconMeta(workItemType(item));
 }
 
-const kanbanProjectColors = DevOpsKanbanCardData.createProjectColors();
-
 function kanbanRebuildProjectColorMap(projectNames) {
-  kanbanProjectColors.rebuild(projectNames);
+  kanbanState.projectColors.rebuild(projectNames);
 }
 
 function kanbanProjectColor(project) {
-  return kanbanProjectColors.colorFor(project);
+  return kanbanState.projectColors.colorFor(project);
 }
 
 function kanbanRankValue(item) {
@@ -12447,9 +12412,9 @@ function kanbanSprintDataHelpers() {
     getProject: workItemProject,
     getWorkItemType: workItemType,
     getItemState: workItemState,
-    typeFilter: kanbanTypeFilter,
+    typeFilter: kanbanState.typeFilter,
     itemTypes: { epic: WI_TYPE_EPIC, feature: WI_TYPE_FEATURE, story: WI_TYPE_STORY, bug: WI_TYPE_BUG },
-    hideCompletedSprints: kanbanHideCompletedSprints,
+    hideCompletedSprints: kanbanState.hideCompletedSprints,
     now: Date.now,
   };
 }
@@ -12462,11 +12427,11 @@ function kanbanSprintDateText(entry) {
 }
 
 function kanbanSelectedSprintIdentitySet() {
-  return new Set([...kanbanSelectedSprintPaths].map(path => kanbanSprintIdentity(path)).filter(Boolean));
+  return new Set([...kanbanState.selectedSprintPaths].map(path => kanbanSprintIdentity(path)).filter(Boolean));
 }
 
 function kanbanSelectedSprintLabel() {
-  const count = kanbanSelectedSprintPaths.size;
+  const count = kanbanState.selectedSprintPaths.size;
   return count === 1 ? '1 sprint vald' : `${count} sprintar valda`;
 }
 
@@ -12485,11 +12450,11 @@ function kanbanVisibleSprintProjects(items = allItems.filter(kanbanEligibleItemT
 function kanbanSetAllSprints(selected) {
   const visibleProjects = kanbanVisibleSprintProjects();
   if (selected) {
-    kanbanSelectedSprintPaths = new Set(visibleProjects.flatMap(projectRow => projectRow.sprints.map(s => s.path)));
+    kanbanState.selectedSprintPaths = new Set(visibleProjects.flatMap(projectRow => projectRow.sprints.map(s => s.path)));
   } else {
-    kanbanSelectedSprintPaths = new Set();
+    kanbanState.selectedSprintPaths = new Set();
   }
-  kanbanSprintSelectionInitialized = true;
+  kanbanState.sprintSelectionInitialized = true;
   renderKanbanTab();
 }
 
@@ -12498,8 +12463,8 @@ function kanbanCurrentSprintPaths(visibleProjects = kanbanVisibleSprintProjects(
 }
 
 function kanbanSetCurrentSprints() {
-  kanbanSelectedSprintPaths = new Set(kanbanCurrentSprintPaths());
-  kanbanSprintSelectionInitialized = true;
+  kanbanState.selectedSprintPaths = new Set(kanbanCurrentSprintPaths());
+  kanbanState.sprintSelectionInitialized = true;
   renderKanbanTab();
 }
 
@@ -12514,31 +12479,31 @@ async function kanbanRefreshSprints() {
 function kanbanToggleProjectSprints(project, selected) {
   const row = kanbanVisibleSprintProjects().find(p => p.project === project);
   if (!row) return;
-  if (selected) row.sprints.forEach(s => kanbanSelectedSprintPaths.add(s.path));
-  else row.sprints.forEach(s => kanbanSelectedSprintPaths.delete(s.path));
-  kanbanSprintSelectionInitialized = true;
+  if (selected) row.sprints.forEach(s => kanbanState.selectedSprintPaths.add(s.path));
+  else row.sprints.forEach(s => kanbanState.selectedSprintPaths.delete(s.path));
+  kanbanState.sprintSelectionInitialized = true;
   renderKanbanTab();
 }
 
 function kanbanToggleSprintPath(path, selected) {
   const key = String(path || '').trim();
   if (!key) return;
-  if (selected) kanbanSelectedSprintPaths.add(key);
-  else kanbanSelectedSprintPaths.delete(key);
-  kanbanSprintSelectionInitialized = true;
+  if (selected) kanbanState.selectedSprintPaths.add(key);
+  else kanbanState.selectedSprintPaths.delete(key);
+  kanbanState.sprintSelectionInitialized = true;
   renderKanbanTab();
 }
 
 function kanbanSetAssigneeFilter(value) {
-  kanbanAssigneeFilter = String(value || '');
+  kanbanState.assigneeFilter = String(value || '');
   renderKanbanTab();
 }
 
 function kanbanSelectedUpdateRange() {
   const fallbackFrom = new Date(Date.now() - 24 * 3600000);
   const fallbackTo = new Date();
-  const from = normalizeDateInputValue(kanbanUpdatedFromDate) || fallbackFrom;
-  const to = normalizeDateInputValue(kanbanUpdatedToDate, true) || fallbackTo;
+  const from = normalizeDateInputValue(kanbanState.updatedFromDate) || fallbackFrom;
+  const to = normalizeDateInputValue(kanbanState.updatedToDate, true) || fallbackTo;
   if (from && to && from.getTime() > to.getTime()) return { from: to, to: from };
   return { from, to };
 }
@@ -12570,50 +12535,50 @@ async function kanbanEnsureDaysInStateLoaded(item) {
   if (!itemId) return;
   const project = workItemProject(item, '');
   const cacheKey = kanbanDaysInStateCacheKey(item, project);
-  if (kanbanDaysInStateCache.has(cacheKey) || kanbanDaysInStatePending.has(cacheKey)) return;
+  if (kanbanState.daysInStateCache.has(cacheKey) || kanbanState.daysInStatePending.has(cacheKey)) return;
 
-  kanbanDaysInStatePending.add(cacheKey);
+  kanbanState.daysInStatePending.add(cacheKey);
   try {
     const revisions = await statusFetchWorkItemRevisions(itemId, project);
     const latestItem = allItems.find(candidate => Number(candidate?.id || 0) === itemId) || item;
-    kanbanDaysInStateCache.set(cacheKey, kanbanDaysInCurrentStateFromRevisions(latestItem, revisions));
+    kanbanState.daysInStateCache.set(cacheKey, kanbanDaysInCurrentStateFromRevisions(latestItem, revisions));
   } catch (_) {
-    kanbanDaysInStateCache.set(cacheKey, null);
+    kanbanState.daysInStateCache.set(cacheKey, null);
   } finally {
-    kanbanDaysInStatePending.delete(cacheKey);
-    if (activeTab === 'kanban' && kanbanShowDaysInState) renderKanbanTab();
+    kanbanState.daysInStatePending.delete(cacheKey);
+    if (activeTab === 'kanban' && kanbanState.showDaysInState) renderKanbanTab();
   }
 }
 
 function kanbanDaysInStateText(item) {
-  if (!kanbanShowDaysInState) return '';
+  if (!kanbanState.showDaysInState) return '';
   const cacheKey = kanbanDaysInStateCacheKey(item);
-  if (!kanbanDaysInStateCache.has(cacheKey)) {
+  if (!kanbanState.daysInStateCache.has(cacheKey)) {
     kanbanEnsureDaysInStateLoaded(item);
     return '…';
   }
-  const value = kanbanDaysInStateCache.get(cacheKey);
+  const value = kanbanState.daysInStateCache.get(cacheKey);
   return value == null ? '–' : String(value);
 }
 
 function kanbanDaysInStateTone(item) {
   const cacheKey = kanbanDaysInStateCacheKey(item);
-  if (!kanbanDaysInStateCache.has(cacheKey)) return '';
-  return DevOpsKanbanCardData.daysInStateTone(kanbanDaysInStateCache.get(cacheKey));
+  if (!kanbanState.daysInStateCache.has(cacheKey)) return '';
+  return DevOpsKanbanCardData.daysInStateTone(kanbanState.daysInStateCache.get(cacheKey));
 }
 
 function kanbanSetUpdatedFromDate(value) {
-  kanbanUpdatedFromDate = String(value || '').trim();
+  kanbanState.updatedFromDate = String(value || '').trim();
   renderKanbanTab();
 }
 
 function kanbanSetUpdatedToDate(value) {
-  kanbanUpdatedToDate = String(value || '').trim();
+  kanbanState.updatedToDate = String(value || '').trim();
   renderKanbanTab();
 }
 
 function kanbanToggleShowDaysInState(checked) {
-  kanbanShowDaysInState = !!checked;
+  kanbanState.showDaysInState = !!checked;
   renderKanbanTab();
 }
 
@@ -12631,23 +12596,23 @@ function kanbanApplyDatePreset(days) {
     const day = String(d.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
   };
-  kanbanUpdatedFromDate = formatYmd(from);
-  kanbanUpdatedToDate = formatYmd(today);
+  kanbanState.updatedFromDate = formatYmd(from);
+  kanbanState.updatedToDate = formatYmd(today);
   renderKanbanTab();
 }
 
 function kanbanSetTypeFilter(typeKey, checked) {
   const key = String(typeKey || '').trim();
   if (!['epic', 'feature', 'storyBug'].includes(key)) return;
-  kanbanTypeFilter = {
-    ...kanbanTypeFilter,
+  kanbanState.typeFilter = {
+    ...kanbanState.typeFilter,
     [key]: !!checked,
   };
   renderKanbanTab();
 }
 
 function kanbanMatchesTypeFilter(item) {
-  return DevOpsKanbanSprintData.matchesTypeFilter(item, kanbanTypeFilter, {
+  return DevOpsKanbanSprintData.matchesTypeFilter(item, kanbanState.typeFilter, {
     getWorkItemType: workItemType,
     itemTypes: { epic: WI_TYPE_EPIC, feature: WI_TYPE_FEATURE, story: WI_TYPE_STORY, bug: WI_TYPE_BUG },
   });
@@ -12656,7 +12621,7 @@ function kanbanMatchesTypeFilter(item) {
 function kanbanSyncSelectedCardClasses() {
   document.querySelectorAll('.kanban-card[data-item-id]').forEach(card => {
     const id = Number(card.getAttribute('data-item-id') || 0);
-    card.classList.toggle('selected', kanbanSelectedCardIds.has(id));
+    card.classList.toggle('selected', kanbanState.selectedCardIds.has(id));
   });
 }
 
@@ -12679,9 +12644,9 @@ function kanbanRefreshFixedScrollbar() {
   innerEl.style.width = `${Math.ceil(columnsEl.scrollWidth)}px`;
 
   if (Math.abs(proxyEl.scrollLeft - columnsEl.scrollLeft) > 1) {
-    kanbanFixedScrollbarSyncing = true;
+    kanbanState.fixedScrollbarSyncing = true;
     proxyEl.scrollLeft = columnsEl.scrollLeft;
-    kanbanFixedScrollbarSyncing = false;
+    kanbanState.fixedScrollbarSyncing = false;
   }
 }
 
@@ -12693,32 +12658,32 @@ function kanbanSetupFixedScrollbar() {
 
   if (!columnsEl.dataset.fixedScrollBound) {
     columnsEl.addEventListener('scroll', () => {
-      if (kanbanFixedScrollbarSyncing) return;
+      if (kanbanState.fixedScrollbarSyncing) return;
       const bar = document.getElementById('kanbanFixedScrollbar');
       if (!bar) return;
-      kanbanFixedScrollbarSyncing = true;
+      kanbanState.fixedScrollbarSyncing = true;
       bar.scrollLeft = columnsEl.scrollLeft;
-      kanbanFixedScrollbarSyncing = false;
+      kanbanState.fixedScrollbarSyncing = false;
     }, { passive: true });
     columnsEl.dataset.fixedScrollBound = '1';
   }
 
   if (!proxyEl.dataset.fixedScrollBound) {
     proxyEl.addEventListener('scroll', () => {
-      if (kanbanFixedScrollbarSyncing) return;
+      if (kanbanState.fixedScrollbarSyncing) return;
       const cols = document.querySelector('.kanban-columns');
       if (!cols) return;
-      kanbanFixedScrollbarSyncing = true;
+      kanbanState.fixedScrollbarSyncing = true;
       cols.scrollLeft = proxyEl.scrollLeft;
-      kanbanFixedScrollbarSyncing = false;
+      kanbanState.fixedScrollbarSyncing = false;
     }, { passive: true });
     proxyEl.dataset.fixedScrollBound = '1';
   }
 
   if (typeof ResizeObserver !== 'undefined') {
-    if (kanbanFixedScrollbarResizeObserver) kanbanFixedScrollbarResizeObserver.disconnect();
-    kanbanFixedScrollbarResizeObserver = new ResizeObserver(() => kanbanRefreshFixedScrollbar());
-    kanbanFixedScrollbarResizeObserver.observe(columnsEl);
+    if (kanbanState.fixedScrollbarResizeObserver) kanbanState.fixedScrollbarResizeObserver.disconnect();
+    kanbanState.fixedScrollbarResizeObserver = new ResizeObserver(() => kanbanRefreshFixedScrollbar());
+    kanbanState.fixedScrollbarResizeObserver.observe(columnsEl);
   }
 
   kanbanRefreshFixedScrollbar();
@@ -12734,10 +12699,10 @@ if (!window.__kanbanFixedScrollbarResizeBound) {
 }
 
 function kanbanSetSelectionAnchorFromSelection() {
-  if (kanbanSelectedCardIds.size) {
-    kanbanSelectionAnchorId = [...kanbanSelectedCardIds].slice(-1)[0] || null;
+  if (kanbanState.selectedCardIds.size) {
+    kanbanState.selectionAnchorId = [...kanbanState.selectedCardIds].slice(-1)[0] || null;
   } else {
-    kanbanSelectionAnchorId = null;
+    kanbanState.selectionAnchorId = null;
   }
 }
 
@@ -12761,7 +12726,7 @@ function kanbanRangeSelectBetween(anchorId, targetId) {
 function kanbanVisibleSelectedCardIds() {
   return [...document.querySelectorAll('.kanban-card[data-item-id]')]
     .map(card => Number(card.getAttribute('data-item-id') || 0))
-    .filter(id => id && kanbanSelectedCardIds.has(id));
+    .filter(id => id && kanbanState.selectedCardIds.has(id));
 }
 
 function kanbanDistributeGroupRanks(prevRank, nextRank, count) {
@@ -12770,7 +12735,7 @@ function kanbanDistributeGroupRanks(prevRank, nextRank, count) {
 
 function kanbanUpdateSelectionRectVisual() {
   const el = document.getElementById('kanbanSelection');
-  const rt = kanbanSelecting;
+  const rt = kanbanState.selecting;
   if (!el || !rt) {
     if (el) el.style.display = 'none';
     return;
@@ -12787,11 +12752,11 @@ function kanbanUpdateSelectionRectVisual() {
 }
 
 function kanbanMarqueePick() {
-  if (!kanbanSelecting) return;
-  const left = Math.min(kanbanSelecting.x1, kanbanSelecting.x2);
-  const top = Math.min(kanbanSelecting.y1, kanbanSelecting.y2);
-  const right = Math.max(kanbanSelecting.x1, kanbanSelecting.x2);
-  const bottom = Math.max(kanbanSelecting.y1, kanbanSelecting.y2);
+  if (!kanbanState.selecting) return;
+  const left = Math.min(kanbanState.selecting.x1, kanbanState.selecting.x2);
+  const top = Math.min(kanbanState.selecting.y1, kanbanState.selecting.y2);
+  const right = Math.max(kanbanState.selecting.x1, kanbanState.selecting.x2);
+  const bottom = Math.max(kanbanState.selecting.y1, kanbanState.selecting.y2);
   const selected = new Set();
 
   document.querySelectorAll('.kanban-card[data-item-id]').forEach(card => {
@@ -12800,9 +12765,9 @@ function kanbanMarqueePick() {
     if (hit) selected.add(Number(card.getAttribute('data-item-id') || 0));
   });
 
-  const next = kanbanSelecting.additive ? new Set(kanbanSelectionBaseIds || []) : new Set();
+  const next = kanbanState.selecting.additive ? new Set(kanbanState.selectionBaseIds || []) : new Set();
   selected.forEach(id => next.add(id));
-  kanbanSelectedCardIds = next;
+  kanbanState.selectedCardIds = next;
   kanbanSetSelectionAnchorFromSelection();
   kanbanSyncSelectedCardClasses();
 }
@@ -12811,14 +12776,14 @@ function kanbanToggleCardSelection(itemId, additive) {
   const id = Number(itemId);
   if (!id) return;
   if (!additive) {
-    kanbanSelectedCardIds = new Set([id]);
+    kanbanState.selectedCardIds = new Set([id]);
   } else {
-    const next = new Set(kanbanSelectedCardIds);
+    const next = new Set(kanbanState.selectedCardIds);
     if (next.has(id)) next.delete(id);
     else next.add(id);
-    kanbanSelectedCardIds = next;
+    kanbanState.selectedCardIds = next;
   }
-  kanbanSelectionAnchorId = id;
+  kanbanState.selectionAnchorId = id;
   kanbanSyncSelectedCardClasses();
 }
 
@@ -12828,14 +12793,14 @@ function kanbanCardClick(event, itemId) {
   if (range) {
     event.preventDefault();
     event.stopPropagation();
-    const anchorId = kanbanSelectionAnchorId || [...kanbanSelectedCardIds].slice(-1)[0] || Number(itemId);
+    const anchorId = kanbanState.selectionAnchorId || [...kanbanState.selectedCardIds].slice(-1)[0] || Number(itemId);
     const rangeSet = kanbanRangeSelectBetween(anchorId, itemId);
     if (rangeSet && rangeSet.size) {
-      kanbanSelectedCardIds = rangeSet;
+      kanbanState.selectedCardIds = rangeSet;
     } else {
-      kanbanSelectedCardIds = new Set([Number(itemId)]);
+      kanbanState.selectedCardIds = new Set([Number(itemId)]);
     }
-    kanbanSelectionAnchorId = Number(itemId);
+    kanbanState.selectionAnchorId = Number(itemId);
     kanbanSyncSelectedCardClasses();
     return;
   }
@@ -12845,8 +12810,8 @@ function kanbanCardClick(event, itemId) {
     kanbanToggleCardSelection(itemId, true);
     return;
   }
-  kanbanSelectedCardIds = new Set();
-  kanbanSelectionAnchorId = Number(itemId);
+  kanbanState.selectedCardIds = new Set();
+  kanbanState.selectionAnchorId = Number(itemId);
   kanbanSyncSelectedCardClasses();
   openWorkItemModal(itemId);
 }
@@ -12858,10 +12823,10 @@ function kanbanColumnsPointerDown(event) {
   if (target.closest('.kanban-card') || target.closest('button, input, select, label, a')) return;
 
   const additive = !!(event.metaKey || event.ctrlKey);
-  kanbanSelectionBaseIds = additive ? new Set(kanbanSelectedCardIds) : new Set();
-  if (!additive) kanbanSelectedCardIds = new Set();
-  if (!additive) kanbanSelectionAnchorId = null;
-  kanbanSelecting = { x1: event.clientX, y1: event.clientY, x2: event.clientX, y2: event.clientY, additive };
+  kanbanState.selectionBaseIds = additive ? new Set(kanbanState.selectedCardIds) : new Set();
+  if (!additive) kanbanState.selectedCardIds = new Set();
+  if (!additive) kanbanState.selectionAnchorId = null;
+  kanbanState.selecting = { x1: event.clientX, y1: event.clientY, x2: event.clientX, y2: event.clientY, additive };
   kanbanUpdateSelectionRectVisual();
   kanbanSyncSelectedCardClasses();
   if (event.currentTarget && typeof event.currentTarget.setPointerCapture === 'function') {
@@ -12871,26 +12836,26 @@ function kanbanColumnsPointerDown(event) {
 }
 
 function kanbanCancelSelection() {
-  kanbanSelecting = null;
+  kanbanState.selecting = null;
   const el = document.getElementById('kanbanSelection');
   if (el) el.style.display = 'none';
 }
 
 if (!window.__kanbanPointerMoveBound) {
   window.addEventListener('pointermove', (e) => {
-    if (!kanbanSelecting) return;
+    if (!kanbanState.selecting) return;
     const leftPressed = (e.buttons & 1) === 1;
     if (!leftPressed) {
       kanbanCancelSelection();
       return;
     }
-    kanbanSelecting.x2 = e.clientX;
-    kanbanSelecting.y2 = e.clientY;
+    kanbanState.selecting.x2 = e.clientX;
+    kanbanState.selecting.y2 = e.clientY;
     kanbanUpdateSelectionRectVisual();
     kanbanMarqueePick();
   });
   window.addEventListener('pointerup', () => {
-    if (!kanbanSelecting) return;
+    if (!kanbanState.selecting) return;
     kanbanMarqueePick();
     kanbanCancelSelection();
   });
@@ -12898,48 +12863,48 @@ if (!window.__kanbanPointerMoveBound) {
 }
 
 function kanbanToggleHideCompletedSprints(checked) {
-  kanbanHideCompletedSprints = !!checked;
+  kanbanState.hideCompletedSprints = !!checked;
   renderKanbanTab();
 }
 
 function kanbanToggleShowEmptyColumns(checked) {
-  kanbanShowEmptyColumns = !!checked;
+  kanbanState.showEmptyColumns = !!checked;
   renderKanbanTab();
 }
 
 function kanbanToggleFocusedState(state) {
   const nextState = String(state || '').trim();
   if (!nextState) return;
-  kanbanFocusedState = kanbanFocusedState === nextState ? '' : nextState;
+  kanbanState.focusedState = kanbanState.focusedState === nextState ? '' : nextState;
   renderKanbanTab();
 }
 
 function kanbanToggleLeftCollapsed() {
-  kanbanLeftCollapsed = !kanbanLeftCollapsed;
+  kanbanState.leftCollapsed = !kanbanState.leftCollapsed;
   try {
-    localStorage.setItem(LS_KANBAN_LEFT_COLLAPSED, kanbanLeftCollapsed ? '1' : '0');
+    localStorage.setItem(LS_KANBAN_LEFT_COLLAPSED, kanbanState.leftCollapsed ? '1' : '0');
   } catch (_) {}
   renderKanbanTab();
 }
 
 function kanbanSaveStateOrder() {
   try {
-    localStorage.setItem(LS_KANBAN_STATE_ORDER, JSON.stringify(kanbanStateOrder));
+    localStorage.setItem(LS_KANBAN_STATE_ORDER, JSON.stringify(kanbanState.stateOrder));
   } catch (_) {}
 }
 
 function kanbanNormalizeStateOrder(states) {
   const order = DevOpsKanbanCardData.normalizeStateOrder(states);
   if (!order.length) return [];
-  kanbanStateOrder = order;
+  kanbanState.stateOrder = order;
   kanbanSaveStateOrder();
-  return kanbanStateOrder.slice();
+  return kanbanState.stateOrder.slice();
 }
 
 function kanbanMoveStateColumn(state, direction) {
-  const next = DevOpsKanbanCardData.moveStateInOrder(kanbanStateOrder, state, direction);
+  const next = DevOpsKanbanCardData.moveStateInOrder(kanbanState.stateOrder, state, direction);
   if (!next) return;
-  kanbanStateOrder = next;
+  kanbanState.stateOrder = next;
   kanbanSaveStateOrder();
   renderKanbanTab();
 }
@@ -12960,14 +12925,14 @@ function kanbanBindSprintPicker(wrap) {
       kanbanToggleSprintPath(path, selected);
     });
     row.addEventListener('dragenter', (event) => {
-      if (kanbanDragItemId == null) return;
+      if (kanbanState.dragItemId == null) return;
       event.preventDefault();
       event.stopPropagation();
       row.classList.add('drop-target');
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     });
     row.addEventListener('dragover', (event) => {
-      if (kanbanDragItemId == null) return;
+      if (kanbanState.dragItemId == null) return;
       event.preventDefault();
       event.stopPropagation();
       row.classList.add('drop-target');
@@ -12979,7 +12944,7 @@ function kanbanBindSprintPicker(wrap) {
       row.classList.remove('drop-target');
     });
     row.addEventListener('drop', async (event) => {
-      if (kanbanDragItemId == null) return;
+      if (kanbanState.dragItemId == null) return;
       event.preventDefault();
       event.stopPropagation();
       row.classList.remove('drop-target');
@@ -12991,7 +12956,7 @@ function kanbanBindSprintPicker(wrap) {
       } catch (e) {
         showToast(`Kunde inte flytta kort till sprint: ${formatApiError(e)}`);
       } finally {
-        kanbanDragItemId = null;
+        kanbanState.dragItemId = null;
         kanbanClearDropIndicators();
       }
     });
@@ -13001,8 +12966,8 @@ function kanbanBindSprintPicker(wrap) {
 async function kanbanMoveSelectedCardsToSprint(targetPath) {
   const pathValue = String(targetPath || '').trim();
   if (!pathValue) throw new Error('Målsprint saknas för flytten.');
-  const draggedId = Number(kanbanDragItemId);
-  const selectedCardIdsSnapshot = new Set(kanbanSelectedCardIds);
+  const draggedId = Number(kanbanState.dragItemId);
+  const selectedCardIdsSnapshot = new Set(kanbanState.selectedCardIds);
   const targetMeta = sprintColumnMetaForPath(pathValue);
   const targetProject = String(targetMeta?.project || pathValue.split('\\')[0] || '').trim();
   if (!targetProject) throw new Error('Kunde inte avgöra målprojekt för sprinten.');
@@ -13077,8 +13042,8 @@ async function kanbanMoveSelectedCardsToSprint(targetPath) {
     }
     item.fields['System.IterationPath'] = finalPath;
     movedCount += 1;
-    if (sourceIncludesNoSprint && finalPath && !kanbanSelectedSprintPaths.has(finalPath)) {
-      kanbanSelectedSprintPaths.add(finalPath);
+    if (sourceIncludesNoSprint && finalPath && !kanbanState.selectedSprintPaths.has(finalPath)) {
+      kanbanState.selectedSprintPaths.add(finalPath);
     }
   }
 
@@ -13090,7 +13055,7 @@ async function kanbanMoveSelectedCardsToSprint(targetPath) {
 }
 
 function kanbanOpenCard(event, itemId) {
-  if (event && (event.defaultPrevented || kanbanDragItemId != null)) return;
+  if (event && (event.defaultPrevented || kanbanState.dragItemId != null)) return;
   kanbanCardClick(event, itemId);
 }
 
@@ -13099,8 +13064,8 @@ function kanbanClearDropIndicators() {
   document.querySelectorAll('.kanban-col.drop-target').forEach(el => el.classList.remove('drop-target'));
   document.querySelectorAll('.kanban-card.drop-before').forEach(el => el.classList.remove('drop-before'));
   document.querySelectorAll('.kanban-sprint-row.drop-target').forEach(el => el.classList.remove('drop-target'));
-  kanbanDropBeforeItemId = null;
-  kanbanDropTargetState = '';
+  kanbanState.dropBeforeItemId = null;
+  kanbanState.dropTargetState = '';
 }
 
 function kanbanDragStart(event, itemId) {
@@ -13108,9 +13073,9 @@ function kanbanDragStart(event, itemId) {
     event.preventDefault();
     return;
   }
-  kanbanDragItemId = Number(itemId);
-  kanbanDropBeforeItemId = null;
-  kanbanDropTargetState = '';
+  kanbanState.dragItemId = Number(itemId);
+  kanbanState.dropBeforeItemId = null;
+  kanbanState.dropTargetState = '';
   if (event?.dataTransfer) {
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', String(itemId));
@@ -13122,17 +13087,17 @@ function kanbanDragStart(event, itemId) {
 function kanbanDragEnd(event) {
   const card = event?.currentTarget;
   if (card) card.classList.remove('dragging');
-  kanbanDragItemId = null;
+  kanbanState.dragItemId = null;
   kanbanClearDropIndicators();
 }
 
 function kanbanDragOverColumn(event, state) {
-  if (kanbanDragItemId == null) return;
+  if (kanbanState.dragItemId == null) return;
   event.preventDefault();
   event.stopPropagation();
   kanbanClearDropIndicators();
-  kanbanDropBeforeItemId = null;
-  kanbanDropTargetState = String(state || '').trim();
+  kanbanState.dropBeforeItemId = null;
+  kanbanState.dropTargetState = String(state || '').trim();
   const col = event.currentTarget?.closest('.kanban-col');
   const body = event.currentTarget?.closest('.kanban-col-body') || col?.querySelector('.kanban-col-body');
   if (event.currentTarget) event.currentTarget.classList.add('drop-target');
@@ -13141,19 +13106,19 @@ function kanbanDragOverColumn(event, state) {
 }
 
 function kanbanDragOverCard(event, state, beforeItemId) {
-  if (kanbanDragItemId == null) return;
+  if (kanbanState.dragItemId == null) return;
   event.preventDefault();
   event.stopPropagation();
   kanbanClearDropIndicators();
-  kanbanDropTargetState = String(state || '').trim();
-  kanbanDropBeforeItemId = Number(beforeItemId);
+  kanbanState.dropTargetState = String(state || '').trim();
+  kanbanState.dropBeforeItemId = Number(beforeItemId);
   if (event.currentTarget) event.currentTarget.classList.add('drop-before');
   const body = event.currentTarget?.closest('.kanban-col-body');
   if (body) body.classList.add('drop-target');
 }
 
 async function kanbanApplyDrop(targetState, beforeItemId = null) {
-  const dragId = Number(kanbanDragItemId || 0);
+  const dragId = Number(kanbanState.dragItemId || 0);
   if (!dragId) return;
   const item = allItems.find(i => Number(i.id) === dragId);
   if (!item) return;
@@ -13162,7 +13127,7 @@ async function kanbanApplyDrop(targetState, beforeItemId = null) {
   if (!stateValue) return;
   const currentState = workItemState(item);
 
-  const movingIds = kanbanSelectedCardIds.has(dragId) && kanbanSelectedCardIds.size > 1
+  const movingIds = kanbanState.selectedCardIds.has(dragId) && kanbanState.selectedCardIds.size > 1
     ? new Set(kanbanVisibleSelectedCardIds())
     : new Set([dragId]);
   if (beforeItemId != null && movingIds.has(Number(beforeItemId))) return;
@@ -13219,7 +13184,7 @@ async function kanbanApplyDrop(targetState, beforeItemId = null) {
     }
 
     const daysCacheKey = kanbanDaysInStateCacheKey(movingItem);
-    kanbanDaysInStateCache.delete(daysCacheKey);
+    kanbanState.daysInStateCache.delete(daysCacheKey);
     statusRevisionCache.delete(daysCacheKey);
     if (workItemState(movingItem) !== resolvedStateValue) movingItem.fields['System.State'] = resolvedStateValue;
     if (Number.isFinite(rankValue)) movingItem.fields['Microsoft.VSTS.Common.StackRank'] = rankValue;
@@ -13227,7 +13192,7 @@ async function kanbanApplyDrop(targetState, beforeItemId = null) {
 }
 
 async function kanbanDropOnColumn(event, state) {
-  if (kanbanDragItemId == null) return;
+  if (kanbanState.dragItemId == null) return;
   event.preventDefault();
   event.stopPropagation();
   try {
@@ -13236,13 +13201,13 @@ async function kanbanDropOnColumn(event, state) {
   } catch (e) {
     showToast(`Kunde inte flytta ticket: ${formatApiError(e)}`);
   } finally {
-    kanbanDragItemId = null;
+    kanbanState.dragItemId = null;
     kanbanClearDropIndicators();
   }
 }
 
 async function kanbanDropOnCard(event, state, beforeItemId) {
-  if (kanbanDragItemId == null) return;
+  if (kanbanState.dragItemId == null) return;
   event.preventDefault();
   event.stopPropagation();
   try {
@@ -13251,7 +13216,7 @@ async function kanbanDropOnCard(event, state, beforeItemId) {
   } catch (e) {
     showToast(`Kunde inte flytta ticket: ${formatApiError(e)}`);
   } finally {
-    kanbanDragItemId = null;
+    kanbanState.dragItemId = null;
     kanbanClearDropIndicators();
   }
 }
@@ -13293,21 +13258,21 @@ function renderKanbanTab() {
   kanbanRebuildProjectColorMap(projectNames);
 
   const baseItems = allItems.filter(kanbanEligibleItemType);
-  const panelScopedItems = kanbanAssigneeFilter
-    ? baseItems.filter(item => kanbanMatchesTypeFilter(item) && kanbanAssigneeText(item) === kanbanAssigneeFilter)
+  const panelScopedItems = kanbanState.assigneeFilter
+    ? baseItems.filter(item => kanbanMatchesTypeFilter(item) && kanbanAssigneeText(item) === kanbanState.assigneeFilter)
     : baseItems.filter(kanbanMatchesTypeFilter);
   const visibleProjects = kanbanVisibleSprintProjects(baseItems);
 
   const selectablePaths = visibleProjects.flatMap(projectRow => projectRow.sprints.map(s => s.path));
   const validPaths = new Set(selectablePaths);
 
-  if (!kanbanSprintSelectionInitialized) {
+  if (!kanbanState.sprintSelectionInitialized) {
     const currentPaths = kanbanCurrentSprintPaths(visibleProjects);
-    kanbanSelectedSprintPaths = new Set(currentPaths.length ? currentPaths : selectablePaths);
-    kanbanSprintSelectionInitialized = true;
+    kanbanState.selectedSprintPaths = new Set(currentPaths.length ? currentPaths : selectablePaths);
+    kanbanState.sprintSelectionInitialized = true;
   }
 
-  kanbanSelectedSprintPaths = new Set([...kanbanSelectedSprintPaths].filter(path => validPaths.has(path)));
+  kanbanState.selectedSprintPaths = new Set([...kanbanState.selectedSprintPaths].filter(path => validPaths.has(path)));
 
   const selectedSprintIdentities = kanbanSelectedSprintIdentitySet();
   const sprintScopedItems = baseItems
@@ -13330,27 +13295,27 @@ function renderKanbanTab() {
       return String(a || '').localeCompare(String(b || ''), 'sv-SE', { numeric: true, sensitivity: 'base' });
     });
 
-  if (kanbanAssigneeFilter && !assignees.includes(kanbanAssigneeFilter)) {
-    kanbanAssigneeFilter = '';
+  if (kanbanState.assigneeFilter && !assignees.includes(kanbanState.assigneeFilter)) {
+    kanbanState.assigneeFilter = '';
   }
 
-  const visibleItems = kanbanAssigneeFilter
-    ? typeScopedItems.filter(item => kanbanAssigneeText(item) === kanbanAssigneeFilter)
+  const visibleItems = kanbanState.assigneeFilter
+    ? typeScopedItems.filter(item => kanbanAssigneeText(item) === kanbanState.assigneeFilter)
     : typeScopedItems;
   const { from: updatedFrom, to: updatedTo } = kanbanSelectedUpdateRange();
   const visibleItemIds = new Set(visibleItems.map(item => Number(item?.id || 0)));
-  kanbanSelectedCardIds = new Set([...kanbanSelectedCardIds].filter(id => visibleItemIds.has(id)));
-  if (kanbanSelectionAnchorId != null && !visibleItemIds.has(Number(kanbanSelectionAnchorId))) {
-    kanbanSelectionAnchorId = [...kanbanSelectedCardIds].slice(-1)[0] || null;
+  kanbanState.selectedCardIds = new Set([...kanbanState.selectedCardIds].filter(id => visibleItemIds.has(id)));
+  if (kanbanState.selectionAnchorId != null && !visibleItemIds.has(Number(kanbanState.selectionAnchorId))) {
+    kanbanState.selectionAnchorId = [...kanbanState.selectedCardIds].slice(-1)[0] || null;
   }
 
   const stateUniverse = [...new Set(typeScopedItems.map(item => kanbanColumnState(workItemState(item))).filter(Boolean))]
     .sort(kanbanStateSort);
 
-  const states = kanbanShowEmptyColumns
+  const states = kanbanState.showEmptyColumns
     ? KANBAN_STATE_ORDER_CANONICAL.slice()
     : kanbanNormalizeStateOrder(stateUniverse.length ? stateUniverse : ['New', 'Active', 'Done']);
-  const visibleStates = kanbanFocusedState ? states.filter(state => state === kanbanFocusedState) : states;
+  const visibleStates = kanbanState.focusedState ? states.filter(state => state === kanbanState.focusedState) : states;
   const itemById = new Map(allItems.map(i => [Number(i?.id || 0), i]));
 
   const leftPanelHtml = visibleProjects.length
@@ -13366,7 +13331,7 @@ function renderKanbanTab() {
         </div>
         <div class="kanban-sprint-list">
           ${projectRow.sprints.map(s => {
-            const checked = kanbanSelectedSprintPaths.has(s.path);
+            const checked = kanbanState.selectedSprintPaths.has(s.path);
             const sprintLabel = s.name || s.path;
             const dateText = kanbanSprintDateText(s);
             return `<label class="kanban-sprint-row" data-kanban-sprint="1" data-path="${escHtml(s.path)}" data-selected="${checked ? '0' : '1'}">
@@ -13397,7 +13362,7 @@ function renderKanbanTab() {
       <div class="kanban-col-head" onclick="kanbanToggleFocusedState('${stateEsc}'); event.stopPropagation();">
         <span class="kanban-col-head-main" title="${escHtml(state)}">${escHtml(state)}</span>
         <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
-          <button class="btn btn-outline" type="button" style="width:auto;padding:2px 7px;font-size:0.62rem;line-height:1.1;white-space:nowrap;" onclick="event.stopPropagation(); kanbanToggleFocusedState('${stateEsc}');" title="${kanbanFocusedState === state ? 'Visa alla kolumner' : 'Visa bara denna kolumn'}">${kanbanFocusedState === state ? 'Visa alla' : 'Endast'}</button>
+          <button class="btn btn-outline" type="button" style="width:auto;padding:2px 7px;font-size:0.62rem;line-height:1.1;white-space:nowrap;" onclick="event.stopPropagation(); kanbanToggleFocusedState('${stateEsc}');" title="${kanbanState.focusedState === state ? 'Visa alla kolumner' : 'Visa bara denna kolumn'}">${kanbanState.focusedState === state ? 'Visa alla' : 'Endast'}</button>
           <span class="kanban-col-count">${stateItems.length}</span>
           ${editControls}
         </span>
@@ -13409,9 +13374,9 @@ function renderKanbanTab() {
           state,
           stateEsc,
           itemById,
-          selected: kanbanSelectedCardIds.has(Number(item.id)),
+          selected: kanbanState.selectedCardIds.has(Number(item.id)),
           updatedRecently: kanbanItemUpdatedInRange(item, updatedFrom, updatedTo),
-          showDaysInState: kanbanShowDaysInState,
+          showDaysInState: kanbanState.showDaysInState,
           helpers: {
             escHtml,
             kanbanAssigneeText,
@@ -13433,7 +13398,7 @@ function renderKanbanTab() {
   }).join('');
 
   wrap.innerHTML = `
-    <div class="kanban-layout${kanbanLeftCollapsed ? ' kanban-left-collapsed' : ''}">
+    <div class="kanban-layout${kanbanState.leftCollapsed ? ' kanban-left-collapsed' : ''}">
       <div class="kanban-left-shell">
       <aside class="kanban-left">
         <div class="kanban-left-head">
@@ -13447,13 +13412,13 @@ function renderKanbanTab() {
         </div>
         <div class="kanban-left-options">
           <label>
-            <input type="checkbox" ${!kanbanHideCompletedSprints ? 'checked' : ''} onchange="kanbanToggleHideCompletedSprints(!this.checked)">
+            <input type="checkbox" ${!kanbanState.hideCompletedSprints ? 'checked' : ''} onchange="kanbanToggleHideCompletedSprints(!this.checked)">
             Visa completed
           </label>
         </div>
         <div class="kanban-left-body">${leftPanelHtml}</div>
       </aside>
-      <button class="kanban-sidebar-collapse-btn" onclick="kanbanToggleLeftCollapsed()" title="${kanbanLeftCollapsed ? 'Expandera vänsterpanelen' : 'Kollapsa vänsterpanelen'}" aria-label="${kanbanLeftCollapsed ? 'Expandera vänsterpanelen' : 'Kollapsa vänsterpanelen'}">${kanbanLeftCollapsed ? '›' : '‹'}</button>
+      <button class="kanban-sidebar-collapse-btn" onclick="kanbanToggleLeftCollapsed()" title="${kanbanState.leftCollapsed ? 'Expandera vänsterpanelen' : 'Kollapsa vänsterpanelen'}" aria-label="${kanbanState.leftCollapsed ? 'Expandera vänsterpanelen' : 'Kollapsa vänsterpanelen'}">${kanbanState.leftCollapsed ? '›' : '‹'}</button>
       </div>
       <section class="kanban-right" id="kanbanRightPane">
         <div class="kanban-right-head">
@@ -13465,33 +13430,33 @@ function renderKanbanTab() {
           <div class="kanban-filter-row">
             <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.78rem;font-family:'IBM Plex Mono',monospace;">
               <span>Från</span>
-              <input type="date" class="col-filter" value="${escHtml(kanbanUpdatedFromDate || '')}" onchange="kanbanSetUpdatedFromDate(this.value)">
+              <input type="date" class="col-filter" value="${escHtml(kanbanState.updatedFromDate || '')}" onchange="kanbanSetUpdatedFromDate(this.value)">
             </label>
             <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.78rem;font-family:'IBM Plex Mono',monospace;">
               <span>Till</span>
-              <input type="date" class="col-filter" value="${escHtml(kanbanUpdatedToDate || '')}" onchange="kanbanSetUpdatedToDate(this.value)">
+              <input type="date" class="col-filter" value="${escHtml(kanbanState.updatedToDate || '')}" onchange="kanbanSetUpdatedToDate(this.value)">
             </label>
             <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:0.72rem;line-height:1.1;" onclick="kanbanApplyDatePreset(1)">1 dag</button>
             <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:0.72rem;line-height:1.1;" onclick="kanbanApplyDatePreset(7)">1 vecka</button>
             <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;user-select:none;cursor:pointer;">
-              <input type="checkbox" ${kanbanShowEmptyColumns ? 'checked' : ''} onchange="kanbanToggleShowEmptyColumns(this.checked)" style="margin:0;accent-color:var(--accent2);" />
+              <input type="checkbox" ${kanbanState.showEmptyColumns ? 'checked' : ''} onchange="kanbanToggleShowEmptyColumns(this.checked)" style="margin:0;accent-color:var(--accent2);" />
               Visa tomma kolumner
             </label>
             <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;user-select:none;cursor:pointer;">
-              <input type="checkbox" ${kanbanShowDaysInState ? 'checked' : ''} onchange="kanbanToggleShowDaysInState(this.checked)" style="margin:0;accent-color:var(--accent2);" />
+              <input type="checkbox" ${kanbanState.showDaysInState ? 'checked' : ''} onchange="kanbanToggleShowDaysInState(this.checked)" style="margin:0;accent-color:var(--accent2);" />
               Dagar i state
             </label>
             <span class="kanban-type-filters">
-              <label><input type="checkbox" ${kanbanTypeFilter.epic ? 'checked' : ''} onchange="kanbanSetTypeFilter('epic', this.checked)">Epic</label>
-              <label><input type="checkbox" ${kanbanTypeFilter.feature ? 'checked' : ''} onchange="kanbanSetTypeFilter('feature', this.checked)">Feature</label>
-              <label><input type="checkbox" ${kanbanTypeFilter.storyBug ? 'checked' : ''} onchange="kanbanSetTypeFilter('storyBug', this.checked)">Story/Bug</label>
+              <label><input type="checkbox" ${kanbanState.typeFilter.epic ? 'checked' : ''} onchange="kanbanSetTypeFilter('epic', this.checked)">Epic</label>
+              <label><input type="checkbox" ${kanbanState.typeFilter.feature ? 'checked' : ''} onchange="kanbanSetTypeFilter('feature', this.checked)">Feature</label>
+              <label><input type="checkbox" ${kanbanState.typeFilter.storyBug ? 'checked' : ''} onchange="kanbanSetTypeFilter('storyBug', this.checked)">Story/Bug</label>
             </span>
           </div>
           <div class="kanban-filter-row">
             <span class="kanban-filter-label">Assignee</span>
             <span class="kanban-assignee-filter">
-              <button class="btn btn-outline kanban-assignee-filter-btn${!kanbanAssigneeFilter ? ' active' : ''}" type="button" onclick="kanbanSetAssigneeFilter('')">Alla</button>
-              ${assignees.map(name => `<button class="btn btn-outline kanban-assignee-filter-btn${kanbanAssigneeFilter===name?' active':''}" type="button" onclick="kanbanSetAssigneeFilter(${JSON.stringify(name).replace(/"/g, '&quot;')})">${escHtml(name)}</button>`).join('')}
+              <button class="btn btn-outline kanban-assignee-filter-btn${!kanbanState.assigneeFilter ? ' active' : ''}" type="button" onclick="kanbanSetAssigneeFilter('')">Alla</button>
+              ${assignees.map(name => `<button class="btn btn-outline kanban-assignee-filter-btn${kanbanState.assigneeFilter===name?' active':''}" type="button" onclick="kanbanSetAssigneeFilter(${JSON.stringify(name).replace(/"/g, '&quot;')})">${escHtml(name)}</button>`).join('')}
             </span>
           </div>
         </div>
@@ -13506,8 +13471,8 @@ function renderKanbanTab() {
   kanbanBindSprintPicker(wrap);
   kanbanSetupFixedScrollbar();
   kanbanSyncSelectedCardClasses();
-  if (kanbanSelectionAnchorId != null) {
-    kanbanSelectionAnchorId = Number(kanbanSelectionAnchorId) || null;
+  if (kanbanState.selectionAnchorId != null) {
+    kanbanState.selectionAnchorId = Number(kanbanState.selectionAnchorId) || null;
   }
 }
 

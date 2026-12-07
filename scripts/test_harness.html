@@ -110,6 +110,7 @@
         const backlogRows = runBacklogRowsTests(appWindow.DevOpsBacklogRows);
         const workItemModal = runWorkItemModalTests(appWindow.DevOpsWorkItemModal, appWindow.escHtml);
         const workItemCreate = runWorkItemCreateTests(appWindow.DevOpsWorkItemModal, appWindow.escHtml);
+        const kanbanState = runKanbanStateTests(appWindow.DevOpsKanbanState);
         const referenceIntegrity = await runReferenceIntegrityTests(appWindow);
         report = {
           domain,
@@ -206,6 +207,7 @@
           backlogRows,
           workItemModal,
           workItemCreate,
+          kanbanState,
           referenceIntegrity,
         };
       } catch (error) {
@@ -4321,6 +4323,26 @@
         JSON.stringify(hinted.candidates) === '["Delta","Gamma","Alfa"]' && hinted.current === 'Delta',
         modal.epicProjectChoices('', new Set(), [], getProject).current === '' && modal.epicProjectChoices('', new Set(), items, getProject).current === 'Gamma',
         JSON.stringify(modal.createEpicPatch('E', 'Alfa')) === '[{"op":"add","path":"/fields/System.Title","value":"E"},{"op":"add","path":"/fields/System.AreaPath","value":"Alfa"}]',
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runKanbanStateTests(stateModule) {
+      const keys = stateModule.STORAGE_KEYS;
+      const empty = stateModule.create(memoryStorage());
+      const stored = stateModule.create(memoryStorage({ [keys.stateOrder]: JSON.stringify([' New ', '', 'Active', null]), [keys.leftCollapsed]: '1' }));
+      const broken = stateModule.create(memoryStorage({ [keys.stateOrder]: '{bad', [keys.leftCollapsed]: 'yes' }));
+      const blocked = stateModule.create({ getItem: () => { throw new Error('blocked'); } });
+      const other = stateModule.create(memoryStorage());
+      const checks = [
+        // Sets/Maps come from the app frame, so compare by tag rather than instanceof.
+        [empty.selectedSprintPaths, empty.selectedCardIds].every(v => Object.prototype.toString.call(v) === '[object Set]') && Object.prototype.toString.call(empty.daysInStateCache) === '[object Map]',
+        JSON.stringify(empty.typeFilter) === '{"epic":true,"feature":true,"storyBug":true}' && empty.hideCompletedSprints === true && empty.dragItemId === null,
+        JSON.stringify(empty.stateOrder) === '[]' && empty.leftCollapsed === false,
+        JSON.stringify(stored.stateOrder) === '["New","Active"]' && stored.leftCollapsed === true,
+        JSON.stringify(broken.stateOrder) === '[]' && broken.leftCollapsed === false && JSON.stringify(blocked.stateOrder) === '[]' && blocked.leftCollapsed === false,
+        empty.typeFilter !== other.typeFilter && empty.selectedCardIds !== other.selectedCardIds && typeof empty.projectColors.colorFor === 'function',
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };

@@ -38,6 +38,16 @@ Varje fil är en IIFE som exponerar ett fryst objekt på `window`, med namnet `D
   - Testharnessen (`referenceIntegrity`) kontrollerar att varje `DevOpsXxx.medlem` finns och att varje
     funktion som anropas från ett inline-attribut (`onclick="..."` m.fl., även i genererad HTML) är global.
 
+## Tillstånd per flik
+
+Flikarnas tillstånd flyttas från lösa globala `let` till ett objekt per flik, skapat av en modul
+(`DevOpsXxxState.create(localStorage)`), t.ex. `kanbanState` från `scripts/kanban-state.js`. Inline-koden och
+genererade `onclick`-attribut läser och skriver `kanbanState.falt`. Det är första steget innan flikens
+render-funktion kan flyttas till en vy som tar tillståndet som parameter. Klart för: Kanban.
+
+Vid namnbyten av globala variabler: ersätt även användningar efter spridningsoperatorn (`[...namn]`), och kör
+testerna – `run_tests.py` fallerar om ett borttaget globalt namn fortfarande används.
+
 ## Tester
 
 ```bash
