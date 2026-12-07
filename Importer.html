@@ -612,6 +612,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="scripts/importer-data.js"></script>
   <script>
     const ORG = "BDO-Sweden";
     const LS_PAT = "devops_pat";
@@ -733,7 +734,7 @@
     }
 
     function normalizeKey(v) {
-      return String(v || "").trim().toLowerCase();
+      return DevOpsImporterData.normalizeKey(v);
     }
 
     function saveSettings() {
@@ -832,92 +833,15 @@
     }
 
     function detectDelimiter(headerLine) {
-      const commaCount = (headerLine.match(/,/g) || []).length;
-      const semicolonCount = (headerLine.match(/;/g) || []).length;
-      const tabCount = (headerLine.match(/\t/g) || []).length;
-      if (tabCount > commaCount && tabCount > semicolonCount) return "\t";
-      if (semicolonCount > commaCount) return ";";
-      return ",";
+      return DevOpsImporterData.detectDelimiter(headerLine);
     }
 
     function parseCsv(text, delimiter) {
-      const rows = [];
-      let i = 0;
-      let cell = "";
-      let row = [];
-      let inQuotes = false;
-
-      while (i < text.length) {
-        const c = text[i];
-        const next = text[i + 1];
-
-        if (inQuotes) {
-          if (c === '"' && next === '"') {
-            cell += '"';
-            i += 2;
-            continue;
-          }
-          if (c === '"') {
-            inQuotes = false;
-            i += 1;
-            continue;
-          }
-          cell += c;
-          i += 1;
-          continue;
-        }
-
-        if (c === '"') {
-          inQuotes = true;
-          i += 1;
-          continue;
-        }
-
-        if (c === delimiter) {
-          row.push(cell);
-          cell = "";
-          i += 1;
-          continue;
-        }
-
-        if (c === "\n") {
-          row.push(cell);
-          rows.push(row);
-          row = [];
-          cell = "";
-          i += 1;
-          continue;
-        }
-
-        if (c === "\r") {
-          i += 1;
-          continue;
-        }
-
-        cell += c;
-        i += 1;
-      }
-
-      row.push(cell);
-      if (row.length > 1 || row[0] !== "") {
-        rows.push(row);
-      }
-      return rows;
+      return DevOpsImporterData.parseCsv(text, delimiter);
     }
 
     function normalizeRows(matrix) {
-      if (!matrix.length) return { headers: [], rows: [] };
-      const headers = matrix[0].map(v => String(v || "").trim());
-      const width = headers.length;
-      const rows = matrix.slice(1).map((r, index) => {
-        const padded = [...r];
-        while (padded.length < width) padded.push("");
-        if (padded.length > width) padded.length = width;
-        const item = { __index: index, __selected: true };
-        headers.forEach((h, i) => { item[h] = padded[i] || ""; });
-        return item;
-      });
-      return { headers, rows };
+      return DevOpsImporterData.normalizeRows(matrix);
     }
 
     async function parseExcelToMatrix(file) {

@@ -807,25 +807,14 @@
 </div>
 </div>
 
+<script src="scripts/views/processmallar-data.js"></script>
 <script>
   function normalizeToEditableHtml(rawText) {
-    const text = String(rawText || '').trim();
-    if (!text) return '';
-
-    const looksLikeHtml = /<\/?[a-z][\s\S]*>/i.test(text);
-    if (looksLikeHtml) return text;
-
-    return text
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/\n/g, '<br>');
+    return DevOpsProcessmallarData.normalizeToEditableHtml(rawText);
   }
 
   function normalizeEditorHtml(html) {
-    const raw = String(html || '').trim();
-    if (!raw || raw === '<br>' || raw === '<div><br></div>' || raw === '<p><br></p>') return '';
-    return raw;
+    return DevOpsProcessmallarData.normalizeEditorHtml(html);
   }
 
   function initRichTextEditors() {

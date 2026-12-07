@@ -1,3 +1,13 @@
 {
-    "git.ignoreLimitWarning": true
+    "git.ignoreLimitWarning": true,
+    "chat.tools.terminal.autoApprove": {
+        "/^python3 scripts/run_tests\\.py$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^python3 scripts/run_tests\\.py && git diff --check$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
 }
