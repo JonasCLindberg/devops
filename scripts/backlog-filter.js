@@ -55,34 +55,34 @@
     });
   }
 
-  function passesColumnFilters(item, stateLower, colFilters, context) {
+  function passesColumnFilters(item, stateLower, columnFilters, context) {
     const f = item.fields;
     const type = f['System.WorkItemType'];
     const { helpers, priorityField, childTagsByParent } = context;
 
-    if (colFilters.typ && type.toLowerCase() !== colFilters.typ) return false;
-    if (colFilters.status && !stateLower.includes(colFilters.status)) return false;
-    if (colFilters.sprint && !sprintMatches(f['System.IterationPath'], colFilters.sprint)) return false;
-    if (colFilters.valuearea && !containsFilter(f[AFFARSOM_FIELD], colFilters.valuearea)) return false;
+    if (columnFilters.typ && type.toLowerCase() !== columnFilters.typ) return false;
+    if (columnFilters.status && !stateLower.includes(columnFilters.status)) return false;
+    if (columnFilters.sprint && !sprintMatches(f['System.IterationPath'], columnFilters.sprint)) return false;
+    if (columnFilters.valuearea && !containsFilter(f[AFFARSOM_FIELD], columnFilters.valuearea)) return false;
     // Epics have no priority level, so the priority filter never hides them.
-    if (colFilters.priority && type !== 'Epic' && !equalsFilter(f[priorityField], colFilters.priority)) return false;
-    if (colFilters.customtyp && !equalsFilter(f['Custom.Typ'], colFilters.customtyp)) return false;
-    if (colFilters.tshirt && !equalsFilter(f['Custom.Tshirt'], colFilters.tshirt)) return false;
-    if (colFilters.roadmap && !equalsFilter(helpers.normalizeRoadmapValue(f['Custom.Roadmap'], ''), colFilters.roadmap)) return false;
-    if (colFilters.milestone && !containsFilter(f['Custom.Milestone'], colFilters.milestone)) return false;
-    if (colFilters.superepic && !equalsFilter(f['Custom.SuperEpic'], colFilters.superepic)) return false;
-    if (colFilters.maconomy && !containsFilter(f['Custom.Maconomy'], colFilters.maconomy)) return false;
+    if (columnFilters.priority && type !== 'Epic' && !equalsFilter(f[priorityField], columnFilters.priority)) return false;
+    if (columnFilters.customtyp && !equalsFilter(f['Custom.Typ'], columnFilters.customtyp)) return false;
+    if (columnFilters.tshirt && !equalsFilter(f['Custom.Tshirt'], columnFilters.tshirt)) return false;
+    if (columnFilters.roadmap && !equalsFilter(helpers.normalizeRoadmapValue(f['Custom.Roadmap'], ''), columnFilters.roadmap)) return false;
+    if (columnFilters.milestone && !containsFilter(f['Custom.Milestone'], columnFilters.milestone)) return false;
+    if (columnFilters.superepic && !equalsFilter(f['Custom.SuperEpic'], columnFilters.superepic)) return false;
+    if (columnFilters.maconomy && !containsFilter(f['Custom.Maconomy'], columnFilters.maconomy)) return false;
     // Target apps only exist in the Roadmap project; other projects are not filtered.
-    if (colFilters.targetapps && helpers.workItemProject(item, '') === 'Roadmap'
-      && String(f['Custom.Targetapps'] || '').toLowerCase() !== colFilters.targetapps) return false;
-    if (colFilters.tags && type !== 'Epic') {
+    if (columnFilters.targetapps && helpers.workItemProject(item, '') === 'Roadmap'
+      && String(f['Custom.Targetapps'] || '').toLowerCase() !== columnFilters.targetapps) return false;
+    if (columnFilters.tags && type !== 'Epic') {
       // Epics always pass (section headers); Features also pass when a child has the tag.
-      const hasTag = splitTags(f['System.Tags']).includes(colFilters.tags);
-      const childHasTag = type === 'Feature' && !!childTagsByParent.get(item.id)?.has(colFilters.tags);
+      const hasTag = splitTags(f['System.Tags']).includes(columnFilters.tags);
+      const childHasTag = type === 'Feature' && !!childTagsByParent.get(item.id)?.has(columnFilters.tags);
       if (!hasTag && !childHasTag) return false;
     }
-    if (colFilters.app && !containsFilter(helpers.workItemProject(item, ''), colFilters.app)) return false;
-    if (colFilters.title && !containsFilter(f['System.Title'], colFilters.title)) return false;
+    if (columnFilters.app && !containsFilter(helpers.workItemProject(item, ''), columnFilters.app)) return false;
+    if (columnFilters.title && !containsFilter(f['System.Title'], columnFilters.title)) return false;
     return true;
   }
 
@@ -97,19 +97,19 @@
     return map;
   }
 
-  // options: { search, orphanFilter, showCompletedEpics, selectedStatuses (Set), statusFilters,
-  //            colFilters (lower-cased values), priorityField, nowMs }
+  // options: { search, onlyOrphans, showCompletedEpics, selectedStatuses (Set), statusFilters,
+  //            columnFilters (lower-cased values), priorityField, nowMs }
   // helpers: { normalizeRoadmapValue, workItemProject }
   function filterItems(items, options, helpers) {
     const allItems = items || [];
     const search = String(options.search || '').toLowerCase();
-    const colFilters = options.colFilters || {};
+    const columnFilters = options.columnFilters || {};
     const nowMs = options.nowMs ?? Date.now();
     const allItemIds = new Set(allItems.map(i => i.id));
     const context = {
       helpers,
       priorityField: options.priorityField,
-      childTagsByParent: colFilters.tags ? buildChildTagsByParent(allItems) : new Map(),
+      childTagsByParent: columnFilters.tags ? buildChildTagsByParent(allItems) : new Map(),
     };
 
     return allItems.filter(item => {
@@ -119,7 +119,7 @@
       const stateLower = domain.workItemStateLower(item);
 
       // Orphans: non-Epic items without a parent among the loaded items.
-      if (options.orphanFilter) {
+      if (options.onlyOrphans) {
         if (type === 'Epic') return false;
         const parentId = f['System.Parent'];
         if (parentId && allItemIds.has(parentId)) return false;
@@ -129,7 +129,7 @@
       // Completed epics that pass the status filter skip column filters and search.
       if (isCompletedState(stateLower)) return true;
 
-      if (!passesColumnFilters(item, stateLower, colFilters, context)) return false;
+      if (!passesColumnFilters(item, stateLower, columnFilters, context)) return false;
 
       if (!search) return true;
       return String(f['System.Title'] || '').toLowerCase().includes(search) || String(item.id).includes(search);

@@ -16,8 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS_PATH = "/scripts/test_harness.html"
 MASTER_PATH = ROOT / "bdo-devops-gui.html"
-MASTER_MAX_BYTES = 573_000
-MASTER_MAX_LINES = 14_300
+MASTER_MAX_BYTES = 525_000
+MASTER_MAX_LINES = 13_500
 CHROME_CANDIDATES = (
     os.environ.get("CHROME_BIN"),
     shutil.which("google-chrome"),
@@ -80,12 +80,17 @@ def check_master_size() -> bool:
     return True
 
 
-FUNCTION_DEF = re.compile(r"^(?:async )?function (\w+)\(", re.M)
+# Top-level declarations in the inline script: functions and global let/const/var.
+GLOBAL_DEF = re.compile(r"^(?:(?:async )?function (\w+)\(|(?:let|const|var) (\w+)\b)", re.M)
+
+
+def global_names(text: str) -> set[str]:
+    return {a or b for a, b in GLOBAL_DEF.findall(text)}
 
 
 def check_removed_functions() -> bool:
-    """Fails when a top-level function that exists in the last commit's bdo-devops-gui.html was
-    removed but its name is still used (called, or passed as a reference) in the HTML or scripts."""
+    """Fails when a top-level function or global variable that exists in the last commit's
+    bdo-devops-gui.html was removed (or renamed) but its name is still used in the HTML or scripts."""
     try:
         committed = subprocess.run(
             ["git", "show", "HEAD:bdo-devops-gui.html"],
@@ -96,7 +101,7 @@ def check_removed_functions() -> bool:
         return True
 
     current = MASTER_PATH.read_text(encoding="utf-8")
-    removed = sorted(set(FUNCTION_DEF.findall(committed)) - set(FUNCTION_DEF.findall(current)))
+    removed = sorted(global_names(committed) - global_names(current))
     if not removed:
         return True
 
@@ -106,13 +111,14 @@ def check_removed_functions() -> bool:
 
     dangling = {}
     for name in removed:
-        # A bare use: not a member access (obj.name), not part of a longer identifier.
-        pattern = re.compile(r"(?<![\w$.])" + re.escape(name) + r"(?![\w$])")
+        # A bare use: not part of a longer identifier and not a member access (obj.name);
+        # a spread ("...name") is a bare use.
+        pattern = re.compile(r"(?<![\w$])(?<![^.]\.)" + re.escape(name) + r"(?![\w$])")
         hits = [f"{file}:{text.count(chr(10), 0, m.start()) + 1}" for file, text in sources.items() for m in pattern.finditer(text)]
         if hits:
             dangling[name] = hits
     if dangling:
-        print("Functions removed since the last commit are still referenced:", file=sys.stderr)
+        print("Globals removed since the last commit are still referenced:", file=sys.stderr)
         for name, hits in dangling.items():
             print(f"  {name}: {', '.join(hits[:5])}{' ...' if len(hits) > 5 else ''}", file=sys.stderr)
         return False
@@ -204,6 +210,8 @@ def main() -> int:
     print("Processmallar data tests: passed ({passed})".format(**report["processmallarData"]))
     print("Sprint Goals view tests: passed ({passed})".format(**report["sprintGoalsView"]))
     print("Prioritering view tests: passed ({passed})".format(**report["prioriteringView"]))
+    print("Prioritering state tests: passed ({passed})".format(**report["prioriteringState"]))
+    print("Prioritering tab tests: passed ({passed})".format(**report["prioriteringTab"]))
     print("Prioritering data tests: passed ({passed})".format(**report["prioriteringData"]))
     print("Audit view tests: passed ({passed})".format(**report["auditView"]))
     print("Dashboard view tests: passed ({passed})".format(**report["dashboardView"]))
@@ -211,6 +219,7 @@ def main() -> int:
     print("Kalkyl view tests: passed ({passed})".format(**report["kalkylView"]))
     print("Roadmap card tests: passed ({passed})".format(**report["roadmapCards"]))
     print("Kanban card tests: passed ({passed})".format(**report["kanbanCard"]))
+    print("Kanban board view tests: passed ({passed})".format(**report["kanbanBoardView"]))
     print("Kostnad mapping row tests: passed ({passed})".format(**report["kostnadRows"]))
     print("Kostnad mapping view tests: passed ({passed})".format(**report["kostnadView"]))
     print("Kostnad report tests: passed ({passed})".format(**report["kostnadReport"]))
@@ -255,9 +264,15 @@ def main() -> int:
     print("Kanban sprint data tests: passed ({passed})".format(**report["kanbanSprintData"]))
     print("Kanban ordering tests: passed ({passed})".format(**report["kanbanOrdering"]))
     print("Backlog data tests: passed ({passed})".format(**report["backlogData"]))
+    print("Backlog state tests: passed ({passed})".format(**report["backlogState"]))
+    print("Items postprocess tests: passed ({passed})".format(**report["itemsPostprocess"]))
+    print("Items API fetch tests: passed ({passed})".format(**report["itemsApiFetch"]))
+    print("Backlog table view tests: passed ({passed})".format(**report["backlogTableView"]))
+    print("Timeline state tests: passed ({passed})".format(**report["timelineState"]))
     print("Backlog table row tests: passed ({passed})".format(**report["backlogTableRows"]))
     print("Timeline view tests: passed ({passed})".format(**report["timelineView"]))
     print("Sprint Goals data tests: passed ({passed})".format(**report["sprintGoalsData"]))
+    print("Sprint state tests: passed ({passed})".format(**report["sprintState"]))
     print("Estimation data tests: passed ({passed})".format(**report["estimationData"]))
     print("Estimation view tests: passed ({passed})".format(**report["estimationView"]))
     print("Analysis view tests: passed ({passed})".format(**report["analysisView"]))
@@ -285,6 +300,7 @@ def main() -> int:
     print("Backlog rows tests: passed ({passed})".format(**report["backlogRows"]))
     print("Work item modal tests: passed ({passed})".format(**report["workItemModal"]))
     print("Work item create tests: passed ({passed})".format(**report["workItemCreate"]))
+    print("Kanban state tests: passed ({passed})".format(**report["kanbanState"]))
     print("Reference integrity: {memberChecks} module members and {handlerChecks} inline handlers checked".format(**report["referenceIntegrity"]))
     return 0
 

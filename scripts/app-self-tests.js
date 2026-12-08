@@ -127,12 +127,12 @@ async function runStep7UiSmokeTests() {
   const saved = {
     allItems,
     activeTab,
-    sprintFocusPath,
-    sprintDragItemId,
-    sprintLinkDragTicketId,
-    sprintLinkedTicketIds,
-    sprintLinkRelationLoadedIds,
-    sprintTicketGoalLinkMap,
+    focusPath: sprintState.focusPath,
+    dragItemId: sprintState.dragItemId,
+    linkDragTicketId: sprintState.linkDragTicketId,
+    linkedTicketIds: sprintState.linkedTicketIds,
+    linkRelationLoadedIds: sprintState.linkRelationLoadedIds,
+    ticketGoalLinkMap: sprintState.ticketGoalLinkMap,
     saveField,
     witPatch,
     sprintFetchWorkItemWithRelations,
@@ -182,9 +182,9 @@ async function runStep7UiSmokeTests() {
       { id: 7001, fields: { 'System.WorkItemType': 'Feature', 'System.TeamProject': 'Roadmap' }, relations: [] },
       { id: 7002, fields: { 'System.WorkItemType': 'Sprint Goal', 'System.TeamProject': 'Roadmap' }, relations: [] },
     ];
-    sprintLinkedTicketIds = new Set();
-    sprintLinkRelationLoadedIds = new Set();
-    sprintTicketGoalLinkMap = new Map();
+    sprintState.linkedTicketIds = new Set();
+    sprintState.linkRelationLoadedIds = new Set();
+    sprintState.ticketGoalLinkMap = new Map();
     let linkPatchCalls = 0;
     witPatch = async () => {
       linkPatchCalls += 1;
@@ -194,12 +194,12 @@ async function runStep7UiSmokeTests() {
       relations: [{ rel: 'System.LinkTypes.Related', url: `https://dev.azure.com/${ORG}/_apis/wit/workItems/7002` }],
     });
     activeTab = 'sprint';
-    sprintFocusPath = 'Roadmap\\Sprint 24';
+    sprintState.focusPath = 'Roadmap\\Sprint 24';
 
     await sprintLinkTicketToGoal(7001, 7002);
     assertEqual('existing link avoids patch', linkPatchCalls, 0);
-    assert('existing link marks linked ticket', sprintLinkedTicketIds.has(7001));
-    assert('existing link map contains goal', sprintTicketGoalLinkMap.get(7001)?.has(7002) === true);
+    assert('existing link marks linked ticket', sprintState.linkedTicketIds.has(7001));
+    assert('existing link map contains goal', sprintState.ticketGoalLinkMap.get(7001)?.has(7002) === true);
 
     // 3b) Sprint link smoke (relink replaces previous sprint-goal relation)
     allItems = [
@@ -207,9 +207,9 @@ async function runStep7UiSmokeTests() {
       { id: 7102, fields: { 'System.WorkItemType': 'Sprint Goal', 'System.TeamProject': 'Roadmap' }, relations: [] },
       { id: 7103, fields: { 'System.WorkItemType': 'Sprint Goal', 'System.TeamProject': 'Roadmap' }, relations: [] },
     ];
-    sprintLinkedTicketIds = new Set();
-    sprintLinkRelationLoadedIds = new Set();
-    sprintTicketGoalLinkMap = new Map();
+    sprintState.linkedTicketIds = new Set();
+    sprintState.linkRelationLoadedIds = new Set();
+    sprintState.ticketGoalLinkMap = new Map();
     let relinkPatchBody = null;
     let toastMessage = '';
     let relinkSaved = false;
@@ -227,7 +227,7 @@ async function runStep7UiSmokeTests() {
     assertEqual('relink patch item id', relinkPatchBody?.itemId, 7101);
     assert('relink removes old sprint-goal relation', relinkPatchBody?.ops?.some(op => op.op === 'remove' && op.path === '/relations/0'));
     assert('relink adds new sprint-goal relation', relinkPatchBody?.ops?.some(op => op.op === 'add' && String(op.value?.url || '').endsWith('/workItems/7103')));
-    assert('relink map contains only new goal', sprintTicketGoalLinkMap.get(7101)?.size === 1 && sprintTicketGoalLinkMap.get(7101)?.has(7103) === true);
+    assert('relink map contains only new goal', sprintState.ticketGoalLinkMap.get(7101)?.size === 1 && sprintState.ticketGoalLinkMap.get(7101)?.has(7103) === true);
     assertEqual('relink toast', toastMessage, 'Ticket flyttad till nytt sprintmål');
 
     // 4) Primary list render routing smoke
@@ -297,12 +297,12 @@ async function runStep7UiSmokeTests() {
   } finally {
     allItems = saved.allItems;
     activeTab = saved.activeTab;
-    sprintFocusPath = saved.sprintFocusPath;
-    sprintDragItemId = saved.sprintDragItemId;
-    sprintLinkDragTicketId = saved.sprintLinkDragTicketId;
-    sprintLinkedTicketIds = saved.sprintLinkedTicketIds;
-    sprintLinkRelationLoadedIds = saved.sprintLinkRelationLoadedIds;
-    sprintTicketGoalLinkMap = saved.sprintTicketGoalLinkMap;
+    sprintState.focusPath = saved.focusPath;
+    sprintState.dragItemId = saved.dragItemId;
+    sprintState.linkDragTicketId = saved.linkDragTicketId;
+    sprintState.linkedTicketIds = saved.linkedTicketIds;
+    sprintState.linkRelationLoadedIds = saved.linkRelationLoadedIds;
+    sprintState.ticketGoalLinkMap = saved.ticketGoalLinkMap;
     saveField = saved.saveField;
     witPatch = saved.witPatch;
     sprintFetchWorkItemWithRelations = saved.sprintFetchWorkItemWithRelations;

@@ -12,7 +12,7 @@
     const focusBtnClass = (isCurrentFocus || canRestoreCurrentSprints) ? ' active text-accent-sm' : '';
     return `<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;flex-wrap:wrap;">
       <span style="font-size:0.71rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.06em;">Team</span>
-      <select class="col-filter sprint-team-filter" onchange="sprintTeamFilter=this.value;renderSprintGoals()">
+      <select class="col-filter sprint-team-filter" onchange="setSprintTeamFilter(this.value)">
         <option value="">Alla team</option>
         ${teams.map(t => `<option value="${escHtml(t)}" ${selectedTeam===t?'selected':''}>${escHtml(t)}</option>`).join('')}
       </select>

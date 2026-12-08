@@ -37,7 +37,7 @@
       ['timesave', 'Tidsbesparing'],
     ];
     return `<div class="prio-model-group"><span class="prio-model-label">Prioriteringsmodell</span>${models.map(([key, label]) =>
-      `<button class="group-btn${selectedModel === key ? ' active' : ''}" onclick="prioModel='${key}';renderPrioritering()">${label}</button>`
+      `<button class="group-btn${selectedModel === key ? ' active' : ''}" onclick="setPrioriteringModel('${key}')">${label}</button>`
     ).join('')}</div>`;
   }
 
@@ -48,7 +48,7 @@
         && (item.fields['System.TeamProject'] || item.fields['System.AreaPath'] || '').split('\\')[0] === 'Roadmap')
       .flatMap(item => (item.fields['Custom.Targetapps'] || '').split(',').map(value => value.trim()))
       .filter(Boolean))].sort();
-    return `<div class="prio-filter-row"><select class="prio-select prio-targetapps-select" onchange="prioTargetappsFilter=this.value.toLowerCase();renderPrioritering()">
+    return `<div class="prio-filter-row"><select class="prio-select prio-targetapps-select" onchange="setPrioriteringTargetappsFilter(this.value)">
       <option value="" ${!selectedFilter ? 'selected' : ''}>Target Apps: Alla</option>
       ${options.map(value => `<option value="${value.toLowerCase()}" ${selectedFilter === value.toLowerCase() ? 'selected' : ''}>${value}</option>`).join('')}
     </select></div>`;
@@ -253,5 +253,143 @@
     return `<span style="min-width:48px;text-align:center;flex-shrink:0;">WSJF</span><span style="width:${barWidth}px;flex-shrink:0;text-align:center;border-left:1px solid var(--border);">Business Value</span><span style="width:${barWidth}px;flex-shrink:0;text-align:center;border-left:1px solid var(--border);">Time Criticality</span><span style="width:${barWidth}px;flex-shrink:0;text-align:center;border-left:1px solid var(--border);">Risk Reduction</span><span style="width:${effortWidth}px;flex-shrink:0;text-align:center;border-left:1px solid var(--border);">Effort</span>`;
   }
 
-  global.DevOpsPrioriteringView = Object.freeze({ renderShell, renderRows, renderModelButtons, renderTargetAppsFilter, renderModelHeader, renderColumnHeader });
+  function renderTab(state, options, helpers) {
+    const {
+      wrap,
+      allItems,
+      showCompletedEpics,
+      excludedStates,
+      roadmapSelected,
+      globalEditMode,
+      priorityField,
+      timeSaveIntField,
+      timeSaveTextField,
+      riskToNumber,
+    } = options;
+    const {
+      dataModule,
+      isWorkItemType,
+      epicType,
+      getFeatureItems,
+      getStoryItems,
+      getStateLower,
+      getWorkItemProject,
+      buildGroupedRows,
+      groupingToolbarHtml,
+      tshirtSettingsData,
+      loadTshirt2Data,
+      loadQaPadding,
+      expandedEpicIds,
+      hierarchyListWidth,
+      hierarchyListActionsHtml,
+      hierarchyListMainHeaderHtml,
+      hierarchyGroupRowLeadHtml,
+      hierarchyListCellHtml,
+      hierarchyRowHasChildren,
+      calcWsjf,
+      tshirtClass,
+      priorityBadgeClass,
+      escHtml,
+    } = helpers;
+    const listWidth = hierarchyListWidth;
+    const priorityModel = dataModule.buildModel(allItems, {
+      showCompletedEpics,
+      excludedStates,
+      nowMs: Date.now(),
+      typFilter: state.typFilter,
+      superFilter: state.superFilter,
+      targetAppsFilter: state.targetappsFilter,
+      roadmapSelected,
+      groupMode: state.groupMode,
+    }, {
+      getEpicItems: items => items.filter(item => isWorkItemType(item, epicType)),
+      getFeatureItems,
+      getStoryItems,
+      getStateLower,
+      getWorkItemProject,
+      buildGroupedRows,
+    });
+    const { features, stories, filtered, rows, typValues, superValues } = priorityModel;
+    const modelButtons = renderModelButtons(state.model);
+    const groupingToolbar = groupingToolbarHtml({
+      groupMode: state.groupMode,
+      modeVarName: 'prioState.groupMode',
+      renderFnName: 'renderPrioritering',
+      className: 'prio-toolbar',
+      extraHtml: modelButtons,
+    });
+    const filterRow = renderTargetAppsFilter(allItems, roadmapSelected, state.targetappsFilter);
+    const rowHeight = 38;
+    const groupHeight = 30;
+    const fteLookup = tshirtSettingsData.fteLookup(loadTshirt2Data());
+    const qaMultiplier = tshirtSettingsData.qaMultiplier(loadQaPadding());
+    const getEffortForItem = item => {
+      const tshirtFte = tshirtSettingsData.tshirtManMonths(item, fteLookup);
+      if (tshirtFte != null) return +(tshirtFte * qaMultiplier).toFixed(1);
+      const effort = helpers.workItemEffort(item);
+      return effort != null ? +Number(effort).toFixed(1) : null;
+    };
+    const barWidth = 130;
+    const effortWidth = 56;
+    const allExpanded = filtered.length > 0 && filtered.every(epic => expandedEpicIds.has(epic.id));
+    const listActions = hierarchyListActionsHtml({ allExpanded });
+    const listHeaderHtml = hierarchyListMainHeaderHtml({
+      listActions,
+      label: 'Epic',
+      labelStyle: "flex:1;font-family:'IBM Plex Mono',monospace;font-size:0.6rem;text-transform:uppercase;color:var(--muted);",
+      extraHtml:
+        `<span style="width:38px;flex-shrink:0;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);">T-shirt</span>` +
+        `<span style="width:90px;flex-shrink:0;padding-left:8px;">` +
+          `<select class="col-filter inline-muted-select" onchange="setPrioriteringTypFilter(this.value)">` +
+            `<option value="">Typ: Alla</option>` +
+            typValues.map(value => `<option value="${value.toLowerCase()}" ${state.typFilter === value.toLowerCase() ? 'selected' : ''}>${value}</option>`).join('') +
+          `</select>` +
+        `</span>` +
+        `<span style="width:120px;flex-shrink:0;padding-left:8px;">` +
+          `<select class="col-filter inline-muted-select" onchange="setPrioriteringSuperFilter(this.value)">` +
+            `<option value="">Super Epic: Alla</option>` +
+            superValues.map(value => `<option value="${value.toLowerCase()}" ${state.superFilter === value.toLowerCase() ? 'selected' : ''}>${value}</option>`).join('') +
+          `</select>` +
+        `</span>`,
+    });
+    const modelHeaderHtml = renderModelHeader(state.model);
+    const columnHeaderHtml = renderColumnHeader(state.model, { barWidth, effortWidth });
+    const rowsHtml = renderRows(rows, {
+      model: state.model,
+      listWidth,
+      rowHeight,
+      groupHeight,
+      barWidth,
+      effortWidth,
+      globalEditMode,
+      priorityField,
+      timeSaveIntField,
+      timeSaveTextField,
+      riskToNumber,
+      features,
+      stories,
+    }, {
+      groupRowLeadHtml: hierarchyGroupRowLeadHtml,
+      listCellHtml: hierarchyListCellHtml,
+      rowHasChildren: hierarchyRowHasChildren,
+      getEffortForItem,
+      calcWsjf,
+      tshirtClass,
+      priorityBadgeClass,
+      escHtml,
+    });
+
+    wrap.innerHTML = renderShell({
+      groupingToolbar,
+      filterRow,
+      listWidth,
+      headerHeight: 40,
+      listHeaderHtml,
+      modelHeaderHtml,
+      columnHeaderHtml,
+      rowsHtml,
+    });
+  }
+
+  global.DevOpsPrioriteringView = Object.freeze({ renderShell, renderRows, renderModelButtons, renderTargetAppsFilter, renderModelHeader, renderColumnHeader, renderTab });
 })(window);

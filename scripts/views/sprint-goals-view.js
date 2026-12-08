@@ -82,6 +82,183 @@
     </div>`;
   }
 
+  function buildFocusPanelHtml(items, columnModel, cardsByPath, state, helpers) {
+    const {
+      hasFocusMode,
+      displayColumnKeys,
+      columnKeys,
+      sprintPhaseByColumnKey,
+    } = columnModel;
+    if (!hasFocusMode) return '';
+
+    let epics = helpers.getEpicItems(items);
+    const features = helpers.getFeatureItems(items)
+      .filter(item => !helpers.excludedStates.some(excluded => helpers.workItemStateLower(item).includes(excluded)));
+    epics = epics.filter(item => !helpers.excludedStates.some(excluded => helpers.workItemStateLower(item).includes(excluded)));
+    const storyItems = helpers.getStoryItems(items)
+      .filter(item => !helpers.excludedStates.some(excluded => helpers.workItemStateLower(item).includes(excluded)));
+
+    const focusIterationContext = helpers.buildFocusIterationContext({
+      focusPath: state.focusPath,
+      focusPhase: state.focusPhase,
+      displayColumnKeys,
+      columnKeys,
+      sprintPhaseByColumnKey,
+    }, {
+      getMeta: helpers.sprintColumnMetaForPath,
+      isBacklogPathKey: helpers.sprintIsBacklogPathKey,
+      getProject: helpers.workItemProject,
+      sprintPathIdentity: helpers.sprintPathIdentity,
+    });
+    const { focusIterPathForItem, focusIterIdentityForItem } = focusIterationContext;
+
+    const focusHierarchyModel = helpers.buildFocusHierarchyRows(epics, features, storyItems, state.focusListGroupMode, {
+      workItemProject: helpers.workItemProject,
+      roadmapValue: helpers.roadmapValue,
+      getMaconomyName: helpers.getMaconomyName,
+      getParentId: helpers.workItemParentId,
+      buildGroupedHierarchyRows: helpers.buildGroupedHierarchyRows,
+      isFeatureExpanded: helpers.isFeatureExpanded,
+    });
+    const rows = focusHierarchyModel.rows;
+    const visibleTicketIds = rows.map(row => Number(row.item?.id)).filter(Boolean);
+    if (visibleTicketIds.length) {
+      helpers.sprintLoadGoalLinkMarkers(visibleTicketIds)
+        .then(changed => {
+          if (changed && helpers.isSprintTabActive()) helpers.scheduleSprintRender();
+        })
+        .catch(() => {});
+    }
+
+    const rowsToRender = state.focusListOnlyCurrent
+      ? rows.filter(row => {
+          const item = row.item;
+          if (!item) return false;
+          const currentIterPath = String(item.fields['System.IterationPath'] || '').replace(/\//g, '\\').trim();
+          const currentIterIdentity = currentIterPath ? helpers.sprintPathIdentity(currentIterPath) : '';
+          const targetFocusIdentity = focusIterIdentityForItem(item);
+          return currentIterIdentity && targetFocusIdentity && currentIterIdentity === targetFocusIdentity;
+        })
+      : rows;
+
+    const renderRow = row => renderFocusRow(row, {
+      focusIterPathForItem,
+      focusIterIdentityForItem,
+      sprintPathIdentity: helpers.sprintPathIdentity,
+      linkedTicketIds: state.linkedTicketIds,
+      rowHasChildren: (item, type) => helpers.hierarchyRowHasChildren(item, type, features, storyItems),
+      renderHierarchyCell: helpers.hierarchyListCellHtml,
+      escHtml: helpers.escHtml,
+    });
+
+    let groupedSections = [];
+    let unlinkedRows = [];
+    if (state.focusGroupByGoal) {
+      const focusedGoalCards = (cardsByPath[state.focusPath] || []).filter(helpers.sprintGoalType).sort(helpers.sprintSortByRank);
+      const focusGroupModel = helpers.sprintGoalsData.buildGoalLinkedRows(
+        rowsToRender,
+        focusedGoalCards,
+        features,
+        storyItems,
+        state.ticketGoalLinkMap,
+        helpers.workItemParentId,
+      );
+      groupedSections = focusGroupModel.groupedSections;
+      unlinkedRows = focusGroupModel.unlinkedRows;
+    }
+    const rowsHtml = renderFocusRows(rowsToRender, state.focusGroupByGoal, groupedSections, unlinkedRows, renderRow, helpers.escHtml);
+    const allExpanded = epics.length > 0 && features.length > 0
+      ? epics.every(item => helpers.expandedEpicIds.has(item.id)) && features.every(item => helpers.expandedFeatureIds.has(item.id))
+      : (epics.length > 0 ? epics.every(item => helpers.expandedEpicIds.has(item.id)) : features.every(item => helpers.expandedFeatureIds.has(item.id)));
+
+    return renderFocusPanel({
+      rowsHtml,
+      allExpanded,
+      groupByGoal: state.focusGroupByGoal,
+      onlyCurrent: state.focusListOnlyCurrent,
+      groupMode: state.focusListGroupMode,
+    });
+  }
+
+  function renderBoardHtml(state, options, helpers) {
+    const { items, teams, goalCount, columnModel, cardsByPath } = options;
+    const {
+      sprintGoalsData,
+      sprintColumnMetaForPath,
+      sprintFormatDate,
+      sprintStateIterationsCatalog,
+      workItemProject,
+      sprintIsIterationLikePath,
+      sprintIsBacklogPathKey,
+      sprintPathIdentity,
+      sprintBacklogPathKey,
+      sprintSortByRank,
+      sprintGoalIsDone,
+      sprintGoalLinkedTicketItems,
+      hierarchyListCellHtml,
+      sprintBacklogProjectFromKey,
+      escHtml,
+      sprintBuildCreateSprintCardHtml,
+      sprintBuildCreateSprintButtonsHtml,
+      focusPanelHelpers,
+      sprintBuildContentHtml,
+      sprintBuildToolbarHtml,
+    } = helpers;
+    const {
+      aliasesByColumnKey,
+      sprintPhaseByColumnKey,
+      columnKeys,
+      hasFocusMode,
+      displayColumnKeys,
+    } = columnModel;
+    const columnDateText = pathKey => sprintGoalsData.formatColumnDateText(pathKey, aliasesByColumnKey, {
+      getMeta: sprintColumnMetaForPath,
+      formatDate: sprintFormatDate,
+      iterationCatalog: sprintStateIterationsCatalog,
+    });
+    const columnHtmlEntries = renderColumnEntries(displayColumnKeys, {
+      sprintPhaseByPath: sprintPhaseByColumnKey,
+      inlineCreatePath: state.inlineCreatePath,
+      focusPath: state.focusPath,
+      focusPhase: state.focusPhase,
+      hasFocusMode,
+      showGoalTicketGroups: state.showGoalTicketGroups,
+      inlineEditItemId: state.inlineEditItemId,
+      cardsByPath,
+    }, {
+      columnMetaForPath: sprintColumnMetaForPath,
+      columnDateText,
+      isBacklogPathKey: sprintIsBacklogPathKey,
+      isGoalDone: sprintGoalIsDone,
+      getLinkedTickets: sprintGoalLinkedTicketItems,
+      renderHierarchyCell: hierarchyListCellHtml,
+      backlogProjectFromKey: sprintBacklogProjectFromKey,
+      escHtml,
+    });
+    const allColumnsHtml = renderColumns(columnHtmlEntries, {
+      focusPath: state.focusPath,
+      focusPhase: state.focusPhase,
+      hasFocusMode,
+      displayColumnKeys,
+    }, {
+      isBacklogPathKey: sprintIsBacklogPathKey,
+      buildCreateSprintCardHtml: sprintBuildCreateSprintCardHtml,
+      buildCreateSprintButtonsHtml: sprintBuildCreateSprintButtonsHtml,
+      escHtml,
+    });
+    const leftPanelHtml = buildFocusPanelHtml(items, columnModel, cardsByPath, state, focusPanelHelpers);
+    const contentHtml = sprintBuildContentHtml(hasFocusMode, leftPanelHtml, allColumnsHtml);
+    const currentSprintFocusPath = state.focusPhase === 'Nu' && state.focusPath
+      ? state.focusPath
+      : (columnKeys.find(key => (sprintPhaseByColumnKey.get(key) || '') === 'Nu') || '');
+    const toolbarHtml = sprintBuildToolbarHtml(teams, goalCount, hasFocusMode, currentSprintFocusPath);
+
+    return `<div style="display:flex;flex-direction:column;height:100%;overflow:hidden;">
+      ${toolbarHtml}
+      ${contentHtml}
+    </div>`;
+  }
+
   function renderColumnEntries(displayColumnKeys, options, helpers) {
     const {
       sprintPhaseByPath,
@@ -195,9 +372,9 @@
   }
 
   function renderColumns(columnEntries, options, helpers) {
-    const { sprintFocusPath, sprintFocusPhase, hasFocusMode, displayColumnKeys } = options;
+    const { focusPath, focusPhase, hasFocusMode, displayColumnKeys } = options;
     const { isBacklogPathKey, buildCreateSprintCardHtml, buildCreateSprintButtonsHtml, escHtml } = helpers;
-    const columnsHtml = (sprintFocusPath && !sprintFocusPhase)
+    const columnsHtml = (focusPath && !focusPhase)
       ? columnEntries.map(column => column.html).join('')
       : (() => {
           const byProject = new Map();
@@ -264,5 +441,5 @@
       : '');
   }
 
-  global.DevOpsSprintGoalsView = Object.freeze({ renderFocusRow, renderFocusSections, renderFocusRows, renderFocusPanel, renderColumnEntries, renderColumns });
+  global.DevOpsSprintGoalsView = Object.freeze({ renderFocusRow, renderFocusSections, renderFocusRows, renderFocusPanel, buildFocusPanelHtml, renderBoardHtml, renderColumnEntries, renderColumns });
 })(window);

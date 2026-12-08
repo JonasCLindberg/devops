@@ -19,6 +19,291 @@
     }).join('');
   }
 
+  function buildVisibleRows(epics, features, stories, options, helpers) {
+    const { roadmapFilter, targetAppsFilter, roadmapSelected, groupMode } = options;
+    const matchesRoadmap = item => {
+      const roadmap = helpers.roadmapValue(item, '');
+      return roadmap ? roadmapFilter.has(roadmap) : roadmapFilter.has('__MISSING__');
+    };
+    const visibleEpics = (epics || []).filter(epic => {
+      if (!matchesRoadmap(epic)) return false;
+      if (targetAppsFilter && roadmapSelected && helpers.workItemProject(epic, '') === 'Roadmap') {
+        const targetApps = String(epic.fields['Custom.Targetapps'] || '').toLowerCase();
+        if (!targetApps.split(',').map(value => value.trim()).includes(targetAppsFilter)) return false;
+      }
+      return true;
+    });
+    const rawRows = helpers.buildGroupedRows(visibleEpics, features, stories, { groupMode, includeStories: true });
+    const rows = [];
+    let pendingGroupRow = null;
+    rawRows.forEach(row => {
+      if (row.type === 'group') {
+        pendingGroupRow = row;
+        return;
+      }
+      if (row.type !== 'epic' && !matchesRoadmap(row.item)) return;
+      if (pendingGroupRow) {
+        rows.push(pendingGroupRow);
+        pendingGroupRow = null;
+      }
+      rows.push(row);
+    });
+    return { visibleEpics, rows };
+  }
+
+  function renderShell(options) {
+    const {
+      groupingToolbar,
+      showTargetAppsFilter,
+      targetAppsOptionsHtml,
+      listWidth,
+      headerHeight,
+      listHeaderHtml,
+      listRowsHtml,
+      totalWidth,
+      monthHeaders,
+      gridLines,
+      todayLine,
+      chartRowsHtml,
+      globalEditMode,
+      dateColumnWidth,
+      startHtml,
+      targetHtml,
+    } = options;
+    return `<div class="tl-wrap">
+      ${groupingToolbar}
+      ${showTargetAppsFilter ? `
+      <div class="timeline-filter-row">
+        <select class="col-filter timeline-targetapps-select" onchange="setTimelineTargetappsFilter(this.value)">
+          <option value="">Target Apps: Alla</option>
+          ${targetAppsOptionsHtml}
+        </select>
+      </div>` : ''}
+      <div class="tl-body">
+        <div style="flex-shrink:0;width:${listWidth}px;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;">
+          <div style="height:${headerHeight}px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);display:flex;align-items:center;padding:0 12px;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);">
+            ${listHeaderHtml}
+          </div>
+          ${listRowsHtml}
+        </div>
+        <div style="flex:1;overflow-x:auto;display:flex;flex-direction:column;">
+          <div style="height:${headerHeight}px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);display:flex;width:${totalWidth}px;">${monthHeaders}</div>
+          <div id="tl-chart-rows" style="position:relative;width:${totalWidth}px;">${gridLines}${todayLine}${chartRowsHtml}</div>
+        </div>
+        ${globalEditMode ? `
+        <div style="flex-shrink:0;width:${dateColumnWidth}px;border-left:2px solid var(--border);display:flex;flex-direction:column;">
+          <div style="height:${headerHeight}px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);">Start</div>
+          ${startHtml}
+        </div>
+        <div style="flex-shrink:0;width:${dateColumnWidth}px;border-left:1px solid var(--border);display:flex;flex-direction:column;">
+          <div style="height:${headerHeight}px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);">Target</div>
+          ${targetHtml}
+        </div>` : ''}
+      </div>
+    </div>`;
+  }
+
+  function renderRowsModel(epics, rows, options, helpers) {
+    const {
+      startField,
+      targetField,
+      today,
+      monthColumnWidth,
+      listWidth,
+      rowHeight,
+      groupHeight,
+      globalEditMode,
+      priorityField,
+      timeSaveField,
+    } = options;
+    const {
+      formatDate,
+      barColor,
+      renderGroupLead,
+      rowHasChildren,
+      renderHierarchyCell,
+      getEffortForItem,
+      calcWsjf,
+      moscowColors,
+    } = helpers;
+    const dateScale = buildDateScale(epics, startField, targetField, today, monthColumnWidth);
+    const { columnWidth, totalWidth, dateToX, months } = dateScale;
+    const dateAxis = renderDateAxis(months, today, columnWidth, totalWidth, dateToX);
+    const borderBottom = 'border-bottom:1px solid rgba(125,133,144,.08);';
+    const groupBorder = 'border-bottom:1px solid var(--border);';
+    const labelHtml = renderLabelRows(rows, {
+      listWidth,
+      rowHeight,
+      groupHeight,
+      borderBottom,
+      groupBorder,
+      features: options.features,
+      stories: options.stories,
+    }, { renderGroupLead, rowHasChildren, renderHierarchyCell });
+    const dateCellOptions = { rowHeight, groupHeight, globalEditMode, borderBottom, groupBorder };
+    const startHtml = renderDateCells(rows, startField, dateCellOptions, { formatDate });
+    const targetHtml = renderDateCells(rows, targetField, dateCellOptions, { formatDate });
+    const chartRowsHtml = renderChartRows(rows, {
+      startField,
+      targetField,
+      rowHeight,
+      groupHeight,
+      globalEditMode,
+      today,
+    }, { dateToX, barColor, formatDate });
+    const listRowsHtml = renderListRows(rows, {
+      listWidth,
+      scoreWidth: 52,
+      rowHeight,
+      groupHeight,
+      borderBottom,
+      groupBorder,
+      priorityField,
+      timeSaveField,
+    }, {
+      renderGroupLead,
+      renderHierarchyCell,
+      rowHasChildren,
+      features: options.features,
+      stories: options.stories,
+      getEffortForItem,
+      calcWsjf,
+      moscowColors,
+    });
+    return { dateScale, dateAxis, labelHtml, startHtml, targetHtml, chartRowsHtml, listRowsHtml, scoreWidth: 52 };
+  }
+
+  function renderTab(options, helpers) {
+    const {
+      allItems,
+      epics,
+      visibleEpics,
+      features,
+      stories,
+      rows,
+      state,
+      expandedEpicIds,
+      today,
+      globalEditMode,
+      priorityField,
+      timeSaveField,
+      monthColumnMin,
+      monthColumnMax,
+      monthColumnStep,
+      monthColumnBase,
+      listWidth,
+      rowHeight,
+      groupHeight,
+      headerHeight,
+      dateColumnWidth,
+      showTargetAppsFilter,
+    } = options;
+    const {
+      formatDate,
+      roadmapValue,
+      getEffortForItem,
+      renderGroupLead,
+      rowHasChildren,
+      renderHierarchyCell,
+      calcWsjf,
+      standardHierarchyListActionsHtml,
+      standardHierarchyListMainHeaderHtml,
+      standardHierarchyGroupingToolbarHtml,
+      escHtml,
+    } = helpers;
+    const startField = 'Microsoft.VSTS.Scheduling.StartDate';
+    const targetField = 'Microsoft.VSTS.Scheduling.TargetDate';
+    const scoreWidth = 52;
+    const legendItems = [
+      { key: 'Now', label: 'Now', color: '#6bdb78' },
+      { key: 'Next', label: 'Next', color: '#79c0ff' },
+      { key: 'Later', label: 'Later', color: '#ff8a80' },
+      { key: 'Finishing', label: 'Finishing', color: '#f0c040' },
+      { key: 'Continous', label: 'Continous', color: '#d2a8ff' },
+      { key: 'Completed', label: 'Completed', color: '#b0bcc8' },
+      { key: '__MISSING__', label: 'Saknar roadmap', color: '#000000' },
+    ];
+    const roadmapColors = { Now: '#6bdb78', Next: '#79c0ff', Later: '#ff8a80', Finishing: '#f0c040', Continous: '#d2a8ff', Completed: '#b0bcc8' };
+    const barColor = epic => {
+      const roadmap = roadmapValue(epic, '');
+      return roadmap ? (roadmapColors[roadmap] || '#79c0ff') : '#000000';
+    };
+    const rowsModel = renderRowsModel(epics, rows, {
+      startField,
+      targetField,
+      today,
+      monthColumnWidth: state.monthColumnWidth,
+      listWidth,
+      rowHeight,
+      groupHeight,
+      globalEditMode,
+      priorityField,
+      timeSaveField,
+      features,
+      stories,
+    }, {
+      formatDate,
+      barColor,
+      renderGroupLead,
+      rowHasChildren,
+      renderHierarchyCell,
+      getEffortForItem,
+      calcWsjf,
+      moscowColors: { Must: '#ff8a80', Should: '#f0c040', Could: '#6bdb78', "Won't": '#b0bcc8' },
+    });
+    const { dateScale, dateAxis, labelHtml, startHtml, targetHtml, chartRowsHtml, listRowsHtml } = rowsModel;
+    const allExpanded = visibleEpics.length > 0 && visibleEpics.every(epic => expandedEpicIds.has(epic.id));
+    const listActions = standardHierarchyListActionsHtml({ allExpanded });
+    const listHeaderHtml = standardHierarchyListMainHeaderHtml({
+      listActions,
+      label: 'Epic',
+      padding: '0 12px',
+      extraHtml:
+        `<span style="width:${scoreWidth}px;text-align:center;flex-shrink:0;">WSJF</span>` +
+        `<span style="width:${scoreWidth}px;text-align:center;flex-shrink:0;border-left:1px solid var(--border);">MoSCoW</span>` +
+        `<span style="width:${scoreWidth}px;text-align:center;flex-shrink:0;border-left:1px solid var(--border);">RICE</span>` +
+        `<span style="width:${scoreWidth}px;text-align:center;flex-shrink:0;border-left:1px solid var(--border);">Tidsbesparing</span>`,
+    });
+    const legendHtml = renderRoadmapLegend(legendItems, state.roadmapFilter);
+    const toolbarExtra = `<div class="timeline-toolbar-divider"></div>
+      <div class="timeline-legend-wrap">${legendHtml}</div>
+      <div class="timeline-zoom-wrap">
+        <span class="timeline-toolbar-label">Zoom</span>
+        <button class="btn btn-outline btn-xs-icon" onclick="nudgeTimelineZoom(-1)" title="Zooma ut">-</button>
+        <input class="timeline-zoom-range" type="range" min="${monthColumnMin}" max="${monthColumnMax}" step="${monthColumnStep}" value="${state.monthColumnWidth}" oninput="setTimelineZoom(this.value)">
+        <button class="btn btn-outline btn-xs-icon" onclick="nudgeTimelineZoom(1)" title="Zooma in">+</button>
+        <span class="timeline-zoom-value">${Math.round((state.monthColumnWidth / monthColumnBase) * 100)}%</span>
+      </div>`;
+    const groupingToolbar = standardHierarchyGroupingToolbarHtml({
+      groupMode: state.groupMode,
+      modeVarName: 'timelineState.groupMode',
+      renderFnName: 'renderTimeline',
+      className: 'tl-toolbar',
+      labelClass: 'timeline-toolbar-label',
+      extraHtml: toolbarExtra,
+    });
+    const targetAppsOptionsHtml = renderTargetAppsOptions(allItems, state.targetappsFilter);
+    const html = renderShell({
+      groupingToolbar,
+      showTargetAppsFilter,
+      targetAppsOptionsHtml,
+      listWidth,
+      headerHeight,
+      listHeaderHtml,
+      listRowsHtml,
+      totalWidth: dateScale.totalWidth,
+      monthHeaders: dateAxis.monthHeaders,
+      gridLines: dateAxis.gridLines,
+      todayLine: dateAxis.todayLine,
+      chartRowsHtml,
+      globalEditMode,
+      dateColumnWidth,
+      startHtml,
+      targetHtml,
+    });
+    return { html, dateScale };
+  }
+
   function buildDateScale(epics, startField, targetField, today, columnWidth) {
     const allDates = (epics || []).flatMap(epic => {
       const start = epic.fields[startField];
@@ -223,5 +508,5 @@
     }).join('');
   }
 
-  global.DevOpsTimelineView = Object.freeze({ renderTargetAppsOptions, renderRoadmapLegend, buildDateScale, renderDateAxis, renderLabelRows, renderDateCells, renderScoreRows, renderListRows, renderChartRows });
+  global.DevOpsTimelineView = Object.freeze({ renderTargetAppsOptions, renderRoadmapLegend, buildVisibleRows, renderShell, renderRowsModel, renderTab, buildDateScale, renderDateAxis, renderLabelRows, renderDateCells, renderScoreRows, renderListRows, renderChartRows });
 })(window);
