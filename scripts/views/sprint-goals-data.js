@@ -166,6 +166,16 @@
     };
   }
 
+  function buildBoardModel(sprintGoals, state, iterationCatalog, helpers) {
+    const goalInput = buildGoalInput(sprintGoals, state.teamFilter, iterationCatalog, helpers);
+    const columnModel = buildColumnModel(goalInput.iterationPaths, goalInput.filteredItems, helpers.nowMs(), {
+      focusPath: state.focusPath,
+      focusPhase: state.focusPhase,
+    }, helpers);
+    const cardsByPath = groupGoalsByColumn(goalInput.filteredItems, columnModel, helpers);
+    return { ...goalInput, columnModel, cardsByPath };
+  }
+
   function buildActiveSprintSelection(iterationPaths, nowMs, helpers) {
     const sprintCandidates = (iterationPaths || []).filter(helpers.isIterationLikePath);
     const datedCandidates = sprintCandidates.map(path => {
@@ -390,5 +400,5 @@
     return { groupedSections, unlinkedRows };
   }
 
-  global.DevOpsSprintGoalsData = Object.freeze({ formatColumnDateText, buildGoalInput, groupGoalsByColumn, buildColumnModel, buildActiveSprintSelection, buildFocusHierarchyRows, buildFocusIterationContext, buildGoalLinkedRows });
+  global.DevOpsSprintGoalsData = Object.freeze({ formatColumnDateText, buildGoalInput, groupGoalsByColumn, buildColumnModel, buildBoardModel, buildActiveSprintSelection, buildFocusHierarchyRows, buildFocusIterationContext, buildGoalLinkedRows });
 })(window);

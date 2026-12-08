@@ -16,8 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS_PATH = "/scripts/test_harness.html"
 MASTER_PATH = ROOT / "bdo-devops-gui.html"
-MASTER_MAX_BYTES = 573_000
-MASTER_MAX_LINES = 14_300
+MASTER_MAX_BYTES = 525_000
+MASTER_MAX_LINES = 13_500
 CHROME_CANDIDATES = (
     os.environ.get("CHROME_BIN"),
     shutil.which("google-chrome"),
@@ -210,6 +210,8 @@ def main() -> int:
     print("Processmallar data tests: passed ({passed})".format(**report["processmallarData"]))
     print("Sprint Goals view tests: passed ({passed})".format(**report["sprintGoalsView"]))
     print("Prioritering view tests: passed ({passed})".format(**report["prioriteringView"]))
+    print("Prioritering state tests: passed ({passed})".format(**report["prioriteringState"]))
+    print("Prioritering tab tests: passed ({passed})".format(**report["prioriteringTab"]))
     print("Prioritering data tests: passed ({passed})".format(**report["prioriteringData"]))
     print("Audit view tests: passed ({passed})".format(**report["auditView"]))
     print("Dashboard view tests: passed ({passed})".format(**report["dashboardView"]))
@@ -217,6 +219,7 @@ def main() -> int:
     print("Kalkyl view tests: passed ({passed})".format(**report["kalkylView"]))
     print("Roadmap card tests: passed ({passed})".format(**report["roadmapCards"]))
     print("Kanban card tests: passed ({passed})".format(**report["kanbanCard"]))
+    print("Kanban board view tests: passed ({passed})".format(**report["kanbanBoardView"]))
     print("Kostnad mapping row tests: passed ({passed})".format(**report["kostnadRows"]))
     print("Kostnad mapping view tests: passed ({passed})".format(**report["kostnadView"]))
     print("Kostnad report tests: passed ({passed})".format(**report["kostnadReport"]))
@@ -261,9 +264,15 @@ def main() -> int:
     print("Kanban sprint data tests: passed ({passed})".format(**report["kanbanSprintData"]))
     print("Kanban ordering tests: passed ({passed})".format(**report["kanbanOrdering"]))
     print("Backlog data tests: passed ({passed})".format(**report["backlogData"]))
+    print("Backlog state tests: passed ({passed})".format(**report["backlogState"]))
+    print("Items postprocess tests: passed ({passed})".format(**report["itemsPostprocess"]))
+    print("Items API fetch tests: passed ({passed})".format(**report["itemsApiFetch"]))
+    print("Backlog table view tests: passed ({passed})".format(**report["backlogTableView"]))
+    print("Timeline state tests: passed ({passed})".format(**report["timelineState"]))
     print("Backlog table row tests: passed ({passed})".format(**report["backlogTableRows"]))
     print("Timeline view tests: passed ({passed})".format(**report["timelineView"]))
     print("Sprint Goals data tests: passed ({passed})".format(**report["sprintGoalsData"]))
+    print("Sprint state tests: passed ({passed})".format(**report["sprintState"]))
     print("Estimation data tests: passed ({passed})".format(**report["estimationData"]))
     print("Estimation view tests: passed ({passed})".format(**report["estimationView"]))
     print("Analysis view tests: passed ({passed})".format(**report["analysisView"]))

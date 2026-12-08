@@ -8,7 +8,7 @@
       globalEditMode,
       selectedEpicIds,
       bulkSaving,
-      aoMode,
+      isAoMode,
       roadmapMode,
       affarsomOptions,
       roadmapValues,
@@ -51,7 +51,7 @@
         const roadmapColors = { Now: '#6bdb78', Next: '#79c0ff', Later: '#ff8a80', Finishing: '#f0c040', Continous: '#d2a8ff' };
         const color = roadmapMode && roadmapKey && roadmapKey !== '–' ? (roadmapColors[roadmapKey] || 'var(--accent2)') : 'var(--accent2)';
         return `<tr class="project-row">
-          <td class="title-cell"><a style="color:${color};text-decoration:none;font-weight:700;" class="ao-badge ${aoMode ? aoClass(projectName) : ''}">${projectName}</a></td>
+          <td class="title-cell"><a style="color:${color};text-decoration:none;font-weight:700;" class="ao-badge ${isAoMode ? aoClass(projectName) : ''}">${projectName}</a></td>
           <td data-col="id" class="id-cell">–</td>
           <td data-col="typ"></td>
           <td class="backlog-description-cell"></td>
@@ -155,7 +155,7 @@
         <td data-col="sprint"><span class="sprint-label" title="${iterationPath}">${sprint}</span></td>
         <td data-col="customtyp" style="text-align:center;">${globalEditMode ? `<select class="prio-select" onchange="saveField(${item.id},'Custom.Typ',this.value)"><option value="" ${!fields['Custom.Typ'] ? 'selected' : ''}>–</option>${['Underhåll', 'Projekt', 'Förbättring'].map(value => `<option value="${value}" ${fields['Custom.Typ'] === value ? 'selected' : ''}>${value}</option>`).join('')}</select>` : fields['Custom.Typ'] ? `<span class="customtyp-badge ${customTypClass(fields['Custom.Typ'])}">${fields['Custom.Typ']}</span>` : '<span style="color:var(--muted)">–</span>'}</td>
         <td data-col="valuearea" style="text-align:center;">${valueAreaCell}</td>
-        <td data-col="app" style="font-family:'IBM Plex Mono',monospace;font-size:0.7rem;color:var(--muted);white-space:nowrap;">${aoMode ? project : ''}</td>
+        <td data-col="app" style="font-family:'IBM Plex Mono',monospace;font-size:0.7rem;color:var(--muted);white-space:nowrap;">${isAoMode ? project : ''}</td>
         <td data-col="andrad" style="font-family:'IBM Plex Mono',monospace; font-size:0.84rem; color:var(--muted)">${changed}</td>
       </tr>`;
     }).join('');

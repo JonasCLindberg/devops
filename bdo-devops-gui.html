@@ -13,6 +13,9 @@
 <script src="scripts/domain.js"></script>
 <script src="scripts/workflow-rules.js"></script>
 <script src="scripts/backlog-data.js"></script>
+<script src="scripts/backlog-state.js"></script>
+<script src="scripts/items-postprocess.js"></script>
+<script src="scripts/items-api-fetch.js"></script>
 <script src="scripts/estimation-data.js"></script>
 <script src="scripts/prioritering-data.js"></script>
 <script src="scripts/kanban-sprint-data.js"></script>
@@ -56,14 +59,18 @@
 <script src="scripts/views/processmallar-data.js"></script>
 <script src="scripts/views/sprint-goals-view.js"></script>
 <script src="scripts/views/prioritering-view.js"></script>
+<script src="scripts/prioritering-state.js"></script>
 <script src="scripts/views/backlog-table-rows.js"></script>
+<script src="scripts/views/backlog-table-view.js"></script>
 <script src="scripts/views/timeline-view.js"></script>
+<script src="scripts/timeline-state.js"></script>
 <script src="scripts/views/estimation-view.js"></script>
 <script src="scripts/views/sprint-goals-data.js"></script>
 <script src="scripts/views/roadmap-state.js"></script>
 <script src="scripts/views/roadmap-view.js"></script>
 <script src="scripts/views/board-native-view.js"></script>
 <script src="scripts/views/status-view.js"></script>
+<script src="scripts/status-state.js"></script>
 <script src="scripts/views/audit-view.js"></script>
 <script src="scripts/views/dashboard.js"></script>
 <script src="scripts/views/analysis-view.js"></script>
@@ -84,6 +91,7 @@
 <script src="scripts/kanban-state.js"></script>
 <script src="scripts/kanban-move-plan.js"></script>
 <script src="scripts/sprint-iterations.js"></script>
+<script src="scripts/sprint-state.js"></script>
 <script src="scripts/views/sprint-board-chrome.js"></script>
 <script src="scripts/sprint-move-plan.js"></script>
 <script src="scripts/sprint-goal-links.js"></script>
@@ -93,6 +101,7 @@
 <script src="scripts/views/kalkyl-view.js"></script>
 <script src="scripts/views/roadmap-cards.js"></script>
 <script src="scripts/views/kanban-card.js"></script>
+<script src="scripts/views/kanban-board-view.js"></script>
 <script src="scripts/views/kostnad-mapping-rows.js"></script>
 <script src="scripts/views/kostnad-mapping.js"></script>
 <script src="scripts/views/kostnad-report.js"></script>
@@ -943,7 +952,7 @@ function openWorkItemModal(itemId) {
   workItemModalOriginTab = activeTab;
 
   const model = DevOpsWorkItemModal.buildModel(item, allItems, {
-    iterationCatalog: sprintIterationsCatalog,
+    iterationCatalog: sprintState.iterationsCatalog,
     roadmapOptions: ROADMAP_CANONICAL_VALUES,
     normalizeRoadmap: normalizeRoadmapValue,
     effort: workItemEffort,
@@ -1113,12 +1122,12 @@ function statusEpicFilterTypeAllowed(item) {
 }
 
 function statusItemUnderSelectedEpic(item) {
-  if (statusSelectedEpicIds.size === 0) return true;
+  if (statusState.selectedEpicIds.size === 0) return true;
   let currentItem = item;
   for (let i = 0; i < 10; i++) {
     const parentId = workItemParentId(currentItem);
     if (!parentId) break;
-    if (statusSelectedEpicIds.has(parentId)) return true;
+    if (statusState.selectedEpicIds.has(parentId)) return true;
     const parentItem = allItems.find(it => it.id === parentId);
     if (!parentItem) break;
     currentItem = parentItem;
@@ -1135,7 +1144,7 @@ function statusItemMatchesSprint(item, selectedPath) {
 
 function statusSprintOptions() {
   const paths = new Set();
-  sprintIterationsCatalog.forEach(iter => {
+  sprintState.iterationsCatalog.forEach(iter => {
     const path = String(iter.path || '').trim();
     if (path) paths.add(path);
   });
@@ -1178,13 +1187,13 @@ function statusSprintLabel(path) {
 }
 
 function statusSelectedDateRange() {
-  const defaultMeta = statusFilterBySprint
-    ? sprintColumnMetaForPath(statusSelectedSprintPath || statusDefaultSprintPath())
+  const defaultMeta = statusState.filterBySprint
+    ? sprintColumnMetaForPath(statusState.selectedSprintPath || statusDefaultSprintPath())
     : {};
-  const from = normalizeDateInputValue(statusTabFromDate)
+  const from = normalizeDateInputValue(statusState.tabFromDate)
     || normalizeDateInputValue(defaultMeta.startDate)
     || new Date(Date.now() - 7 * 86400000);
-  const to = normalizeDateInputValue(statusTabToDate, true)
+  const to = normalizeDateInputValue(statusState.tabToDate, true)
     || normalizeDateInputValue(defaultMeta.finishDate, true)
     || new Date();
   if (from && to && from.getTime() > to.getTime()) return { from: to, to: from };
@@ -1216,7 +1225,7 @@ function statusRemainingWorkValue(item) {
 
 async function statusFetchWorkItemRevisions(itemId, project) {
   const cacheKey = `${project || ''}::${itemId}`;
-  if (statusRevisionCache.has(cacheKey)) return statusRevisionCache.get(cacheKey);
+  if (statusState.revisionCache.has(cacheKey)) return statusState.revisionCache.get(cacheKey);
   const urls = [];
   if (project) {
     urls.push(`https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/workitems/${itemId}/revisions?api-version=7.1`);
@@ -1228,11 +1237,11 @@ async function statusFetchWorkItemRevisions(itemId, project) {
     if (!res.ok) continue;
     const data = await res.json();
     const revisions = Array.isArray(data?.value) ? data.value : [];
-    statusRevisionCache.set(cacheKey, revisions);
+    statusState.revisionCache.set(cacheKey, revisions);
     return revisions;
   }
 
-  statusRevisionCache.set(cacheKey, []);
+  statusState.revisionCache.set(cacheKey, []);
   return [];
 }
 
@@ -1248,7 +1257,7 @@ function statusTreeRowHtml(row, features, stories, listWidth) {
   if (!row) return '';
   if (row.type === 'group') {
     const projectEpicIds = statusProjectEpicIds(row.label);
-    const selectedCount = projectEpicIds.filter(id => statusSelectedEpicIds.has(id)).length;
+    const selectedCount = projectEpicIds.filter(id => statusState.selectedEpicIds.has(id)).length;
     const isSelected = projectEpicIds.length > 0 && selectedCount === projectEpicIds.length;
     const isPartiallySelected = selectedCount > 0 && !isSelected;
     return `<div style="display:flex;height:30px;background:var(--surface);border-bottom:1px solid var(--border);box-sizing:border-box;flex-shrink:0;">
@@ -1266,7 +1275,7 @@ function statusTreeRowHtml(row, features, stories, listWidth) {
   
   let buttonHtml = '';
   if (type === 'epic') {
-    const isSelected = statusSelectedEpicIds.has(item.id);
+    const isSelected = statusState.selectedEpicIds.has(item.id);
     const epicTitle = String(item?.fields?.['System.Title'] || `#${item.id}`).trim();
     buttonHtml = `<div style="flex-shrink:0;width:28px;height:100%;display:flex;align-items:center;justify-content:center;"><input type="checkbox" ${isSelected ? 'checked' : ''} aria-label="Filtrera på epic ${escHtml(epicTitle)}" title="Filtrera på epic" onclick="event.stopPropagation()" onchange="statusToggleEpicFilter(${item.id})" style="width:14px;height:14px;margin:0;accent-color:var(--accent2);cursor:pointer;"></div>`;
   } else {
@@ -1531,7 +1540,7 @@ function statusBindFlowTooltips(targetEl) {
   });
 }
 
-function statusBuildWorkBurndownSeries(revisionResults, from, to, mode = statusBurndownMode) {
+function statusBuildWorkBurndownSeries(revisionResults, from, to, mode = statusState.burndownMode) {
   return DevOpsStatusBurndownData.buildWorkSeries(revisionResults, from, to, mode, {
     readFieldValue: kanbanRevisionFieldValue,
     parseNumericValue: parseNumericFieldValue,
@@ -1542,7 +1551,7 @@ function statusBuildWorkBurndownSeries(revisionResults, from, to, mode = statusB
   });
 }
 
-function statusBuildWorkBurndownSeriesWithDeltas(revisionResults, from, to, mode = statusBurndownMode) {
+function statusBuildWorkBurndownSeriesWithDeltas(revisionResults, from, to, mode = statusState.burndownMode) {
   return DevOpsStatusBurndownData.buildWorkSeriesWithDeltas(revisionResults, from, to, mode, {
     readFieldValue: kanbanRevisionFieldValue,
     parseNumericValue: parseNumericFieldValue,
@@ -1553,11 +1562,11 @@ function statusBuildWorkBurndownSeriesWithDeltas(revisionResults, from, to, mode
   });
 }
 
-function statusBurndownTotalValue(revisionResults, mode = statusBurndownMode) {
+function statusBurndownTotalValue(revisionResults, mode = statusState.burndownMode) {
   return DevOpsStatusBurndownData.totalValue(revisionResults, mode, statusOriginalEstimateValue);
 }
 
-function statusBurndownDailyRows(revisionResults, series, deltas, mode = statusBurndownMode) {
+function statusBurndownDailyRows(revisionResults, series, deltas, mode = statusState.burndownMode) {
   return DevOpsStatusBurndownData.dailyBurnRows(revisionResults, series, deltas, mode, {
     dateKey: statusBurndownDateKey,
     parseNumericValue: parseNumericFieldValue,
@@ -1577,7 +1586,7 @@ function statusBurndownSvg(series, options = {}) {
   return DevOpsStatusWorkCharts.burndownSvg(series, options, escHtml, statusBurndownDateKey);
 }
 
-function statusRenderBurndownPanel(targetEl, revisionResults, from, to, hasActiveFilter, mode = statusBurndownMode) {
+function statusRenderBurndownPanel(targetEl, revisionResults, from, to, hasActiveFilter, mode = statusState.burndownMode) {
   if (!targetEl) return;
 
   if (!hasActiveFilter) {
@@ -1633,7 +1642,7 @@ function statusFeatureForItem(item) {
   return null;
 }
 
-function statusBuildPerFeatureRows(revisionResults, mode = statusBurndownMode) {
+function statusBuildPerFeatureRows(revisionResults, mode = statusState.burndownMode) {
   return DevOpsStatusFeatureData.buildPerFeatureRows(revisionResults, mode, {
     getFeatureForItem: statusFeatureForItem,
     getItemState: workItemState,
@@ -1643,7 +1652,7 @@ function statusBuildPerFeatureRows(revisionResults, mode = statusBurndownMode) {
   });
 }
 
-function statusRenderPerFeaturePanel(targetEl, revisionResults, hasActiveFilter, mode = statusBurndownMode) {
+function statusRenderPerFeaturePanel(targetEl, revisionResults, hasActiveFilter, mode = statusState.burndownMode) {
   if (!targetEl) return;
 
   if (!hasActiveFilter) {
@@ -1736,7 +1745,7 @@ const roadmapViewState = window.DevOpsRoadmapState.create();
 let activeTab = 'backlog';
 let activeSection = 'backlog';
 let workItemModalOriginTab = null;
-let sprintTeamFilter = '';
+const sprintState = DevOpsSprintState.create();
 
 const LS_RENDER_PERF_ENABLED = 'devops_render_perf_enabled';
 const LS_RENDER_PERF_BASELINE = 'devops_render_perf_baseline_v1';
@@ -1753,45 +1762,6 @@ const renderPerfSamples = {
   prioritering: [],
   timeline: [],
 };
-let sprintIterationsCatalog = [];
-
-// ── Sprint drag-and-drop state ───────────────────────────────────────────────
-// These are mutated only by sprintDragStart/End, sprintFocusChipDragStart/End,
-// sprintMoveGoalDropPlaceholder, sprintClearGoalDropPlaceholder,
-// sprintDropOnColumn, sprintDropBeforeCard and sprintDropOnGoalCard.
-// Path identity is resolved by sprintPathIdentity (single definition).
-let sprintDragItemId = null;       // id of goal being drag-reordered (null = no drag)
-let sprintLinkDragTicketId = null; // id of issue/ticket being dragged onto a goal card
-let sprintGoalDropBeforeId = null; // id of goal the placeholder sits before (for rank insert)
-
-// ── Sprint inline-edit / inline-create state ─────────────────────────────────
-let sprintInlineCreatePath = null;  // iteration path of the active inline-create row
-let sprintInlineCreateBusy = false; // true while create API call is in flight
-let sprintInlineEditItemId = null;  // id of goal being inline-edited (null = none)
-let sprintInlineEditBusy = false;   // true while edit API call is in flight
-
-// ── Sprint focus / link-map state ────────────────────────────────────────────
-let sprintFocusPath = null;
-let sprintFocusPhase = null; // 'Prev' | 'Nu' | 'Nästa'
-let sprintFocusRestorePath = null;
-let sprintFocusRestorePhase = null;
-let sprintFocusListOnlyCurrent = false;
-let sprintFocusGroupByGoal = false;
-let sprintFocusListGroupMode = 'projekt'; // 'projekt' | 'ao' | 'roadmap' | 'maconomy'
-let sprintShowGoalTicketGroups = false;
-let sprintLinkedTicketIds = new Set();
-let sprintLinkRelationLoadedIds = new Set();
-let sprintTicketGoalLinkMap = new Map();
-
-// ── Sprint iteration-modal state ─────────────────────────────────────────────
-let sprintEditModalPath = null;
-let sprintEditModalBusy = false;
-let sprintCreateModalProject = null;
-let sprintCreateModalBusy = false;
-let sprintCreateModalKeyHandler = null;
-let sprintCreateModalOverlayHandler = null;
-let sprintGoalTypeByProject = new Map();
-let sprintTeamAreaPathsByProjectTeam = new Map();
 // Sprint debug logging (console + window.sprintDebugLog). Off by default; enable with
 // localStorage.setItem('devops_sprint_debug', '1') and reload.
 const SPRINT_DEBUG_ENABLED = DevOpsUiPreferences.readStrictFlag(localStorage, 'devops_sprint_debug');
@@ -1994,13 +1964,13 @@ const TAB_RENDERERS = {
 
 async function fetchData() {
   dashboardMode = false; roadmapViewMode = false; tshirtCalcMode = false; kalkylMode = false; auditMode = false;
-  sprintFocusPath = null;
-  sprintFocusPhase = null;
-  sprintFocusGroupByGoal = false;
-  sprintShowGoalTicketGroups = false;
-  sprintLinkedTicketIds = new Set();
-  sprintLinkRelationLoadedIds = new Set();
-  sprintTicketGoalLinkMap = new Map();
+  sprintState.focusPath = null;
+  sprintState.focusPhase = null;
+  sprintState.focusGroupByGoal = false;
+  sprintState.showGoalTicketGroups = false;
+  sprintState.linkedTicketIds = new Set();
+  sprintState.linkRelationLoadedIds = new Set();
+  sprintState.ticketGoalLinkMap = new Map();
   const loadedCount = await fetchItems();
   if (!loadedCount) {
     setTabBtnsEnabled(true);
@@ -2009,11 +1979,11 @@ async function fetchData() {
   showTab(activeTab);
   setTabBtnsEnabled(true);
 }
-let orphanFilter = false;
+const backlogState = DevOpsBacklogState.create();
 function toggleOrphans() {
-  orphanFilter = document.getElementById('orphanToggle').checked;
+  backlogState.onlyOrphans = document.getElementById('orphanToggle').checked;
   const wrap = document.getElementById('orphanWrap');
-  wrap.className = `cb-item ${orphanFilter ? 'checked' : ''}`;
+  wrap.className = `cb-item ${backlogState.onlyOrphans ? 'checked' : ''}`;
   renderTable();
 }
 
@@ -2052,13 +2022,7 @@ const PRIORITY_FIELD_CANDIDATES = [
 ];
 
 function detectPriorityField() {
-  // Scan allItems for whichever candidate has a value
-  for (const item of allItems) {
-    for (const candidate of PRIORITY_FIELD_CANDIDATES) {
-      if (item.fields[candidate] != null) return candidate;
-    }
-  }
-  return PRIORITY_FIELD_CANDIDATES[0]; // fallback
+  return DevOpsItemsPostprocess.detectPriorityField(allItems, PRIORITY_FIELD_CANDIDATES);
 }
 
 let PRIORITY_FIELD = 'Custom.Prioritylevel';
@@ -2286,15 +2250,9 @@ function updateEditButtonStyle() {
   }
 }
 
-let aoMode = false;
-let roadmapModeBacklog = false;
-let groupingMode = 'projekt'; // 'projekt' | 'ao' | 'roadmap' | 'maconomy'
-
 function setGrouping(mode) {
-  groupingMode = mode;
-  aoMode = mode === 'ao';
-  roadmapModeBacklog = mode === 'roadmap';
-  document.body.classList.toggle('ao-mode', aoMode);
+  backlogState.groupMode = mode;
+  document.body.classList.toggle('ao-mode', mode === 'ao');
   renderBacklogControlBar();
   renderTable();
 }
@@ -2367,8 +2325,6 @@ function roadmapClass(val) {
 }
 
 // Column filters
-let colFilters = {};
-
 function debounce(fn, wait = 150) {
   let timerId = null;
   return (...args) => {
@@ -2394,12 +2350,12 @@ function setColFilterDebounced(col, val) {
 }
 
 function setColFilter(col, val) {
-  if (val === '') delete colFilters[col];
-  else if (col === 'roadmap') colFilters[col] = normalizeRoadmapValue(val, '').toLowerCase();
-  else colFilters[col] = val.toLowerCase();
+  if (val === '') delete backlogState.columnFilters[col];
+  else if (col === 'roadmap') backlogState.columnFilters[col] = normalizeRoadmapValue(val, '').toLowerCase();
+  else backlogState.columnFilters[col] = val.toLowerCase();
   // mark active
   document.querySelectorAll(`.col-filter[data-fcol="${col}"]`).forEach(el => {
-    el.classList.toggle('active', !!colFilters[col]);
+    el.classList.toggle('active', !!backlogState.columnFilters[col]);
   });
   renderTable();
 }
@@ -2487,14 +2443,14 @@ function initCheckboxes() {
 
 function toggleTimelineRoadmap(key) {
   if (key === '__MISSING__') {
-    if (timelineRoadmapFilter.has('__MISSING__')) timelineRoadmapFilter.delete('__MISSING__');
-    else timelineRoadmapFilter.add('__MISSING__');
+    if (timelineState.roadmapFilter.has('__MISSING__')) timelineState.roadmapFilter.delete('__MISSING__');
+    else timelineState.roadmapFilter.add('__MISSING__');
     renderTimeline();
     return;
   }
   const normalized = normalizeRoadmapValue(key, key);
-  if (timelineRoadmapFilter.has(normalized)) timelineRoadmapFilter.delete(normalized);
-  else timelineRoadmapFilter.add(normalized);
+  if (timelineState.roadmapFilter.has(normalized)) timelineState.roadmapFilter.delete(normalized);
+  else timelineState.roadmapFilter.add(normalized);
   renderTimeline();
 }
 
@@ -2521,14 +2477,14 @@ function toggleEpicFeatures(epicId) {
   if (expandedEpicIds.has(epicId)) expandedEpicIds.delete(epicId);
   else expandedEpicIds.add(epicId);
   // Stay in sprint focus mode only when Sprint tab is active
-  if (activeTab === 'sprint' && (sprintFocusPath || sprintFocusPhase)) scheduleSprintRender();
+  if (activeTab === 'sprint' && (sprintState.focusPath || sprintState.focusPhase)) scheduleSprintRender();
   else renderActiveView();
 }
 
 function toggleFeatureStories(featureId) {
   if (expandedFeatureIds.has(featureId)) expandedFeatureIds.delete(featureId);
   else expandedFeatureIds.add(featureId);
-  if (activeTab === 'sprint' && (sprintFocusPath || sprintFocusPhase)) scheduleSprintRender();
+  if (activeTab === 'sprint' && (sprintState.focusPath || sprintState.focusPhase)) scheduleSprintRender();
   else renderActiveView();
 }
 
@@ -2537,7 +2493,7 @@ function setAllEpicFeatures(expand) {
   if (expand) epicIds.forEach(id => expandedEpicIds.add(id));
   else expandedEpicIds.clear();
   // Stay in sprint focus mode only when Sprint tab is active
-  if (activeTab === 'sprint' && (sprintFocusPath || sprintFocusPhase)) scheduleSprintRender();
+  if (activeTab === 'sprint' && (sprintState.focusPath || sprintState.focusPhase)) scheduleSprintRender();
   else renderActiveView();
 }
 
@@ -2653,44 +2609,38 @@ const BACKLOG_BULK_FIELDS = {
   'Custom.Typ': { label: 'Typ', options: ['Underhåll', 'Projekt', 'Förbättring'] },
   'System.Tags': { label: 'Tags (ersätt)', options: null },
 };
-let backlogSelectedEpicIds = new Set();
-let backlogBulkField = 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14';
-let backlogBulkValue = '';
-let backlogBulkSaving = false;
-let backlogBulkMessage = '';
-
 function backlogVisibleEpics() {
   return DevOpsBacklogData.visibleEpics(getFilteredItems(), isWorkItemType, WI_TYPE_EPIC);
 }
 
 function backlogSelectEpic(itemId, checked) {
-  if (!globalEditMode || backlogBulkSaving) return;
-  if (checked && backlogVisibleEpics().some(item => item.id === itemId)) backlogSelectedEpicIds.add(itemId);
-  else backlogSelectedEpicIds.delete(itemId);
-  backlogBulkMessage = '';
+  if (!globalEditMode || backlogState.bulkSaving) return;
+  if (checked && backlogVisibleEpics().some(item => item.id === itemId)) backlogState.selectedEpicIds.add(itemId);
+  else backlogState.selectedEpicIds.delete(itemId);
+  backlogState.bulkMessage = '';
   renderBacklogControlBar();
 }
 
 function backlogSelectVisibleEpics(checked) {
-  if (!globalEditMode || backlogBulkSaving) return;
+  if (!globalEditMode || backlogState.bulkSaving) return;
   backlogVisibleEpics().forEach(item => {
-    if (checked) backlogSelectedEpicIds.add(item.id);
-    else backlogSelectedEpicIds.delete(item.id);
+    if (checked) backlogState.selectedEpicIds.add(item.id);
+    else backlogState.selectedEpicIds.delete(item.id);
   });
-  backlogBulkMessage = '';
+  backlogState.bulkMessage = '';
   renderTable();
 }
 
 async function backlogSaveBulkField() {
-  if (!globalEditMode || backlogBulkSaving || !backlogBulkValue.trim() || !BACKLOG_BULK_FIELDS[backlogBulkField]) return;
-  const field = backlogBulkField;
-  const value = field === 'Custom.Roadmap' ? normalizeRoadmapValue(backlogBulkValue, '') : backlogBulkValue.trim();
+  if (!globalEditMode || backlogState.bulkSaving || !backlogState.bulkValue.trim() || !BACKLOG_BULK_FIELDS[backlogState.bulkField]) return;
+  const field = backlogState.bulkField;
+  const value = field === 'Custom.Roadmap' ? normalizeRoadmapValue(backlogState.bulkValue, '') : backlogState.bulkValue.trim();
   const options = BACKLOG_BULK_FIELDS[field].options;
   if (options && !options.includes(value)) return;
-  const selected = backlogVisibleEpics().filter(item => backlogSelectedEpicIds.has(item.id));
+  const selected = backlogVisibleEpics().filter(item => backlogState.selectedEpicIds.has(item.id));
   if (!selected.length) return;
-  backlogBulkSaving = true;
-  backlogBulkMessage = `Sparar ${selected.length} epics…`;
+  backlogState.bulkSaving = true;
+  backlogState.bulkMessage = `Sparar ${selected.length} epics…`;
   renderTable();
   let savedCount = 0;
   const failures = [];
@@ -2700,15 +2650,15 @@ async function backlogSaveBulkField() {
         const response = await witPatch(item.id, [{ op: 'add', path: `/fields/${field}`, value }]);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         item.fields[field] = value;
-        backlogSelectedEpicIds.delete(item.id);
+        backlogState.selectedEpicIds.delete(item.id);
         savedCount += 1;
       } catch (error) {
         failures.push(`#${item.id}: ${formatApiError(error)}`);
       }
     }
-    backlogBulkMessage = `${savedCount} av ${selected.length} epics uppdaterade.${failures.length ? ` Misslyckades: ${failures.join(' · ')}` : ''}`;
+    backlogState.bulkMessage = `${savedCount} av ${selected.length} epics uppdaterade.${failures.length ? ` Misslyckades: ${failures.join(' · ')}` : ''}`;
   } finally {
-    backlogBulkSaving = false;
+    backlogState.bulkSaving = false;
     if (activeTab === 'backlog') renderTable();
   }
 }
@@ -2716,38 +2666,28 @@ async function backlogSaveBulkField() {
 function renderBacklogControlBar() {
   const groupingMount = document.getElementById('backlogGroupingMount');
   if (!groupingMount) return;
-  if (!globalEditMode && !backlogBulkSaving) backlogSelectedEpicIds.clear();
-  if (!backlogBulkSaving) {
+  if (!globalEditMode && !backlogState.bulkSaving) backlogState.selectedEpicIds.clear();
+  if (!backlogState.bulkSaving) {
     const visibleIds = new Set(backlogVisibleEpics().map(item => item.id));
-    backlogSelectedEpicIds = new Set([...backlogSelectedEpicIds].filter(id => visibleIds.has(id)));
+    backlogState.selectedEpicIds = new Set([...backlogState.selectedEpicIds].filter(id => visibleIds.has(id)));
   }
   const selectAll = document.querySelector('input[aria-label="Välj alla synliga epics"]');
   if (selectAll) {
     const epics = backlogVisibleEpics();
-    const selectedCount = epics.filter(item => backlogSelectedEpicIds.has(item.id)).length;
+    const selectedCount = epics.filter(item => backlogState.selectedEpicIds.has(item.id)).length;
     selectAll.checked = epics.length > 0 && selectedCount === epics.length;
     selectAll.indeterminate = selectedCount > 0 && selectedCount < epics.length;
   }
-  const field = BACKLOG_BULK_FIELDS[backlogBulkField];
-  const disabled = backlogBulkSaving ? 'disabled' : '';
-  const valueInput = field.options
-    ? `<select class="col-filter" style="width:auto;max-width:100%;" aria-label="Gemensamt värde" ${disabled} onchange="backlogBulkValue=this.value;renderBacklogControlBar()"><option value="" disabled ${!backlogBulkValue ? 'selected' : ''}>Välj värde</option>${field.options.map(value => `<option value="${escHtml(value)}" ${backlogBulkValue === value ? 'selected' : ''}>${escHtml(value)}</option>`).join('')}</select>`
-    : `<input class="col-filter" style="width:180px;max-width:100%;" aria-label="Gemensamt värde" placeholder="Tags" value="${escHtml(backlogBulkValue)}" ${disabled} oninput="backlogBulkValue=this.value;document.getElementById('backlogBulkSave').disabled=backlogBulkSaving||!backlogSelectedEpicIds.size||!this.value.trim()">`;
-
-  groupingMount.innerHTML = standardHierarchyGroupingToolbarHtml({
-    groupMode: groupingMode,
-    modeVarName: 'groupingMode',
-    renderFnName: 'renderTable',
-    buttonIdPrefix: 'grp-',
-    styleExtra: 'padding:0;'
-  }) + (globalEditMode ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
-    <span style="font-size:.76rem;">${backlogSelectedEpicIds.size} epics valda</span>
-    <select class="col-filter" style="width:auto;max-width:100%;" aria-label="Fält för massredigering" ${disabled} onchange="backlogBulkField=this.value;backlogBulkValue='';renderBacklogControlBar()">${Object.entries(BACKLOG_BULK_FIELDS).map(([key, config]) => `<option value="${key}" ${key === backlogBulkField ? 'selected' : ''}>${escHtml(config.label)}</option>`).join('')}</select>
-    ${valueInput}
-    <button id="backlogBulkSave" class="btn btn-outline" style="width:auto;padding:5px 8px;" ${backlogBulkSaving || !backlogSelectedEpicIds.size || !backlogBulkValue.trim() ? 'disabled' : ''} onclick="backlogSaveBulkField()">Spara på valda</button>
-    <button class="btn btn-outline" style="width:auto;padding:5px 8px;" ${disabled} onclick="backlogSelectVisibleEpics(false)">Avmarkera</button>
-    <span role="status" style="font-size:.76rem;overflow-wrap:anywhere;">${escHtml(backlogBulkMessage)}</span>
-  </div>` : '');
+  groupingMount.innerHTML = DevOpsBacklogTableView.renderControlBar({
+    groupMode: backlogState.groupMode,
+    globalEditMode,
+    selectedEpicIds: backlogState.selectedEpicIds,
+    bulkField: backlogState.bulkField,
+    bulkValue: backlogState.bulkValue,
+    bulkSaving: backlogState.bulkSaving,
+    bulkMessage: backlogState.bulkMessage,
+    bulkFields: BACKLOG_BULK_FIELDS,
+  }, { groupingToolbarHtml: standardHierarchyGroupingToolbarHtml, escHtml });
 }
 
 function hierarchyRowMeta(type) {
@@ -2837,12 +2777,11 @@ async function refreshStandardTicketLists() {
   }
 }
 
-let sprintRenderQueued = false;
 function scheduleSprintRender() {
-  if (sprintRenderQueued) return;
-  sprintRenderQueued = true;
+  if (sprintState.renderQueued) return;
+  sprintState.renderQueued = true;
   const flush = () => {
-    sprintRenderQueued = false;
+    sprintState.renderQueued = false;
     renderSprintGoals();
   };
   if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
@@ -4160,11 +4099,9 @@ async function fetchItems(options = {}) {
 
   if (!preserveUiState) {
     // Reset all column filters
-    colFilters = {};
-    orphanFilter = false;
-    groupingMode = 'projekt';
-    aoMode = false;
-    roadmapModeBacklog = false;
+    backlogState.columnFilters = {};
+    backlogState.onlyOrphans = false;
+    backlogState.groupMode = 'projekt';
     document.body.classList.remove('ao-mode');
     renderBacklogControlBar();
     if (!dashboardMode && !roadmapViewMode && !tshirtCalcMode && !kalkylMode) {
@@ -4183,133 +4120,19 @@ async function fetchItems(options = {}) {
   if (!preserveUiState && !dashboardMode && !roadmapViewMode && !kalkylMode) showLoading();
 
   try {
-    const queryTypes = [...new Set([...WORK_ITEM_TYPES.map(t => t.key), 'Sprint goal', 'Sprint Goal'])];
-    const typeList = queryTypes.map(t => `'${t}'`).join(', ');
-    let items = [];
-    const fetchWarnings = [];
-    // idOrder maps id → position across all projects (for final sort)
-    const idOrder = new Map();
-    const validProjects = new Set((window._allProjects || []).map(p => String(p || '').trim()).filter(Boolean));
+    const { items, fetchWarnings } = await DevOpsItemsApiFetch.fetchProjectItems({
+      selectedProjects,
+      validProjects: window._allProjects || [],
+      projectTeams: window._projectTeams || [],
+      workItemTypes: WORK_ITEM_TYPES,
+      fields: FIELDS,
+      organization: ORG,
+    }, { apiGet, apiPost, rememberTeamAreaPaths: sprintRememberTeamAreaPaths });
 
-    for (const entry of selectedProjects) {
-      // entry is either "ProjectName" or "ProjectName::TeamName"
-      const [project, team] = entry.includes('::') ? entry.split('::') : [entry, null];
-
-      if (!project || (validProjects.size > 0 && !validProjects.has(project))) {
-        fetchWarnings.push(`Ignorerade ogiltigt projektval: ${String(entry || '').slice(0, 60)}`);
-        continue;
-      }
-
-      // For team-scoped queries, fetch the team's area paths and filter WIQL
-      let areaFilter = '';
-      if (team) {
-        try {
-          const projectMeta = (window._projectTeams || []).find(pt => pt.proj === project);
-          const teamId = projectMeta?.teamIdByName?.[team] || '';
-          const teamRefs = [team, teamId].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
-
-          for (const teamRef of teamRefs) {
-            const tfvUrl = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/${encodeURIComponent(teamRef)}/_apis/work/teamsettings/teamfieldvalues?api-version=7.1`;
-            const tfvRes = await apiGet(tfvUrl);
-            if (!tfvRes.ok) continue;
-
-            const tfvData = await tfvRes.json();
-            const values = tfvData.values || [];
-            if (values.length > 0) {
-              const areaPaths = values.map(v => String(v?.value || '').trim()).filter(Boolean);
-              sprintRememberTeamAreaPaths(project, team, areaPaths);
-              const areaClauses = values.map(v => {
-                // Escape backslashes for WIQL (backslash must be \\ in WIQL string)
-                const escapedValue = v.value.replace(/\\/g, '\\\\').replace(/'/g, "''");
-                // Use UNDER to match this area and children
-                return `[System.AreaPath] UNDER '${escapedValue}'`;
-              }).join(' OR ');
-              areaFilter = `AND (${areaClauses})`;
-              break;
-            }
-          }
-        } catch(e) { 
-          // Fall back to no area filter on error
-        }
-
-        // Strict team scope: never broaden to whole project when team filter is unresolved.
-        if (!areaFilter) {
-          fetchWarnings.push(`${project} / ${team}: kunde inte läsa teamets områden, hoppar över för att undvika projektomfång.`);
-          continue;
-        }
-      }
-
-      const wiqlBase = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/wiql?api-version=7.1`;
-      const buildWiqlBody = extraFilter => ({
-        query: `SELECT [System.Id] FROM WorkItems
-                WHERE [System.TeamProject] = '${project}'
-                ${extraFilter}
-                AND [System.WorkItemType] IN (${typeList})
-                ORDER BY [Microsoft.VSTS.Common.StackRank] ASC,
-                         [Microsoft.VSTS.Common.BacklogPriority] ASC`
-      });
-
-      const wiqlBody = buildWiqlBody(areaFilter);
-      const wiqlRes = await apiPost(wiqlBase, wiqlBody);
-      if (!wiqlRes.ok) throw new Error(`WIQL (${project}) ${wiqlRes.status}: ${wiqlRes.statusText}`);
-      const wiqlData = await wiqlRes.json();
-      let ids = (wiqlData.workItems || []).map(i => i.id);
-
-      if (team && ids.length === 0) {
-        fetchWarnings.push(`${project} / ${team}: inga work items hittades inom teamets område.`);
-      }
-
-      // Record rank order before batch fetch scrambles it
-      const itemsStartPos = items.length;  // Track where this team's items start
-      ids.forEach(id => { if (!idOrder.has(id)) idOrder.set(id, idOrder.size); });
-
-      // Batch fetch
-      let batchItems = [];
-      for (let i = 0; i < ids.length; i += 200) {
-        const batch = ids.slice(i, i + 200);
-        const batchUrl = `https://dev.azure.com/${ORG}/_apis/wit/workitemsbatch?api-version=7.1`;
-        let batchRes = await apiPost(batchUrl, { ids: batch, fields: FIELDS });
-        // If 400, retry with progressively fewer custom fields
-        if (batchRes.status === 400) {
-          const AO_FIELD = 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14';
-          const PRIO_FIELDS = ['Custom.Prioritylevel', 'Custom.PriorityLevel'];
-          const KNOWN_CUSTOM_ALL = [AO_FIELD, ...PRIO_FIELDS, 'Custom.Typ', 'Custom.Tshirt', 'Custom.Roadmap', 'Custom.Milestone', 'Custom.SuperEpic', 'Custom.Maconomy', 'Custom.RiskreductionOpportunityEnablement', 'Custom.Reach', 'Custom.Confidence', 'Custom.valueTimeSaveInt', 'Custom.valueTimeSaveText', 'Custom.Targetapps', 'Custom.Team', 'Custom.InfoType'];
-          // Step 2: try with all known custom fields
-          const fieldsStep2 = FIELDS.filter(f => !f.startsWith('Custom.') || KNOWN_CUSTOM_ALL.includes(f));
-          batchRes = await apiPost(batchUrl, { ids: batch, fields: fieldsStep2 });
-          // Step 3: try with only AO field
-          if (batchRes.status === 400) {
-            const fieldsStep3 = FIELDS.filter(f => !f.startsWith('Custom.') || f === AO_FIELD);
-            batchRes = await apiPost(batchUrl, { ids: batch, fields: fieldsStep3 });
-          }
-          // Step 4: strip all custom fields
-          if (batchRes.status === 400) {
-            const fieldsStep4 = FIELDS.filter(f => !f.startsWith('Custom.'));
-            batchRes = await apiPost(batchUrl, { ids: batch, fields: fieldsStep4 });
-          }
-        }
-        if (!batchRes.ok) throw new Error(`Batch ${batchRes.status}: ${batchRes.statusText}`);
-        const batchData = await batchRes.json();
-        batchItems = batchItems.concat(batchData.value || []);
-        items = items.concat(batchData.value || []);
-      }
-
-      // Team scope is now strict; no keyword-based broad fallback filtering.
-    }
-
-    // Re-sort items into WIQL rank order (batch fetch returns arbitrary order)
-    items.sort((a, b) => (idOrder.get(a.id) ?? 9999) - (idOrder.get(b.id) ?? 9999));
-
-    // Filter excluded states — keep hierarchy types for Board/Sprint contexts.
-    allItems = items.filter(item => {
-      const state = workItemStateLower(item);
-      if (state.includes('removed')) return false;
-      const isExcluded = EXCLUDED_STATES.some(ex => state.includes(ex));
-      if (!isExcluded) return true;
-      const type = (item.fields['System.WorkItemType'] || '').toLowerCase().trim();
-      return type === 'epic' || type === 'feature' || type === 'user story' || type === 'bug' || type === 'task' || type === 'sprint goal';
+    allItems = DevOpsItemsPostprocess.filterAndNormalize(items, EXCLUDED_STATES, {
+      workItemStateLower,
+      normalizeRoadmapValuesOnItems,
     });
-    normalizeRoadmapValuesOnItems(allItems);
 
     if (fetchWarnings.length) {
       showToast(fetchWarnings[0]);
@@ -4323,135 +4146,38 @@ async function fetchItems(options = {}) {
       return 0;
     }
 
-    // Build iteration catalog for Sprint board (also includes empty iterations)
-    sprintIterationsCatalog = [];
-    const seenIterationPaths = new Set();
-    const uniqueProjects = [...new Set([...selectedProjects].map(entry => entry.includes('::') ? entry.split('::')[0] : entry))];
-    for (const project of uniqueProjects) {
-      try {
-        const projectSelectedTeams = sprintSelectedTeamsForProject(project);
-        const projectSelectedOnly = [...selectedProjects].some(entry => String(entry || '').trim() === project);
-
-        if (projectSelectedOnly || projectSelectedTeams.length === 0) {
-          const iterUrl = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/classificationnodes/iterations?$depth=10&api-version=7.1`;
-          const iterRes = await apiGet(iterUrl);
-          if (iterRes.ok) {
-            const iterData = await iterRes.json();
-
-            const walk = node => {
-              const children = node.children || [];
-              const attrs = node.attributes || {};
-              const rawPath = String(node.path || '').replace(/^\+/, '').trim();
-              const fullPath = rawPath || '';
-              const isContainer = /\Iteration$/i.test(fullPath) || /^Iteration$/i.test(fullPath) || /^Iterations$/i.test(fullPath);
-              const hasDates = !!(attrs.startDate || attrs.finishDate);
-              const isLeaf = children.length === 0;
-              const isCandidate = !isContainer && fullPath && (isLeaf || hasDates);
-
-              const normPath = sprintNormalizeIterationApiPath(fullPath);
-
-              if (isCandidate && !seenIterationPaths.has(normPath)) {
-                seenIterationPaths.add(normPath);
-                sprintIterationsCatalog.push({
-                  project,
-                  path: normPath,
-                  name: node.name || fullPath.split('\\').pop() || fullPath,
-                  startDate: attrs.startDate || '',
-                  finishDate: attrs.finishDate || '',
-                });
-              }
-              children.forEach(walk);
-            };
-
-            walk(iterData);
-          }
-        }
-
-        for (const team of projectSelectedTeams) {
-          const teamEntries = await sprintTeamIterationCatalogFromApi(project, team);
-          teamEntries.forEach(entry => {
-            const path = String(entry?.path || '').trim();
-            if (!path || seenIterationPaths.has(path)) return;
-            seenIterationPaths.add(path);
-            sprintIterationsCatalog.push(entry);
-          });
-        }
-      } catch (e) {
-        // Ignore iteration catalog errors for a project; board still works with loaded issues.
-      }
-    }
-
-    // Include iteration paths that exist on loaded Sprint goals even if catalog call missed them
-    const itemIterationPaths = new Set();
-    allItems.filter(sprintGoalType).forEach(item => {
-      const path = (item.fields['System.IterationPath'] || '').trim();
-      if (path) itemIterationPaths.add(path);
+    sprintState.iterationsCatalog = await DevOpsItemsApiFetch.fetchIterationCatalog({
+      selectedProjects,
+      items: allItems.filter(sprintGoalType),
+      organization: ORG,
+    }, {
+      apiGet,
+      getSelectedTeamsForProject: sprintSelectedTeamsForProject,
+      getTeamIterationCatalog: sprintTeamIterationCatalogFromApi,
+      normalizeIterationApiPath: sprintNormalizeIterationApiPath,
+      getWorkItemProject: workItemProject,
     });
-
-    // Add any paths from items that weren't in the catalog
-    itemIterationPaths.forEach(path => {
-      if (!sprintIterationsCatalog.some(c => c.path === path)) {
-        const matchingItem = allItems.find(i => (i.fields['System.IterationPath'] || '').trim() === path);
-        sprintIterationsCatalog.push({
-          project: matchingItem ? workItemProject(matchingItem, '') : '',
-          path,
-          name: path.split('\\').pop() || path,
-          startDate: '',
-          finishDate: '',
-        });
-      }
-    });
-
-    // Collect parent IDs of Features that aren't already in allItems
-    const allItemIds = new Set(allItems.map(i => i.id));
-    const featureParentIds = [...new Set(
-      getFeatureItems(allItems)
-        .filter(i => i.fields['System.Parent'])
-        .map(i => i.fields['System.Parent'])
-        .filter(id => !allItemIds.has(id))
-    )];
-    // Also collect parent IDs of User Stories (features not in allItems)
-    const storyParentIds = [...new Set(
-      getStoryItems(allItems)
-        .filter(i => i.fields['System.Parent'])
-        .map(i => i.fields['System.Parent'])
-        .filter(id => !allItemIds.has(id))
-    )];
-    const parentIds = [...new Set([...featureParentIds, ...storyParentIds])];
 
     // Fetch parent epics + features (for stories)
     epicMap = {};
     featureMap = {};
-    if (parentIds.length > 0) {
-      for (let i = 0; i < parentIds.length; i += 200) {
-        const batch = parentIds.slice(i, i + 200);
-        const batchUrl = `https://dev.azure.com/${ORG}/_apis/wit/workitemsbatch?api-version=7.1`;
-        const batchRes = await apiPost(batchUrl, { ids: batch, fields: ['System.Id','System.Title','System.WorkItemType','System.TeamProject','System.AreaPath','Custom.bc7657eb-88c5-4322-947f-73e86a65dc14'] });
-        if (batchRes.ok) {
-          const batchData = await batchRes.json();
-          (batchData.value || []).forEach(p => {
-            const proj = workItemProject(p, '');
-            const entry = { title: p.fields['System.Title'] || `#${p.id}`, url: `https://dev.azure.com/${ORG}/${encodeURIComponent(proj)}/_workitems/edit/${p.id}` };
-            if (isWorkItemType(p, WI_TYPE_FEATURE)) featureMap[p.id] = entry;
-            else epicMap[p.id] = entry;
-          });
-        }
-      }
-    }
-    // Also index epics and features already in allItems
-    getEpicItems(allItems).forEach(ep => {
-      const proj = workItemProject(ep, '');
-      epicMap[ep.id] = { title: ep.fields['System.Title'] || `#${ep.id}`, url: `https://dev.azure.com/${ORG}/${encodeURIComponent(proj)}/_workitems/edit/${ep.id}` };
+    const fetchedParents = await DevOpsItemsApiFetch.fetchParentItems(allItems, {
+      organization: ORG,
+      apiPost,
+      getFeatureItems,
+      getStoryItems,
     });
-    getFeatureItems(allItems).forEach(ft => {
-      const proj = workItemProject(ft, '');
-      featureMap[ft.id] = { title: ft.fields['System.Title'] || `#${ft.id}`, url: `https://dev.azure.com/${ORG}/${encodeURIComponent(proj)}/_workitems/edit/${ft.id}` };
+    const lookupMaps = DevOpsItemsPostprocess.buildLookupMaps(allItems, fetchedParents, {
+      workItemProject,
+      workItemUrl: (itemId, project) => `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_workitems/edit/${itemId}`,
+      isFeature: item => isWorkItemType(item, WI_TYPE_FEATURE),
+      getEpicItems,
+      getFeatureItems,
     });
+    epicMap = lookupMaps.epicMap;
+    featureMap = lookupMaps.featureMap;
 
-    // Build unique tags list for filter dropdown
-    window._allTags = [...new Set(
-      allItems.flatMap(i => (i.fields['System.Tags'] || '').split(';').map(t => t.trim()).filter(Boolean))
-    )].sort((a, b) => a.localeCompare(b));
+    window._allTags = DevOpsItemsPostprocess.collectTags(allItems);
 
     if (!preserveUiState && !dashboardMode && !roadmapViewMode && !kalkylMode && !auditMode) renderTable();
     setTabBtnsEnabled(true);
@@ -4478,11 +4204,11 @@ async function fetchItems(options = {}) {
 function getFilteredItems() {
   return DevOpsBacklogFilter.filterItems(allItems, {
     search: document.getElementById('searchBox').value,
-    orphanFilter,
+    onlyOrphans: backlogState.onlyOrphans,
     showCompletedEpics,
     selectedStatuses,
     statusFilters: STATUS_FILTERS,
-    colFilters,
+    columnFilters: backlogState.columnFilters,
     priorityField: PRIORITY_FIELD,
   }, { normalizeRoadmapValue, workItemProject });
 }
@@ -4565,47 +4291,41 @@ function renderTable() {
 
   info.style.display = 'none';
 
-  const hasActiveColFilter = Object.keys(colFilters).length > 0;
+  const hasActiveColFilter = Object.keys(backlogState.columnFilters).length > 0;
   if (filtered.length === 0 && !hasActiveColFilter) {
     wrap.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><div>Inga work items matchar filtret</div></div>`;
     return;
   }
 
-  const parentTotals = DevOpsBacklogData.buildParentTotals(allItems, {
+  const backlogTableModel = DevOpsBacklogData.buildTableModel(filtered, allItems, backlogState.groupMode, {
     getParentId: item => item?.fields?.['System.Parent'],
     getEffort: workItemEffort,
     getRemaining: item => item?.fields?.['Microsoft.VSTS.Scheduling.RemainingWork'],
-  });
-  const effortSumByParent = parentTotals.effortSumByParent;
-  const remainingSumByParent = parentTotals.remainingSumByParent;
-
-  const sortedRows = groupingMode === 'roadmap' ? buildSortedRowsByRoadmap(filtered)
-    : groupingMode === 'ao' ? buildSortedRowsByAO(filtered)
-    : groupingMode === 'maconomy' ? buildSortedRowsByMaconomy(filtered)
-    : buildSortedRows(filtered);
-
-  const backlogVisibleEpics = filtered.filter(i => isWorkItemType(i, WI_TYPE_EPIC));
-  const backlogAllExpanded = backlogVisibleEpics.length > 0 && backlogVisibleEpics.every(ep => expandedEpicIds.has(ep.id));
-  const backlogListActions = standardHierarchyListActionsHtml({
-    allExpanded: backlogAllExpanded,
-    buttonStyle: 'width:auto;padding:3px 8px;font-size:0.72rem;line-height:1.1;',
-    wrapStyle: 'padding-right:8px;'
-  });
-  const backlogListMainHeader = standardHierarchyListMainHeaderHtml({
-    listActions: backlogListActions,
-    label: globalEditMode ? `<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" aria-label="Välj alla synliga epics" ${backlogVisibleEpics.length && backlogVisibleEpics.every(item => backlogSelectedEpicIds.has(item.id)) ? 'checked' : ''} ${backlogBulkSaving || !backlogVisibleEpics.length ? 'disabled' : ''} onchange="backlogSelectVisibleEpics(this.checked)">Epic</label>` : 'Epic',
-    labelStyle: "flex:1;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);"
-  });
-
-  const groupTotals = DevOpsBacklogData.buildVisibleGroupTotals(sortedRows, parentTotals, groupingMode, {
+    isEpic: item => isWorkItemType(item, WI_TYPE_EPIC),
+    sortRows: items => backlogState.groupMode === 'roadmap' ? buildSortedRowsByRoadmap(items)
+      : backlogState.groupMode === 'ao' ? buildSortedRowsByAO(items)
+      : backlogState.groupMode === 'maconomy' ? buildSortedRowsByMaconomy(items)
+      : buildSortedRows(items),
     workItemType,
     workItemProject,
-    getEffort: workItemEffort,
-    getRemaining: item => item?.fields?.['Microsoft.VSTS.Scheduling.RemainingWork'],
     roadmapValue,
   });
-  const effortByProject = groupTotals.effortByProject;
-  const remainingByProject = groupTotals.remainingByProject;
+  const { parentTotals, sortedRows, visibleEpics: backlogVisibleEpics, effortByProject, remainingByProject } = backlogTableModel;
+  const effortSumByParent = parentTotals.effortSumByParent;
+  const remainingSumByParent = parentTotals.remainingSumByParent;
+  const backlogHeaderModel = DevOpsBacklogTableView.buildHeaderModel(allItems, backlogVisibleEpics, {
+    globalEditMode,
+    expandedEpicIds,
+    selectedEpicIds: backlogState.selectedEpicIds,
+    bulkSaving: backlogState.bulkSaving,
+    columnFilters: backlogState.columnFilters,
+    roadmapValues: ROADMAP_CANONICAL_VALUES,
+    valueAreas: BACKLOG_AFFARSOM_OPTIONS,
+  }, {
+    hierarchyListActionsHtml: standardHierarchyListActionsHtml,
+    hierarchyListMainHeaderHtml: standardHierarchyListMainHeaderHtml,
+    escHtml,
+  });
 
   const rows = DevOpsBacklogTableRows.renderRows(sortedRows, {
     effortByProject,
@@ -4613,10 +4333,10 @@ function renderTable() {
     effortSumByParent,
     remainingSumByParent,
     globalEditMode,
-    selectedEpicIds: backlogSelectedEpicIds,
-    bulkSaving: backlogBulkSaving,
-    aoMode,
-    roadmapMode: roadmapModeBacklog,
+    selectedEpicIds: backlogState.selectedEpicIds,
+    bulkSaving: backlogState.bulkSaving,
+    isAoMode: backlogState.groupMode === 'ao',
+    roadmapMode: backlogState.groupMode === 'roadmap',
     affarsomOptions: BACKLOG_AFFARSOM_OPTIONS,
     roadmapValues: ROADMAP_CANONICAL_VALUES,
     featureType: WI_TYPE_FEATURE,
@@ -4645,158 +4365,20 @@ function renderTable() {
 
 
   // ── 2. DOM write: table markup, header filters and post-render bindings ──
-  wrap.innerHTML = `
-    <table class="backlog-standard-list backlog-with-description" style="--backlog-list-w:${HIERARCHY_LIST_WIDTH}px;">
-      <thead>
-        <tr>
-          <th class="backlog-title-header">${backlogListMainHeader}</th>
-          <th data-col="id">ID</th>
-          <th data-col="typ">Typ</th>
-          <th class="backlog-description-cell">Desc.</th>
-          <th data-col="effort">Effort</th>
-          <th data-col="tshirt">T-shirt</th>
-          <th data-col="remaining">Remaining</th>
-          <th data-col="roadmap">Roadmap</th>
-          <th data-col="milestone">Milestone</th>
-          <th data-col="superepic">Super Epic</th>
-          <th data-col="maconomy">Maconomy</th>
-          <th data-col="targetapps">Target Apps</th>
-          <th data-col="status">Status</th>
-          <th data-col="tags">Tags</th>
-          <th data-col="sprint">Sprint</th>
-          <th data-col="customtyp">Typ</th>
-          <th data-col="valuearea">Affärsområde</th>
-          <th data-col="app">App</th>
-          <th data-col="andrad">Ändrad</th>
-        </tr>
-        <tr class="filter-row">
-          <th></th>
-          <th data-col="id"></th>
-          <th data-col="typ">
-            <select class="col-filter" data-fcol="typ" onchange="setColFilter('typ',this.value)">
-              <option value="">Alla</option>
-              ${['Epic','Feature','User Story','Task','Bug'].map(t=>`<option value="${t.toLowerCase()}">${t}</option>`).join('')}
-            </select>
-          </th>
-          <th class="backlog-description-cell"></th>
-          <th data-col="effort"></th>
-          <th data-col="tshirt">
-            <select class="col-filter" data-fcol="tshirt" onchange="setColFilter('tshirt',this.value)">
-              <option value="">Alla</option>
-              ${['XS','S','M','L','XL','XXL'].map(t=>`<option value="${t.toLowerCase()}">${t}</option>`).join('')}
-            </select>
-          </th>
-          <th data-col="remaining"></th>
-          <th data-col="roadmap">
-            <select class="col-filter" data-fcol="roadmap" onchange="setColFilter('roadmap',this.value)">
-              <option value="">Alla</option>
-              <option value="now">Now</option>
-              <option value="next">Next</option>
-              <option value="later">Later</option>
-              <option value="finishing">Finishing</option>
-              <option value="continous">Continous</option>
-              <option value="completed">Completed</option>
-            </select>
-          </th>
-          <th data-col="milestone"><input class="col-filter" data-fcol="milestone" placeholder="Milestone…" oninput="setColFilterDebounced('milestone',this.value)"></th>
-          <th data-col="superepic">
-            <select class="col-filter" data-fcol="superepic" onchange="setColFilter('superepic',this.value)">
-              <option value="">Alla</option>
-              ${[...new Set(allItems.map(i => i.fields['Custom.SuperEpic']).filter(Boolean))].sort().map(v=>`<option value="${v.toLowerCase()}">${v}</option>`).join('')}
-            </select>
-          </th>
-          <th data-col="maconomy"><input class="col-filter" data-fcol="maconomy" placeholder="Maconomy…" oninput="setColFilterDebounced('maconomy',this.value)"></th>
-          <th data-col="targetapps"><select class="col-filter" data-fcol="targetapps" onchange="setColFilter('targetapps',this.value)">
-            <option value="">Target Apps…</option>
-            ${[...new Set(allItems.map(i=>i.fields['Custom.Targetapps']).filter(Boolean))].sort().map(v=>`<option value="${v.toLowerCase()}" ${colFilters.targetapps===v.toLowerCase()?'selected':''}>${v}</option>`).join('')}
-          </select></th>
-          <th data-col="status">
-            <select class="col-filter" data-fcol="status" onchange="setColFilter('status',this.value)">
-              <option value="">Alla</option>
-            </select>
-          </th>
-          <th data-col="tags">
-            <select class="col-filter" data-fcol="tags" onchange="setColFilter('tags',this.value)">
-              <option value="">Alla</option>
-            </select>
-          </th>
-          <th data-col="sprint">
-            <select class="col-filter" data-fcol="sprint" onchange="setColFilter('sprint',this.value)">
-              <option value="">Alla</option>
-              ${[...new Set(allItems
-                .map(i => String(i?.fields?.['System.IterationPath'] || '').trim())
-                .filter(Boolean)
-                .map(p => (p.split('\\').filter(Boolean).pop() || p).trim())
-                .filter(Boolean))]
-                .sort((a, b) => a.localeCompare(b, 'sv-SE', { numeric: true, sensitivity: 'base' }))
-                .map(s => `<option value="${s.toLowerCase()}" ${colFilters.sprint===s.toLowerCase()?'selected':''}>${escHtml(s)}</option>`)
-                .join('')}
-            </select>
-          </th>
-          <th data-col="customtyp">
-            <select class="col-filter" data-fcol="customtyp" onchange="setColFilter('customtyp',this.value)">
-              <option value="">Alla</option>
-              ${['Underhåll','Projekt','Förbättring'].map(t=>`<option value="${t.toLowerCase()}">${t}</option>`).join('')}
-            </select>
-          </th>
-          <th data-col="valuearea">
-            <select class="col-filter" data-fcol="valuearea" onchange="setColFilter('valuearea',this.value)">
-              <option value="">Alla</option>
-              ${['Fler än ett','Företagsservice','Företagsservice, Revision','Företagsservice, Revision, Skatt','Företagsservice, Skatt','Gemensam','Revision','Revision, Skatt','Rådgivning','Skatt','Stab'].map(a=>`<option value="${a.toLowerCase()}">${a}</option>`).join('')}
-            </select>
-          </th>
-          <th data-col="app"><input class="col-filter" data-fcol="app" placeholder="App…" oninput="setColFilterDebounced('app',this.value)"></th>
-          <th data-col="andrad"></th>
-        </tr>
-      </thead>
-      <tbody>${rows || `<tr><td colspan="19" style="text-align:center;padding:24px;color:var(--muted);font-size:0.8rem;">🔍 Inga work items matchar filtret</td></tr>`}</tbody>
-    </table>`;
+  wrap.innerHTML = DevOpsBacklogTableView.renderShell({
+    listWidth: HIERARCHY_LIST_WIDTH,
+    rowsHtml: rows,
+    emptyHtml: '<tr><td colspan="19" style="text-align:center;padding:24px;color:var(--muted);font-size:0.8rem;">🔍 Inga work items matchar filtret</td></tr>',
+    ...backlogHeaderModel,
+  });
   applyColCSS();
-
-  // Add isolation click handlers to column headers (edit mode only)
-  document.querySelectorAll('thead tr:first-child th[data-col]').forEach(th => {
-    const k = th.dataset.col;
-    if (!k) return;
-    th.style.cursor = globalEditMode ? 'pointer' : '';
-    th.title = globalEditMode ? (isolatedCol === k ? 'Klicka för att återställa' : 'Klicka för att isolera kolumnen') : '';
-    th.style.color = (isolatedCol && k === isolatedCol) ? 'var(--accent2)' : '';
-    th.style.background = (isolatedCol && k === isolatedCol) ? 'rgba(88,166,255,.08)' : '';
-    th.onclick = globalEditMode ? (() => { const key = k; return () => toggleColIsolate(key); })() : null;
-  });
-
-  // Populate tags dropdown with live data
-  const tagsSelect = document.querySelector('.col-filter[data-fcol="tags"]');
-  if (tagsSelect) {
-    const tags = window._allTags || [];
-    const current = colFilters.tags || '';
-    tagsSelect.innerHTML = `<option value="">Alla (${tags.length} taggar)</option>` +
-      tags.map(t => `<option value="${t.toLowerCase()}"${t.toLowerCase()===current?' selected':''}>${t}</option>`).join('');
-  }
-
-  // Populate status dropdown with live System.State values.
-  const statusSelect = document.querySelector('.col-filter[data-fcol="status"]');
-  if (statusSelect) {
-    const states = [...new Set(
-      allItems
-        .map(i => String(i?.fields?.['System.State'] || '').trim())
-        .filter(Boolean)
-    )].sort((a, b) => a.localeCompare(b, 'sv-SE', { sensitivity: 'base' }));
-    const current = colFilters.status || '';
-    statusSelect.innerHTML = `<option value="">Alla</option>` +
-      states.map(s => {
-        const v = s.toLowerCase();
-        return `<option value="${escHtml(v)}"${v===current?' selected':''}>${escHtml(s)}</option>`;
-      }).join('');
-  }
-
-  // Restore filter inputs — innerHTML rewrite resets their values
-  document.querySelectorAll('.col-filter').forEach(el => {
-    const col = el.dataset.fcol;
-    if (!col || col === 'tags' || col === 'status') return; // tags + status handled above
-    const val = colFilters[col] || '';
-    el.value = val;
-    el.classList.toggle('active', !!val);
-  });
+  DevOpsBacklogTableView.afterRender(document, {
+    globalEditMode,
+    isolatedCol,
+    columnFilters: backlogState.columnFilters,
+    tags: window._allTags || [],
+    allItems,
+  }, { toggleColIsolate, escHtml });
 }
 
 // ──────────────────────────────────────────
@@ -5032,8 +4614,8 @@ async function sprintGoalTypeCandidatesForProject(project) {
   const proj = String(project || '').trim();
   if (!proj) return [WI_TYPE_SPRINT_GOAL];
 
-  if (sprintGoalTypeByProject.has(proj)) {
-    const cached = sprintGoalTypeByProject.get(proj);
+  if (sprintState.goalTypeByProject.has(proj)) {
+    const cached = sprintState.goalTypeByProject.get(proj);
     return cached ? [cached, WI_TYPE_SPRINT_GOAL, 'Sprint goal'] : [WI_TYPE_SPRINT_GOAL, 'Sprint goal'];
   }
 
@@ -5066,7 +4648,7 @@ async function sprintGoalTypeCandidatesForProject(project) {
   }
 
   if (!chosen) chosen = WI_TYPE_SPRINT_GOAL;
-  sprintGoalTypeByProject.set(proj, chosen);
+  sprintState.goalTypeByProject.set(proj, chosen);
 
   return [...new Set([chosen, ...preferred].map(x => String(x || '').trim()).filter(Boolean))];
 }
@@ -5079,7 +4661,7 @@ async function sprintCreateGoalWithTypeFallback(project, createOps) {
   for (const typeName of candidates) {
     const res = await witCreate(sprintGoalCreateUrl(project, typeName), createOps);
     if (res.ok) {
-      sprintGoalTypeByProject.set(String(project || '').trim(), typeName);
+      sprintState.goalTypeByProject.set(String(project || '').trim(), typeName);
       return { res, typeName };
     }
     lastStatus = res.status;
@@ -5190,11 +4772,11 @@ function sprintRememberTeamAreaPaths(project, team, areaPaths) {
   const cleanTeam = String(team || '').trim();
   if (!cleanProject || !cleanTeam) return;
   const uniquePaths = [...new Set((areaPaths || []).map(path => String(path || '').trim()).filter(Boolean))];
-  sprintTeamAreaPathsByProjectTeam.set(sprintTeamScopeKey(cleanProject, cleanTeam), uniquePaths);
+  sprintState.teamAreaPathsByProjectTeam.set(sprintTeamScopeKey(cleanProject, cleanTeam), uniquePaths);
 }
 
 function sprintTeamAreaPaths(project, team) {
-  return sprintTeamAreaPathsByProjectTeam.get(sprintTeamScopeKey(project, team)) || [];
+  return sprintState.teamAreaPathsByProjectTeam.get(sprintTeamScopeKey(project, team)) || [];
 }
 
 function sprintSelectedTeamForProject(project) {
@@ -5207,7 +4789,7 @@ function sprintSelectedTeamForProject(project) {
     .filter(Boolean);
   const uniqueTeams = [...new Set(selectedTeams)];
   if (uniqueTeams.length === 1) return uniqueTeams[0];
-  if (sprintTeamFilter && uniqueTeams.includes(sprintTeamFilter)) return sprintTeamFilter;
+  if (sprintState.teamFilter && uniqueTeams.includes(sprintState.teamFilter)) return sprintState.teamFilter;
   return '';
 }
 
@@ -5297,7 +4879,7 @@ function sprintSelectedTeamsForProject(project) {
 }
 
 function sprintFilterIterationCatalogByScope() {
-  return DevOpsSprintIterations.filterCatalogByScope(sprintIterationsCatalog, selectedProjects, allItems.filter(sprintGoalType), sprintItemMatchesAllowedAreaPaths);
+  return DevOpsSprintIterations.filterCatalogByScope(sprintState.iterationsCatalog, selectedProjects, allItems.filter(sprintGoalType), sprintItemMatchesAllowedAreaPaths);
 }
 
 // ── Sprint rank helpers ───────────────────────────────────────────────────────
@@ -5561,28 +5143,28 @@ async function sprintSaveMoveAndRank(itemId, targetPath, beforeItemId = null) {
 }
 
 function sprintDragStart(event, itemId) {
-  sprintDragItemId = itemId;
+  sprintState.dragItemId = itemId;
   event.dataTransfer.setData('itemId', String(itemId));
   event.dataTransfer.effectAllowed = 'move';
 }
 
 function sprintDragEnd() {
-  sprintDragItemId = null;
-  sprintGoalDropBeforeId = null;
+  sprintState.dragItemId = null;
+  sprintState.goalDropBeforeId = null;
   sprintClearGoalDropPlaceholder();
   document.querySelectorAll('.sprint-goal-card-drop-target').forEach(el => sprintResetGoalDropVisual(el));
 }
 
 function sprintFocusChipDragStart(event, itemId) {
-  sprintLinkDragTicketId = itemId;
+  sprintState.linkDragTicketId = itemId;
   event.dataTransfer.setData('sprintLinkTicketId', String(itemId));
   event.dataTransfer.setData('text/plain', `sprint-link-ticket:${itemId}`);
   event.dataTransfer.effectAllowed = 'link';
 }
 
 function sprintFocusChipDragEnd() {
-  sprintLinkDragTicketId = null;
-  sprintGoalDropBeforeId = null;
+  sprintState.linkDragTicketId = null;
+  sprintState.goalDropBeforeId = null;
   sprintClearGoalDropPlaceholder();
   document.querySelectorAll('.sprint-goal-card-drop-target').forEach(el => sprintResetGoalDropVisual(el));
 }
@@ -5616,13 +5198,13 @@ function sprintDragData(event) {
   } catch (e) {
     // Ignore dataTransfer access errors and rely on fallback globals.
   }
-  if (!dragGoalId && sprintDragItemId) dragGoalId = Number(sprintDragItemId);
-  if (!dragIssueId && sprintLinkDragTicketId) dragIssueId = Number(sprintLinkDragTicketId);
+  if (!dragGoalId && sprintState.dragItemId) dragGoalId = Number(sprintState.dragItemId);
+  if (!dragIssueId && sprintState.linkDragTicketId) dragIssueId = Number(sprintState.linkDragTicketId);
   return { dragGoalId, dragIssueId };
 }
 
 function sprintClearGoalDropPlaceholder() {
-  sprintGoalDropBeforeId = null;
+  sprintState.goalDropBeforeId = null;
   document.querySelectorAll('.sprint-goal-drop-placeholder').forEach(el => el.remove());
 }
 
@@ -5655,13 +5237,13 @@ function sprintMoveGoalDropPlaceholder(card, placeAfter = false) {
   if (placeAfter) {
     if (nextGoal) {
       const beforeId = Number(nextGoal.getAttribute('data-goal-id') || 0);
-      sprintGoalDropBeforeId = beforeId || null;
+      sprintState.goalDropBeforeId = beforeId || null;
       if (ph.nextSibling !== nextGoal) parent.insertBefore(ph, nextGoal);
       return;
     }
 
     // End-of-list insert: no "before" target.
-    sprintGoalDropBeforeId = null;
+    sprintState.goalDropBeforeId = null;
     const tailControl = parent.querySelector('button[data-sprint-path], input[data-sprint-path]');
     if (tailControl) {
       if (ph.nextSibling !== tailControl) parent.insertBefore(ph, tailControl);
@@ -5672,7 +5254,7 @@ function sprintMoveGoalDropPlaceholder(card, placeAfter = false) {
   }
 
   const beforeId = Number(card.getAttribute('data-goal-id') || 0);
-  sprintGoalDropBeforeId = beforeId || null;
+  sprintState.goalDropBeforeId = beforeId || null;
   if (ph.nextSibling !== card) parent.insertBefore(ph, card);
 }
 
@@ -5735,7 +5317,7 @@ function sprintRelationTargetId(relUrl) {
 
 async function sprintLoadGoalLinkMarkers(ticketIds) {
   const ids = [...new Set((ticketIds || []).map(Number).filter(Boolean))]
-    .filter(id => !sprintLinkRelationLoadedIds.has(id));
+    .filter(id => !sprintState.linkRelationLoadedIds.has(id));
   if (!ids.length) return false;
 
   const sprintGoalIds = new Set(allItems.filter(sprintGoalType).map(i => i.id));
@@ -5747,22 +5329,22 @@ async function sprintLoadGoalLinkMarkers(ticketIds) {
     const linkedGoalIds = DevOpsSprintGoalLinks.linkedGoalIds(relations, sprintGoalIds);
     const hasGoalLink = linkedGoalIds.size > 0;
 
-    const hadMarker = sprintLinkedTicketIds.has(wid);
+    const hadMarker = sprintState.linkedTicketIds.has(wid);
     if (hasGoalLink && !hadMarker) {
-      sprintLinkedTicketIds.add(wid);
+      sprintState.linkedTicketIds.add(wid);
       changed = true;
     }
     if (!hasGoalLink && hadMarker) {
-      sprintLinkedTicketIds.delete(wid);
+      sprintState.linkedTicketIds.delete(wid);
       changed = true;
     }
 
-    const prevLinks = sprintTicketGoalLinkMap.get(wid) || new Set();
+    const prevLinks = sprintState.ticketGoalLinkMap.get(wid) || new Set();
     const sameLinks = DevOpsSprintGoalLinks.sameIdSet(prevLinks, linkedGoalIds);
     if (!sameLinks) {
       changed = true;
-      if (hasGoalLink) sprintTicketGoalLinkMap.set(wid, linkedGoalIds);
-      else sprintTicketGoalLinkMap.delete(wid);
+      if (hasGoalLink) sprintState.ticketGoalLinkMap.set(wid, linkedGoalIds);
+      else sprintState.ticketGoalLinkMap.delete(wid);
     }
   };
 
@@ -5783,7 +5365,7 @@ async function sprintLoadGoalLinkMarkers(ticketIds) {
       // Only treat this ID as loaded if relations were actually returned.
       if (!Object.prototype.hasOwnProperty.call(wi, 'relations')) return;
 
-      sprintLinkRelationLoadedIds.add(wid);
+      sprintState.linkRelationLoadedIds.add(wid);
       unresolved.delete(wid);
       applyMarkerForRelations(wid, wi.relations || []);
     });
@@ -5795,7 +5377,7 @@ async function sprintLoadGoalLinkMarkers(ticketIds) {
     const wi = await sprintFetchWorkItemWithRelations(wid, project);
     if (!wi) continue;
 
-    sprintLinkRelationLoadedIds.add(wid);
+    sprintState.linkRelationLoadedIds.add(wid);
     applyMarkerForRelations(wid, wi.relations || []);
   }
 
@@ -5820,11 +5402,11 @@ async function sprintLinkTicketToGoal(ticketId, goalId) {
     const existing = DevOpsSprintGoalLinks.hasRelatedUrlTo(relations, goalId);
 
     if (existing) {
-      sprintLinkedTicketIds.add(ticketId);
-      sprintLinkRelationLoadedIds.add(ticketId);
-      if (!sprintTicketGoalLinkMap.has(ticketId)) sprintTicketGoalLinkMap.set(ticketId, new Set());
-      sprintTicketGoalLinkMap.get(ticketId).add(goalId);
-      if (activeTab === 'sprint' && (sprintFocusPath || sprintFocusPhase)) scheduleSprintRender();
+      sprintState.linkedTicketIds.add(ticketId);
+      sprintState.linkRelationLoadedIds.add(ticketId);
+      if (!sprintState.ticketGoalLinkMap.has(ticketId)) sprintState.ticketGoalLinkMap.set(ticketId, new Set());
+      sprintState.ticketGoalLinkMap.get(ticketId).add(goalId);
+      if (activeTab === 'sprint' && (sprintState.focusPath || sprintState.focusPhase)) scheduleSprintRender();
       showToast('Ticket är redan länkad till detta sprintmål.');
       return;
     }
@@ -5845,11 +5427,11 @@ async function sprintLinkTicketToGoal(ticketId, goalId) {
       throw new Error('Länken sparades inte i Azure DevOps.');
     }
 
-    sprintLinkedTicketIds.add(ticketId);
-    sprintLinkRelationLoadedIds.add(ticketId);
-    sprintTicketGoalLinkMap.set(ticketId, new Set([goalId]));
+    sprintState.linkedTicketIds.add(ticketId);
+    sprintState.linkRelationLoadedIds.add(ticketId);
+    sprintState.ticketGoalLinkMap.set(ticketId, new Set([goalId]));
     ticket.relations = verifiedRelations;
-    if (activeTab === 'sprint' && (sprintFocusPath || sprintFocusPhase)) scheduleSprintRender();
+    if (activeTab === 'sprint' && (sprintState.focusPath || sprintState.focusPhase)) scheduleSprintRender();
 
     showToast(replacedCount ? 'Ticket flyttad till nytt sprintmål' : 'Ticket länkad till sprintmål');
   } catch (e) {
@@ -5869,7 +5451,7 @@ async function sprintDropOnGoalCard(event, goalId) {
   } catch (e) {
     // dataTransfer might not be accessible
   }
-  if (!linkTicketId && sprintLinkDragTicketId) linkTicketId = sprintLinkDragTicketId;
+  if (!linkTicketId && sprintState.linkDragTicketId) linkTicketId = sprintState.linkDragTicketId;
 
   if (linkTicketId) {
     try {
@@ -5884,13 +5466,13 @@ async function sprintDropOnGoalCard(event, goalId) {
 }
 
 function sprintGoalLinkedTicketItems(goalId) {
-  return DevOpsSprintGoalLinks.linkedTicketItems(sprintTicketGoalLinkMap, allItems, goalId);
+  return DevOpsSprintGoalLinks.linkedTicketItems(sprintState.ticketGoalLinkMap, allItems, goalId);
 }
 
 async function sprintDropOnColumn(event) {
   event.preventDefault();
   event.stopPropagation();
-  const beforeItemIdFromPlaceholder = sprintGoalDropBeforeId;
+  const beforeItemIdFromPlaceholder = sprintState.goalDropBeforeId;
   sprintClearGoalDropPlaceholder();
   
   // Get element styling back to normal
@@ -5908,7 +5490,7 @@ async function sprintDropOnColumn(event) {
   } catch (e) {
     // dataTransfer might not be accessible
   }
-  if (!itemId && sprintDragItemId) itemId = sprintDragItemId;
+  if (!itemId && sprintState.dragItemId) itemId = sprintState.dragItemId;
   
   if (!itemId || !targetPath) return;
 
@@ -5944,7 +5526,7 @@ async function sprintDropBeforeCard(event, beforeItemId) {
   } catch (e) {
     // dataTransfer might not be accessible
   }
-  if (!itemId && sprintDragItemId) itemId = sprintDragItemId;
+  if (!itemId && sprintState.dragItemId) itemId = sprintState.dragItemId;
   
   if (!itemId || itemId === beforeItemId) return;
 
@@ -6083,7 +5665,7 @@ function sprintIterationCandidatesForProject(project, rawPath) {
 }
 
 function sprintResolveIterationPath(project, rawPath) {
-  return DevOpsSprintIterations.resolveIterationPath(project, rawPath, sprintIterationsCatalog);
+  return DevOpsSprintIterations.resolveIterationPath(project, rawPath, sprintState.iterationsCatalog);
 }
 
 // Iteration paths already used by loaded sprint goals in the project (item order).
@@ -6095,7 +5677,7 @@ function sprintGoalIterationPathsForProject(project) {
 }
 
 function sprintIterationPatchCandidates(project, rawPath) {
-  return DevOpsSprintIterations.patchCandidates(project, rawPath, sprintIterationsCatalog, sprintGoalIterationPathsForProject(project));
+  return DevOpsSprintIterations.patchCandidates(project, rawPath, sprintState.iterationsCatalog, sprintGoalIterationPathsForProject(project));
 }
 
 async function sprintProjectIterationPathsFromApi(project) {
@@ -6171,7 +5753,7 @@ async function sprintIterationPatchCandidatesValidated(project, rawPath) {
   if (!candidates.length) return [];
   const apiPaths = await sprintProjectIterationPathsFromApi(project);
   return DevOpsSprintIterations.validateCandidates(project, rawPath, candidates, {
-    catalog: sprintIterationsCatalog,
+    catalog: sprintState.iterationsCatalog,
     apiPaths,
     debug: sprintDebug,
   });
@@ -6179,7 +5761,7 @@ async function sprintIterationPatchCandidatesValidated(project, rawPath) {
 
 function sprintProjectForPath(pathKey) {
   return DevOpsSprintIterations.projectForPath(pathKey, {
-    catalog: sprintIterationsCatalog,
+    catalog: sprintState.iterationsCatalog,
     sprintGoals: allItems.filter(sprintGoalType),
     getProject: workItemProject,
     selectedProjects,
@@ -6187,7 +5769,7 @@ function sprintProjectForPath(pathKey) {
 }
 
 function sprintStartInlineCreate(pathKey) {
-  sprintInlineCreatePath = String(pathKey || '').trim();
+  sprintState.inlineCreatePath = String(pathKey || '').trim();
   renderSprintGoals();
   setTimeout(() => {
     const el = document.getElementById('sprintInlineCreateInput');
@@ -6199,16 +5781,16 @@ function sprintStartInlineCreate(pathKey) {
 }
 
 function sprintCancelInlineCreate() {
-  sprintInlineCreatePath = null;
-  sprintInlineCreateBusy = false;
+  sprintState.inlineCreatePath = null;
+  sprintState.inlineCreateBusy = false;
   scheduleSprintRender();
 }
 
 async function sprintCommitInlineCreate(inputEl) {
-  if (sprintInlineCreateBusy || !inputEl) return;
+  if (sprintState.inlineCreateBusy || !inputEl) return;
   if (inputEl.dataset.creating === '1') return;
 
-  const pathKey = String(inputEl.getAttribute('data-sprint-path') || sprintInlineCreatePath || '').trim();
+  const pathKey = String(inputEl.getAttribute('data-sprint-path') || sprintState.inlineCreatePath || '').trim();
   const title = String(inputEl.value || '').trim();
   if (!title) {
     sprintCancelInlineCreate();
@@ -6221,15 +5803,15 @@ async function sprintCommitInlineCreate(inputEl) {
     sprintCancelInlineCreate();
     return;
   }
-  const areaPath = await sprintResolveCreationAreaPath(project, sprintTeamFilter);
+  const areaPath = await sprintResolveCreationAreaPath(project, sprintState.teamFilter);
 
   const createOps = [
     { op: 'add', path: '/fields/System.Title', value: title },
     { op: 'add', path: '/fields/System.AreaPath', value: areaPath },
   ];
-  if (sprintTeamFilter) createOps.push({ op: 'add', path: '/fields/Custom.Team', value: sprintTeamFilter });
+  if (sprintState.teamFilter) createOps.push({ op: 'add', path: '/fields/Custom.Team', value: sprintState.teamFilter });
 
-  sprintInlineCreateBusy = true;
+  sprintState.inlineCreateBusy = true;
   inputEl.dataset.creating = '1';
   try {
     const { res } = await sprintCreateGoalWithTypeFallback(project, createOps);
@@ -6256,15 +5838,15 @@ async function sprintCommitInlineCreate(inputEl) {
 
     const finalPath = (created.fields && created.fields['System.IterationPath']) || (targetPath || '');
     const hydrated = await sprintFetchWorkItemById(created.id, project);
-    allItems.push(hydrated || sprintCoerceCreatedGoal(created, project, title, finalPath, sprintTeamFilter, areaPath));
+    allItems.push(hydrated || sprintCoerceCreatedGoal(created, project, title, finalPath, sprintState.teamFilter, areaPath));
     if (!iterationSet) {
       showToast('Goal skapad, men iteration kunde inte sättas automatiskt.');
     }
-    sprintInlineCreatePath = null;
-    sprintInlineCreateBusy = false;
+    sprintState.inlineCreatePath = null;
+    sprintState.inlineCreateBusy = false;
     scheduleSprintRender();
   } catch (e) {
-    sprintInlineCreateBusy = false;
+    sprintState.inlineCreateBusy = false;
     inputEl.dataset.creating = '0';
     showToast(`Kunde inte skapa Sprint goal: ${formatApiError(e)}`);
   }
@@ -6273,9 +5855,9 @@ async function sprintCommitInlineCreate(inputEl) {
 function sprintStartInlineEdit(event, itemId) {
   event.preventDefault();
   event.stopPropagation();
-  if (sprintInlineEditBusy) return;
+  if (sprintState.inlineEditBusy) return;
 
-  sprintInlineEditItemId = itemId;
+  sprintState.inlineEditItemId = itemId;
   renderSprintGoals();
   setTimeout(() => {
     const el = document.getElementById(`sprintInlineEditInput-${itemId}`);
@@ -6287,13 +5869,13 @@ function sprintStartInlineEdit(event, itemId) {
 }
 
 function sprintCancelInlineEdit() {
-  sprintInlineEditItemId = null;
-  sprintInlineEditBusy = false;
+  sprintState.inlineEditItemId = null;
+  sprintState.inlineEditBusy = false;
   scheduleSprintRender();
 }
 
 async function sprintCommitInlineEdit(inputEl) {
-  if (!inputEl || sprintInlineEditBusy) return;
+  if (!inputEl || sprintState.inlineEditBusy) return;
 
   const itemId = Number(inputEl.getAttribute('data-item-id') || '0');
   const item = allItems.find(i => i.id === itemId);
@@ -6315,7 +5897,7 @@ async function sprintCommitInlineEdit(inputEl) {
     return;
   }
 
-  sprintInlineEditBusy = true;
+  sprintState.inlineEditBusy = true;
   try {
     const res = await witPatch(itemId, [{ op: 'add', path: '/fields/System.Title', value: title }]);
     if (!res.ok) {
@@ -6323,11 +5905,11 @@ async function sprintCommitInlineEdit(inputEl) {
       throw new Error(`HTTP ${res.status}: ${errText}`);
     }
     item.fields['System.Title'] = title;
-    sprintInlineEditItemId = null;
-    sprintInlineEditBusy = false;
+    sprintState.inlineEditItemId = null;
+    sprintState.inlineEditBusy = false;
     scheduleSprintRender();
   } catch (e) {
-    sprintInlineEditBusy = false;
+    sprintState.inlineEditBusy = false;
     showToast(`Kunde inte uppdatera titel: ${formatApiError(e)}`);
   }
 }
@@ -6419,7 +6001,7 @@ async function createSprintGoal() {
 }
 
 function sprintColumnMetaForPath(path) {
-  return DevOpsSprintIterations.columnMeta(path, sprintIterationsCatalog);
+  return DevOpsSprintIterations.columnMeta(path, sprintState.iterationsCatalog);
 }
 
 function sprintBacklogPathKey(project) {
@@ -6435,11 +6017,11 @@ function sprintBacklogProjectFromKey(path) {
 }
 
 function sprintIsIterationLikePath(path) {
-  return DevOpsSprintIterations.isIterationLikePath(path, sprintIterationsCatalog);
+  return DevOpsSprintIterations.isIterationLikePath(path, sprintState.iterationsCatalog);
 }
 
 function sprintPathIdentity(path) {
-  return DevOpsSprintIterations.pathIdentity(path, sprintIterationsCatalog);
+  return DevOpsSprintIterations.pathIdentity(path, sprintState.iterationsCatalog);
 }
 
 function kanbanIsNoSprintPath(path) {
@@ -6459,10 +6041,10 @@ function kanbanSprintIdentity(path, fallbackProject = '') {
 }
 
 function sprintEnterFocus(pathKey) {
-  sprintFocusPath = pathKey;
-  sprintFocusPhase = null;
-  sprintFocusListOnlyCurrent = false;
-  sprintFocusGroupByGoal = false;
+  sprintState.focusPath = pathKey;
+  sprintState.focusPhase = null;
+  sprintState.focusListOnlyCurrent = false;
+  sprintState.focusGroupByGoal = false;
   renderSprintGoals();
 }
 
@@ -6470,13 +6052,13 @@ function sprintToggleHeaderFocus(pathKey) {
   const targetPath = String(pathKey || '').trim();
   if (!targetPath) return;
 
-  const isSingleSprintFocus = !sprintFocusPhase && String(sprintFocusPath || '').trim() === targetPath;
+  const isSingleSprintFocus = !sprintState.focusPhase && String(sprintState.focusPath || '').trim() === targetPath;
   if (isSingleSprintFocus) {
-    if (sprintFocusRestorePath || sprintFocusRestorePhase) {
-      sprintFocusPath = sprintFocusRestorePath || null;
-      sprintFocusPhase = sprintFocusRestorePhase || null;
-      sprintFocusRestorePath = null;
-      sprintFocusRestorePhase = null;
+    if (sprintState.focusRestorePath || sprintState.focusRestorePhase) {
+      sprintState.focusPath = sprintState.focusRestorePath || null;
+      sprintState.focusPhase = sprintState.focusRestorePhase || null;
+      sprintState.focusRestorePath = null;
+      sprintState.focusRestorePhase = null;
       renderSprintGoals();
       return;
     }
@@ -6484,31 +6066,31 @@ function sprintToggleHeaderFocus(pathKey) {
     return;
   }
 
-  sprintFocusRestorePath = sprintFocusPath || null;
-  sprintFocusRestorePhase = sprintFocusPhase || null;
+  sprintState.focusRestorePath = sprintState.focusPath || null;
+  sprintState.focusRestorePhase = sprintState.focusPhase || null;
   sprintEnterFocus(targetPath);
 }
 
 function sprintEnterFocusByPhase(phaseKey, focusPath = '') {
-  sprintFocusPhase = String(phaseKey || '').trim() || null;
-  sprintFocusPath = String(focusPath || '').trim() || sprintFocusPath || null;
-  sprintFocusListOnlyCurrent = false;
-  sprintFocusGroupByGoal = false;
+  sprintState.focusPhase = String(phaseKey || '').trim() || null;
+  sprintState.focusPath = String(focusPath || '').trim() || sprintState.focusPath || null;
+  sprintState.focusListOnlyCurrent = false;
+  sprintState.focusGroupByGoal = false;
   renderSprintGoals();
 }
 
 function sprintExitFocus() {
-  sprintFocusPath = null;
-  sprintFocusPhase = null;
-  sprintFocusRestorePath = null;
-  sprintFocusRestorePhase = null;
-  sprintFocusListOnlyCurrent = false;
-  sprintFocusGroupByGoal = false;
+  sprintState.focusPath = null;
+  sprintState.focusPhase = null;
+  sprintState.focusRestorePath = null;
+  sprintState.focusRestorePhase = null;
+  sprintState.focusListOnlyCurrent = false;
+  sprintState.focusGroupByGoal = false;
   renderSprintGoals();
 }
 
 function sprintOpenEditModal(pathKey) {
-  sprintEditModalPath = pathKey;
+  sprintState.editModalPath = pathKey;
   const meta = sprintColumnMetaForPath(pathKey);
   const startDateVal = meta.startDate ? meta.startDate.split('T')[0] : '';
   const finishDateVal = meta.finishDate ? meta.finishDate.split('T')[0] : '';
@@ -6531,7 +6113,7 @@ function sprintOpenEditModal(pathKey) {
       if (e.key === 'Escape') {
         sprintCloseEditModal();
         document.removeEventListener('keydown', handleKey);
-      } else if (e.key === 'Enter' && !sprintEditModalBusy) {
+      } else if (e.key === 'Enter' && !sprintState.editModalBusy) {
         sprintSaveEditModal();
       }
     };
@@ -6542,12 +6124,12 @@ function sprintOpenEditModal(pathKey) {
 function sprintCloseEditModal() {
   const modal = document.getElementById('sprintEditModal');
   if (modal) modal.style.display = 'none';
-  sprintEditModalPath = null;
-  sprintEditModalBusy = false;
+  sprintState.editModalPath = null;
+  sprintState.editModalBusy = false;
 }
 
 async function sprintSaveEditModal() {
-  if (!sprintEditModalPath || sprintEditModalBusy) return;
+  if (!sprintState.editModalPath || sprintState.editModalBusy) return;
   
   const newName = (document.getElementById('sprintEditName')?.value || '').trim();
   const rawStartDate = document.getElementById('sprintEditStartDate')?.value || '';
@@ -6565,15 +6147,15 @@ async function sprintSaveEditModal() {
     return;
   }
   
-  sprintEditModalBusy = true;
+  sprintState.editModalBusy = true;
   
   try {
-    const meta = sprintColumnMetaForPath(sprintEditModalPath);
+    const meta = sprintColumnMetaForPath(sprintState.editModalPath);
     const project = meta.project;
     
     if (!project) {
       showToast('Kan inte hitta projektinformation för sprint');
-      sprintEditModalBusy = false;
+      sprintState.editModalBusy = false;
       return;
     }
     
@@ -6582,7 +6164,7 @@ async function sprintSaveEditModal() {
     
     // Build the iteration path structure for the API
     // Extract path parts to reconstruct the path for update
-    const pathParts = sprintEditModalPath.split('\\').filter(p => p);
+    const pathParts = sprintState.editModalPath.split('\\').filter(p => p);
     const parentPath = pathParts.slice(0, -1).join('\\');
     
     const payload = {
@@ -6603,15 +6185,15 @@ async function sprintSaveEditModal() {
       const errText = await res.text();
       showToast(`Fel vid uppdatering av sprint: ${res.status}`);
       console.error('Sprint update error:', errText);
-      sprintEditModalBusy = false;
+      sprintState.editModalBusy = false;
       return;
     }
     
     // Update the catalog
-    const catalogIdx = sprintIterationsCatalog.findIndex(i => i.path === sprintEditModalPath);
+    const catalogIdx = sprintState.iterationsCatalog.findIndex(i => i.path === sprintState.editModalPath);
     if (catalogIdx >= 0) {
-      sprintIterationsCatalog[catalogIdx] = {
-        ...sprintIterationsCatalog[catalogIdx],
+      sprintState.iterationsCatalog[catalogIdx] = {
+        ...sprintState.iterationsCatalog[catalogIdx],
         name: newName,
         startDate: newStartDate ? new Date(newStartDate + 'T00:00:00Z').toISOString() : '',
         finishDate: newFinishDate ? new Date(newFinishDate + 'T00:00:00Z').toISOString() : ''
@@ -6625,7 +6207,7 @@ async function sprintSaveEditModal() {
     showToast(`Fel: ${formatApiError(err)}`);
     console.error('Sprint update error:', err);
   } finally {
-    sprintEditModalBusy = false;
+    sprintState.editModalBusy = false;
   }
 }
 
@@ -6642,7 +6224,7 @@ function sprintPredictNextSprintDates(lastStartDate, lastFinishDate) {
 }
 
 function sprintOpenCreateModal(projectName, lastSprintName, lastStartDate, lastFinishDate) {
-  sprintCreateModalProject = projectName;
+  sprintState.createModalProject = projectName;
   
   const predictedName = sprintPredictNextSprintName(lastSprintName || 'Sprint');
   const predictedDates = sprintPredictNextSprintDates(lastStartDate, lastFinishDate);
@@ -6656,31 +6238,31 @@ function sprintOpenCreateModal(projectName, lastSprintName, lastStartDate, lastF
     document.getElementById('sprintCreateName').focus();
     
     // Ensure we do not accumulate duplicate listeners between openings.
-    if (sprintCreateModalKeyHandler) {
-      document.removeEventListener('keydown', sprintCreateModalKeyHandler);
-      sprintCreateModalKeyHandler = null;
+    if (sprintState.createModalKeyHandler) {
+      document.removeEventListener('keydown', sprintState.createModalKeyHandler);
+      sprintState.createModalKeyHandler = null;
     }
-    if (sprintCreateModalOverlayHandler) {
-      modal.removeEventListener('click', sprintCreateModalOverlayHandler);
-      sprintCreateModalOverlayHandler = null;
+    if (sprintState.createModalOverlayHandler) {
+      modal.removeEventListener('click', sprintState.createModalOverlayHandler);
+      sprintState.createModalOverlayHandler = null;
     }
 
     // Add keyboard handlers
-    sprintCreateModalKeyHandler = (e) => {
+    sprintState.createModalKeyHandler = (e) => {
       if (e.key === 'Escape') {
         sprintCloseCreateModal();
-      } else if (e.key === 'Enter' && !sprintCreateModalBusy) {
+      } else if (e.key === 'Enter' && !sprintState.createModalBusy) {
         e.preventDefault();
         sprintSaveCreateModal();
       }
     };
-    document.addEventListener('keydown', sprintCreateModalKeyHandler);
+    document.addEventListener('keydown', sprintState.createModalKeyHandler);
     
     // Add close on background click
-    sprintCreateModalOverlayHandler = (e) => {
+    sprintState.createModalOverlayHandler = (e) => {
       if (e.target === modal) sprintCloseCreateModal();
     };
-    modal.addEventListener('click', sprintCreateModalOverlayHandler);
+    modal.addEventListener('click', sprintState.createModalOverlayHandler);
   }
 }
 
@@ -6688,21 +6270,21 @@ function sprintCloseCreateModal() {
   const modal = document.getElementById('sprintCreateModal');
   if (modal) {
     modal.style.display = 'none';
-    if (sprintCreateModalOverlayHandler) {
-      modal.removeEventListener('click', sprintCreateModalOverlayHandler);
-      sprintCreateModalOverlayHandler = null;
+    if (sprintState.createModalOverlayHandler) {
+      modal.removeEventListener('click', sprintState.createModalOverlayHandler);
+      sprintState.createModalOverlayHandler = null;
     }
   }
-  if (sprintCreateModalKeyHandler) {
-    document.removeEventListener('keydown', sprintCreateModalKeyHandler);
-    sprintCreateModalKeyHandler = null;
+  if (sprintState.createModalKeyHandler) {
+    document.removeEventListener('keydown', sprintState.createModalKeyHandler);
+    sprintState.createModalKeyHandler = null;
   }
-  sprintCreateModalProject = null;
-  sprintCreateModalBusy = false;
+  sprintState.createModalProject = null;
+  sprintState.createModalBusy = false;
 }
 
 async function sprintSaveCreateModal() {
-  if (!sprintCreateModalProject || sprintCreateModalBusy) return;
+  if (!sprintState.createModalProject || sprintState.createModalBusy) return;
   
   const newName = (document.getElementById('sprintCreateName')?.value || '').trim();
   const rawStartDate = document.getElementById('sprintCreateStartDate')?.value || '';
@@ -6725,11 +6307,11 @@ async function sprintSaveCreateModal() {
     return;
   }
   
-  sprintCreateModalBusy = true;
+  sprintState.createModalBusy = true;
   
   try {
     // Create iteration via classification nodes API
-    const createUrl = `https://dev.azure.com/${ORG}/${encodeURIComponent(sprintCreateModalProject)}/_apis/wit/classificationnodes/iterations?api-version=7.1`;
+    const createUrl = `https://dev.azure.com/${ORG}/${encodeURIComponent(sprintState.createModalProject)}/_apis/wit/classificationnodes/iterations?api-version=7.1`;
     
     const payload = {
       name: newName,
@@ -6745,7 +6327,7 @@ async function sprintSaveCreateModal() {
       const errText = await res.text();
       showToast(`Fel vid skapande av sprint: ${res.status}`);
       console.error('Sprint create error:', errText);
-      sprintCreateModalBusy = false;
+      sprintState.createModalBusy = false;
       return;
     }
     
@@ -6758,9 +6340,9 @@ async function sprintSaveCreateModal() {
     const apiPath = (apiPathParts.length >= 3 && /^iterations?$/i.test(apiPathParts[1]))
       ? [apiPathParts[0], ...apiPathParts.slice(2)].join('\\')
       : apiPathRaw;
-    const newPath = apiPath || `${sprintCreateModalProject}\\${newName}`;
-    sprintIterationsCatalog.push({
-      project: sprintCreateModalProject,
+    const newPath = apiPath || `${sprintState.createModalProject}\\${newName}`;
+    sprintState.iterationsCatalog.push({
+      project: sprintState.createModalProject,
       path: newPath,
       name: newName,
       startDate: new Date(newStartDate + 'T00:00:00Z').toISOString(),
@@ -6774,7 +6356,7 @@ async function sprintSaveCreateModal() {
     showToast(`Fel: ${formatApiError(err)}`);
     console.error('Sprint create error:', err);
   } finally {
-    sprintCreateModalBusy = false;
+    sprintState.createModalBusy = false;
   }
 }
 
@@ -6784,13 +6366,13 @@ function sprintBindFocusControls(wrap) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const focusPath = btn.getAttribute('data-focus-path') || '';
-      const isCurrentFocus = sprintFocusPhase === 'Nu';
-      const canRestoreCurrentSprints = !sprintFocusPhase && !!sprintFocusPath && sprintFocusRestorePhase === 'Nu';
+      const isCurrentFocus = sprintState.focusPhase === 'Nu';
+      const canRestoreCurrentSprints = !sprintState.focusPhase && !!sprintState.focusPath && sprintState.focusRestorePhase === 'Nu';
       if (canRestoreCurrentSprints) {
-        sprintFocusPath = sprintFocusRestorePath || focusPath || null;
-        sprintFocusPhase = 'Nu';
-        sprintFocusRestorePath = null;
-        sprintFocusRestorePhase = null;
+        sprintState.focusPath = sprintState.focusRestorePath || focusPath || null;
+        sprintState.focusPhase = 'Nu';
+        sprintState.focusRestorePath = null;
+        sprintState.focusRestorePhase = null;
         renderSprintGoals();
       } else if (isCurrentFocus) {
         sprintExitFocus();
@@ -6803,7 +6385,7 @@ function sprintBindFocusControls(wrap) {
   wrap.querySelectorAll('.sprint-focus-list-filter-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      sprintFocusListOnlyCurrent = !sprintFocusListOnlyCurrent;
+      sprintState.focusListOnlyCurrent = !sprintState.focusListOnlyCurrent;
       scheduleSprintRender();
     });
   });
@@ -6825,7 +6407,7 @@ function sprintBindFocusControls(wrap) {
   wrap.querySelectorAll('.sprint-focus-listgroup-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      sprintFocusListGroupMode = btn.getAttribute('data-sfgmode') || 'projekt';
+      sprintState.focusListGroupMode = btn.getAttribute('data-sfgmode') || 'projekt';
       scheduleSprintRender();
     });
   });
@@ -6833,7 +6415,7 @@ function sprintBindFocusControls(wrap) {
   wrap.querySelectorAll('.sprint-focus-group-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      sprintFocusGroupByGoal = !sprintFocusGroupByGoal;
+      sprintState.focusGroupByGoal = !sprintState.focusGroupByGoal;
       scheduleSprintRender();
     });
   });
@@ -6841,7 +6423,7 @@ function sprintBindFocusControls(wrap) {
   wrap.querySelectorAll('.sprint-goal-group-inline-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      sprintShowGoalTicketGroups = !sprintShowGoalTicketGroups;
+      sprintState.showGoalTicketGroups = !sprintState.showGoalTicketGroups;
       scheduleSprintRender();
     });
   });
@@ -6851,7 +6433,7 @@ function sprintBindFocusControls(wrap) {
       e.stopPropagation();
       const pathKey = String(btn.getAttribute('data-focus-path') || '').trim();
       if (!pathKey) return;
-      if (!(sprintFocusPath || sprintFocusPhase)) return;
+      if (!(sprintState.focusPath || sprintState.focusPhase)) return;
       sprintToggleHeaderFocus(pathKey);
     });
   });
@@ -6863,7 +6445,7 @@ function sprintBindFocusControls(wrap) {
       e.stopPropagation();
       const pathKey = String(header.getAttribute('data-focus-path') || '').trim();
       if (!pathKey) return;
-      if (!(sprintFocusPath || sprintFocusPhase)) return;
+      if (!(sprintState.focusPath || sprintState.focusPhase)) return;
       sprintToggleHeaderFocus(pathKey);
     });
   });
@@ -6871,12 +6453,12 @@ function sprintBindFocusControls(wrap) {
   wrap.querySelectorAll('.sprint-focus-refresh-btn').forEach(btn => {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      const savedFocusPath = sprintFocusPath;
-      const savedFocusPhase = sprintFocusPhase;
+      const savedFocusPath = sprintState.focusPath;
+      const savedFocusPhase = sprintState.focusPhase;
       await fetchData();
       if (savedFocusPath || savedFocusPhase) {
-        sprintFocusPath = savedFocusPath;
-        sprintFocusPhase = savedFocusPhase;
+        sprintState.focusPath = savedFocusPath;
+        sprintState.focusPhase = savedFocusPhase;
         renderSprintGoals();
       }
     });
@@ -6906,15 +6488,20 @@ function sprintBindSprintMetaActions(wrap) {
   });
 }
 
+function setSprintTeamFilter(value) {
+  sprintState.teamFilter = String(value || '').trim();
+  renderSprintGoals();
+}
+
 function sprintBuildToolbarHtml(teams, goalCount, hasFocusPath, currentSprintFocusPath = '') {
   return DevOpsSprintBoardChrome.renderToolbar({
     teams,
-    selectedTeam: sprintTeamFilter,
+    selectedTeam: sprintState.teamFilter,
     goalCount,
     currentSprintFocusPath,
-    focusPhase: sprintFocusPhase,
-    focusPath: sprintFocusPath,
-    focusRestorePhase: sprintFocusRestorePhase,
+    focusPhase: sprintState.focusPhase,
+    focusPath: sprintState.focusPath,
+    focusRestorePhase: sprintState.focusRestorePhase,
   }, escHtml);
 }
 
@@ -6948,58 +6535,22 @@ function renderSprintGoals() {
     const wrap = document.getElementById('tableWrap');
     // ── 1. Data preparation: filter goals, resolve iterations, build phase map ──
     const sprintGoals = allItems.filter(sprintGoalType).filter(sprintItemMatchesAllowedAreaPaths);
-    const goalInput = DevOpsSprintGoalsData.buildGoalInput(sprintGoals, sprintTeamFilter, sprintFilterIterationCatalogByScope(), {
+    const sprintBoardModel = DevOpsSprintGoalsData.buildBoardModel(sprintGoals, sprintState, sprintFilterIterationCatalogByScope(), {
+      isGoal: sprintGoalType,
+      itemMatchesAllowedAreaPaths: sprintItemMatchesAllowedAreaPaths,
       getTeam: sprintTeamValue,
       getIterationPath: item => item?.fields?.['System.IterationPath'],
       getMeta: sprintColumnMetaForPath,
+      nowMs: Date.now,
+      isIterationLikePath: sprintIsIterationLikePath,
+      getWorkItemProject: workItemProject,
+      isBacklogPathKey: sprintIsBacklogPathKey,
+      sprintPathIdentity,
+      backlogPathKey: sprintBacklogPathKey,
+      getProject: workItemProject,
+      sortByRank: sprintSortByRank,
     });
-    const teams = goalInput.teams;
-    const filtered = goalInput.filteredItems;
-    const iterationPaths = goalInput.iterationPaths;
-
-  const nowMs = Date.now();
-
-  const sprintColumnModel = DevOpsSprintGoalsData.buildColumnModel(iterationPaths, filtered, nowMs, {
-    focusPath: sprintFocusPath,
-    focusPhase: sprintFocusPhase,
-  }, {
-    isIterationLikePath: sprintIsIterationLikePath,
-    getMeta: sprintColumnMetaForPath,
-    getWorkItemProject: workItemProject,
-    isBacklogPathKey: sprintIsBacklogPathKey,
-    sprintPathIdentity,
-    backlogPathKey: sprintBacklogPathKey,
-  });
-  const {
-    sprintCandidates,
-    activeIterationPaths,
-    sprintPhaseByPath,
-    aliasToColumnKey,
-    aliasesByColumnKey,
-    sprintPhaseByColumnKey,
-    iterationColumnKeys,
-    columnKeys,
-    columnKeyByIdentity,
-    hasFocusMode,
-    displayColumnKeys,
-    specificSprintPathSet,
-  } = sprintColumnModel;
-
-
-  const sprintColumnDateText = pathKey => DevOpsSprintGoalsData.formatColumnDateText(pathKey, aliasesByColumnKey, {
-    getMeta: sprintColumnMetaForPath,
-    formatDate: sprintFormatDate,
-    iterationCatalog: sprintIterationsCatalog,
-  });
-
-  const cardsByPath = DevOpsSprintGoalsData.groupGoalsByColumn(filtered, sprintColumnModel, {
-    getProject: workItemProject,
-    getIterationPath: item => item?.fields?.['System.IterationPath'],
-    isIterationLikePath: sprintIsIterationLikePath,
-    backlogPathKey: sprintBacklogPathKey,
-    sprintPathIdentity,
-    sortByRank: sprintSortByRank,
-  });
+    const { teams, filteredItems: filtered, columnModel: sprintColumnModel, cardsByPath } = sprintBoardModel;
  {
     const linkCandidateIds = allItems
       .filter(i => {
@@ -7016,173 +6567,63 @@ function renderSprintGoals() {
     }
   }
 
-  // ── 3. HTML build: columns → cards → inline-create rows ──
-  const columnHtmlEntries = DevOpsSprintGoalsView.renderColumnEntries(displayColumnKeys, {
-    sprintPhaseByPath: sprintPhaseByColumnKey,
-    inlineCreatePath: sprintInlineCreatePath,
-    focusPath: sprintFocusPath,
-    focusPhase: sprintFocusPhase,
-    hasFocusMode,
-    showGoalTicketGroups: sprintShowGoalTicketGroups,
-    inlineEditItemId: sprintInlineEditItemId,
+  // ── 3. HTML build: columns, focus panel, and toolbar ──
+  wrap.innerHTML = DevOpsSprintGoalsView.renderBoardHtml(sprintState, {
+    items: allItems,
+    teams,
+    goalCount: filtered.length,
+    columnModel: sprintColumnModel,
     cardsByPath,
   }, {
-    columnMetaForPath: sprintColumnMetaForPath,
-    columnDateText: sprintColumnDateText,
-    isBacklogPathKey: sprintIsBacklogPathKey,
-    isGoalDone: sprintGoalIsDone,
-    getLinkedTickets: sprintGoalLinkedTicketItems,
-    renderHierarchyCell: hierarchyListCellHtml,
-    backlogProjectFromKey: sprintBacklogProjectFromKey,
+    sprintGoalsData: DevOpsSprintGoalsData,
+    sprintColumnMetaForPath,
+    sprintFormatDate,
+    sprintStateIterationsCatalog: sprintState.iterationsCatalog,
+    workItemProject,
+    sprintIsIterationLikePath,
+    sprintIsBacklogPathKey,
+    sprintPathIdentity,
+    sprintBacklogPathKey,
+    sprintSortByRank,
+    sprintGoalIsDone,
+    sprintGoalLinkedTicketItems,
+    hierarchyListCellHtml,
+    sprintBacklogProjectFromKey,
     escHtml,
-  });
-
-  const allColumnsHtml = DevOpsSprintGoalsView.renderColumns(columnHtmlEntries, {
-    sprintFocusPath,
-    sprintFocusPhase,
-    hasFocusMode,
-    displayColumnKeys,
-  }, {
-    isBacklogPathKey: sprintIsBacklogPathKey,
-    buildCreateSprintCardHtml: sprintBuildCreateSprintCardHtml,
-    buildCreateSprintButtonsHtml: sprintBuildCreateSprintButtonsHtml,
-    escHtml,
-  });
-
-  // Build left panel with hierarchical epics/features when in focus mode (using same layout as Prioritering)
-  const leftPanelHtml = hasFocusMode ? (() => {
-    let epics = getEpicItems(allItems);
-    const features = getFeatureItems(allItems).filter(f => !EXCLUDED_STATES.some(ex => workItemStateLower(f).includes(ex)));
-
-    // Filter out closed/completed epics (same logic as renderPrioritering)
-    epics = epics.filter(ep => {
-      const s = workItemStateLower(ep);
-      const isCompleted = EXCLUDED_STATES.some(ex => s.includes(ex));
-      return !isCompleted;
-    });
-    
-    const storyItems = getStoryItems(allItems).filter(s => !EXCLUDED_STATES.some(ex => workItemStateLower(s).includes(ex)));
-    
-    // Resolve focus iteration per project so clicks on iteration chips use a valid
-    // sprint path for the row's own project, both in phase focus and single-column focus.
-    const focusIterationContext = DevOpsSprintGoalsData.buildFocusIterationContext({
-      focusPath: sprintFocusPath,
-      focusPhase: sprintFocusPhase,
-      displayColumnKeys,
-      columnKeys,
-      sprintPhaseByColumnKey,
-    }, {
-      getMeta: sprintColumnMetaForPath,
-      isBacklogPathKey: sprintIsBacklogPathKey,
-      getProject: workItemProject,
-      sprintPathIdentity,
-    });
-    const {
-      focusIterPath,
-      focusProject,
-      focusPathByProject,
-      focusIterPathForItem,
-      focusIterIdentityForItem,
-    } = focusIterationContext;
-
-
-    // Keep user-controlled expansion state in focus mode; do not auto-expand on re-render.
-
-    const focusHierarchyModel = DevOpsSprintGoalsData.buildFocusHierarchyRows(epics, features, storyItems, sprintFocusListGroupMode, {
+    sprintBuildCreateSprintCardHtml,
+    sprintBuildCreateSprintButtonsHtml,
+    focusPanelHelpers: {
+      excludedStates: EXCLUDED_STATES,
+      getEpicItems,
+      getFeatureItems,
+      getStoryItems,
+      workItemStateLower,
+      buildFocusIterationContext: DevOpsSprintGoalsData.buildFocusIterationContext,
+      sprintColumnMetaForPath,
+      sprintIsBacklogPathKey,
       workItemProject,
+      sprintPathIdentity,
+      buildFocusHierarchyRows: DevOpsSprintGoalsData.buildFocusHierarchyRows,
       roadmapValue,
       getMaconomyName,
-      getParentId: workItemParentId,
+      workItemParentId,
       buildGroupedHierarchyRows,
       isFeatureExpanded,
-    });
-    const { groups: sfGroups, rows } = focusHierarchyModel;
-
-
-    // Lazy-load relation markers for visible tickets so marker survives page reload.
-    const visibleTicketIds = rows.map(r => Number(r.item?.id)).filter(Boolean);
-    if (visibleTicketIds.length) {
-      sprintLoadGoalLinkMarkers(visibleTicketIds)
-        .then(changed => {
-          if (changed && activeTab === 'sprint' && hasFocusMode) scheduleSprintRender();
-        })
-        .catch(() => {});
-    }
-
-    const rowsToRender = sprintFocusListOnlyCurrent
-      ? rows.filter(r => {
-          const item = r.item;
-          if (!item) return false;
-          const currentIterPath = String(item.fields['System.IterationPath'] || '').replace(/\//g, '\\').trim();
-          const currentIterIdentity = currentIterPath ? sprintPathIdentity(currentIterPath) : '';
-          const targetFocusIdentity = focusIterIdentityForItem(item);
-          return currentIterIdentity && targetFocusIdentity && currentIterIdentity === targetFocusIdentity;
-        })
-      : rows;
-    
-    const renderFocusRow = row => DevOpsSprintGoalsView.renderFocusRow(row, {
-      focusIterPathForItem,
-      focusIterIdentityForItem,
-      sprintPathIdentity,
-      linkedTicketIds: sprintLinkedTicketIds,
-      rowHasChildren: (item, type) => hierarchyRowHasChildren(item, type, features, storyItems),
-      renderHierarchyCell: hierarchyListCellHtml,
+      sprintLoadGoalLinkMarkers,
+      isSprintTabActive: () => activeTab === 'sprint',
+      scheduleSprintRender,
+      hierarchyRowHasChildren,
+      hierarchyListCellHtml,
+      sprintGoalType,
+      sprintSortByRank,
+      sprintGoalsData: DevOpsSprintGoalsData,
+      expandedEpicIds,
+      expandedFeatureIds,
       escHtml,
-    });
-
-
-    let groupedSections = [];
-    let unlinkedRows = [];
-    if (sprintFocusGroupByGoal) {
-      const focusedGoalCards = (cardsByPath[sprintFocusPath] || []).filter(sprintGoalType).sort(sprintSortByRank);
-      const focusGroupModel = DevOpsSprintGoalsData.buildGoalLinkedRows(
-        rowsToRender,
-        focusedGoalCards,
-        features,
-        storyItems,
-        sprintTicketGoalLinkMap,
-        workItemParentId,
-      );
-      groupedSections = focusGroupModel.groupedSections;
-      unlinkedRows = focusGroupModel.unlinkedRows;
-    }
-    const rowsHtml = DevOpsSprintGoalsView.renderFocusRows(
-      rowsToRender,
-      sprintFocusGroupByGoal,
-      groupedSections,
-      unlinkedRows,
-      renderFocusRow,
-      escHtml,
-    );
-    
-    const allExpanded = epics.length > 0 && features.length > 0
-      ? epics.every(ep => expandedEpicIds.has(ep.id)) && features.every(ft => expandedFeatureIds.has(ft.id))
-      : (epics.length > 0 ? epics.every(ep => expandedEpicIds.has(ep.id)) : features.every(ft => expandedFeatureIds.has(ft.id)));
-
-    return DevOpsSprintGoalsView.renderFocusPanel({
-      rowsHtml,
-      allExpanded,
-      groupByGoal: sprintFocusGroupByGoal,
-      onlyCurrent: sprintFocusListOnlyCurrent,
-      groupMode: sprintFocusListGroupMode,
-    });
-
-  })() : '';
-  
-  const contentHtml = sprintBuildContentHtml(hasFocusMode, leftPanelHtml, allColumnsHtml);
-
-  // ── 4. DOM write: assign innerHTML and (re)attach drag listeners ──
-  const currentSprintFocusPath = (() => {
-    if (sprintFocusPhase === 'Nu' && sprintFocusPath) return sprintFocusPath;
-    const nuPath = columnKeys.find(k => (sprintPhaseByColumnKey.get(k) || '') === 'Nu');
-    return nuPath || '';
-  })();
-
-  const toolbarHtml = sprintBuildToolbarHtml(teams, filtered.length, hasFocusMode, currentSprintFocusPath);
-  wrap.innerHTML = `<div style="display:flex;flex-direction:column;height:100%;overflow:hidden;">
-    ${toolbarHtml}
-    ${contentHtml}
-  </div>`;
+    },
+    sprintBuildContentHtml,
+    sprintBuildToolbarHtml,
+  });
 
   sprintBindFocusControls(wrap);
   sprintBindSprintMetaActions(wrap);
@@ -7536,12 +6977,7 @@ function renderRoadmapView() {
 // ──────────────────────────────────────────
 // Prioritering view
 // ──────────────────────────────────────────
-let prioGroupMode = 'projekt'; // 'projekt'|'ao'|'roadmap'|'maconomy'
-let prioModel     = 'ranking';    // 'ranking'|'wsjf'|'moscow'|'rice'|'timesave'|'prio15'
-
-let prioTypFilter = '';
-let prioSuperFilter = '';
-let prioTargetappsFilter = '';
+const prioState = DevOpsPrioriteringState.create();
 
 // ── Estimering ──────────────────────────────────────────────
 let estGroupMode = 'projekt';
@@ -7554,24 +6990,8 @@ let infoParentInfoMap = new Map();
 let infoParentInfoTypeMap = new Map();
 let infoFrameResetForParentId = null;
 let infoIsApplyingTemplate = false;
-let statusSelectedSprintPath = '';
-let statusTabFromDate = '';
-let statusTabToDate = '';
-let statusRevisionCache = new Map();
-let statusRenderSeq = 0;
-let statusSelectedEpicIds = new Set();
-let statusFilterBySprint = false;
 const LS_STATUS_BURNDOWN_MODE = 'devops_status_burndown_mode_v1';
-let statusBurndownMode = 'estimates';
-try {
-  statusBurndownMode = localStorage.getItem(LS_STATUS_BURNDOWN_MODE) === 'tickets' ? 'tickets' : 'estimates';
-} catch (_) {
-  statusBurndownMode = 'estimates';
-}
-let statusRightTab = 'tickets';
-let statusFocusedLane = '';
-let statusTriageFocusedLane = '';
-let statusDoneLaneItemIds = [];
+const statusState = DevOpsStatusState.create({ getItem: key => localStorage.getItem(key) }, LS_STATUS_BURNDOWN_MODE);
 
 function toggleEstSizingGuide(kind) {
   estSizingGuideOpen = estSizingGuideOpen === kind ? '' : kind;
@@ -7755,122 +7175,64 @@ async function prioResetRiceFields(itemId) {
   renderPrioritering();
 }
 
+function setPrioriteringModel(model) {
+  prioState.model = model;
+  renderPrioritering();
+}
+
+function setPrioriteringTypFilter(value) {
+  prioState.typFilter = String(value || '').toLowerCase();
+  renderPrioritering();
+}
+
+function setPrioriteringSuperFilter(value) {
+  prioState.superFilter = String(value || '').toLowerCase();
+  renderPrioritering();
+}
+
+function setPrioriteringTargetappsFilter(value) {
+  prioState.targetappsFilter = String(value || '').toLowerCase();
+  renderPrioritering();
+}
+
 function renderPrioritering() {
   const wrap = document.getElementById('tableWrap');
-  // ── 1. Data preparation: source lists, filters, model inputs ──
-  const PRIO_LIST_W = HIERARCHY_LIST_WIDTH;
-  const priorityModel = DevOpsPrioriteringData.buildModel(allItems, {
+  return DevOpsPrioriteringView.renderTab(prioState, {
+    wrap,
+    allItems,
     showCompletedEpics,
     excludedStates: EXCLUDED_STATES,
-    nowMs: Date.now(),
-    typFilter: prioTypFilter,
-    superFilter: prioSuperFilter,
-    targetAppsFilter: prioTargetappsFilter,
     roadmapSelected: selectedProjects.has('Roadmap'),
-    groupMode: prioGroupMode,
-  }, {
-    getEpicItems: items => items.filter(item => isWorkItemType(item, WI_TYPE_EPIC)),
-    getFeatureItems,
-    getStoryItems,
-    getStateLower: workItemStateLower,
-    getWorkItemProject: workItemProject,
-    buildGroupedRows: standardBuildGroupedHierarchyRows,
-  });
-  const { features, stories, filtered, rows, typValues: typVals, superValues: superVals } = priorityModel;
-
-  // Toolbar: grouping + model buttons + filters
-  const modelBtns = DevOpsPrioriteringView.renderModelButtons(prioModel);
-  const groupingToolbar = standardHierarchyGroupingToolbarHtml({
-    groupMode: prioGroupMode,
-    modeVarName: 'prioGroupMode',
-    renderFnName: 'renderPrioritering',
-    className: 'prio-toolbar',
-    extraHtml: modelBtns
-  });
-
-
-  const filterRow = DevOpsPrioriteringView.renderTargetAppsFilter(allItems, selectedProjects.has('Roadmap'), prioTargetappsFilter);
-
-  // Shared row heights — must match between list and panel
-  const ROW_H = 38;
-  const GROUP_H = 30;
-
-  // T-shirt → Manmånader (effort) lookup from settings
-  const fteLookup = DevOpsTshirtSettingsData.fteLookup(loadTshirt2Data());
-  const qaMult = DevOpsTshirtSettingsData.qaMultiplier(loadQaPadding());
-  const getEffortForItem = item => {
-    const tshirtFte = DevOpsTshirtSettingsData.tshirtManMonths(item, fteLookup);
-    if (tshirtFte != null) return +(tshirtFte * qaMult).toFixed(1);
-    const e = workItemEffort(item);
-    return e != null ? +Number(e).toFixed(1) : null;
-  };
-
-  const BAR_W = 130;
-  const EFF_W = 56;
-
-  const allExpanded = filtered.length > 0 && filtered.every(ep => expandedEpicIds.has(ep.id));
-  const listActions = standardHierarchyListActionsHtml({ allExpanded });
-  const prioListMainHeader = standardHierarchyListMainHeaderHtml({
-    listActions,
-    label: 'Epic',
-    labelStyle: "flex:1;font-family:'IBM Plex Mono',monospace;font-size:0.6rem;text-transform:uppercase;color:var(--muted);",
-    extraHtml:
-      `<span style="width:38px;flex-shrink:0;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);">T-shirt</span>` +
-      `<span style="width:90px;flex-shrink:0;padding-left:8px;">` +
-        `<select class="col-filter inline-muted-select" onchange="prioTypFilter=this.value.toLowerCase();renderPrioritering()">` +
-          `<option value="">Typ: Alla</option>` +
-          typVals.map(v=>`<option value="${v.toLowerCase()}" ${prioTypFilter===v.toLowerCase()?'selected':''}>${v}</option>`).join('') +
-        `</select>` +
-      `</span>` +
-      `<span style="width:120px;flex-shrink:0;padding-left:8px;">` +
-        `<select class="col-filter inline-muted-select" onchange="prioSuperFilter=this.value.toLowerCase();renderPrioritering()">` +
-          `<option value="">Super Epic: Alla</option>` +
-          superVals.map(v=>`<option value="${v.toLowerCase()}" ${prioSuperFilter===v.toLowerCase()?'selected':''}>${v}</option>`).join('') +
-        `</select>` +
-      `</span>`
-  });
-
-  const modelHeaderHtml = DevOpsPrioriteringView.renderModelHeader(prioModel);
-  const columnHeaderHtml = DevOpsPrioriteringView.renderColumnHeader(prioModel, { barWidth: BAR_W, effortWidth: EFF_W });
-
-  const HEADER_H = 40;
-
-  // Build unified row list — each row is a flex div with list-side + panel-side
-  const allRowsHtml = DevOpsPrioriteringView.renderRows(rows, {
-    model: prioModel,
-    listWidth: PRIO_LIST_W,
-    rowHeight: ROW_H,
-    groupHeight: GROUP_H,
-    barWidth: BAR_W,
-    effortWidth: EFF_W,
     globalEditMode,
     priorityField: PRIORITY_FIELD,
     timeSaveIntField: PRIO_TIME_SAVE_INT_FIELD,
     timeSaveTextField: PRIO_TIME_SAVE_TEXT_FIELD,
     riskToNumber: RISK_TO_NUM,
-    features,
-    stories,
   }, {
-    groupRowLeadHtml: hierarchyGroupRowLeadHtml,
-    listCellHtml: hierarchyListCellHtml,
-    rowHasChildren: hierarchyRowHasChildren,
-    getEffortForItem,
+    dataModule: DevOpsPrioriteringData,
+    isWorkItemType,
+    epicType: WI_TYPE_EPIC,
+    getFeatureItems,
+    getStoryItems,
+    getStateLower: workItemStateLower,
+    getWorkItemProject: workItemProject,
+    buildGroupedRows: standardBuildGroupedHierarchyRows,
+    groupingToolbarHtml: standardHierarchyGroupingToolbarHtml,
+    tshirtSettingsData: DevOpsTshirtSettingsData,
+    loadTshirt2Data,
+    loadQaPadding,
+    expandedEpicIds,
+    hierarchyListWidth: HIERARCHY_LIST_WIDTH,
+    hierarchyListActionsHtml: standardHierarchyListActionsHtml,
+    hierarchyListMainHeaderHtml: standardHierarchyListMainHeaderHtml,
+    hierarchyGroupRowLeadHtml,
+    hierarchyListCellHtml,
+    hierarchyRowHasChildren,
+    workItemEffort,
     calcWsjf,
     tshirtClass,
     priorityBadgeClass,
     escHtml,
-  });
-
-  // ── 2. DOM write: toolbar, list, score panels ──
-  wrap.innerHTML = DevOpsPrioriteringView.renderShell({
-    groupingToolbar,
-    filterRow,
-    listWidth: PRIO_LIST_W,
-    headerHeight: HEADER_H,
-    listHeaderHtml: prioListMainHeader,
-    modelHeaderHtml,
-    columnHeaderHtml,
-    rowsHtml: allRowsHtml,
   });
 }
 
@@ -7913,9 +7275,6 @@ function wsjfBarDrag(e, itemId, field, maxVal) {
 // Timeline view
 // ──────────────────────────────────────────
 
-let timelineRoadmapFilter = new Set([...ROADMAP_CANONICAL_VALUES, '__MISSING__']);
-let timelineGroupMode = 'projekt'; // 'projekt'|'ao'|'roadmap'|'maconomy'
-let timelineTargetappsFilter = '';
 let activityTabFromDate = '';
 let activityTabToDate = '';
 let activityGroupMode = 'projekt';
@@ -7943,20 +7302,24 @@ const TIMELINE_MONTH_COL_MIN = 36;
 const TIMELINE_MONTH_COL_MAX = 140;
 const TIMELINE_MONTH_COL_STEP = 8;
 const TIMELINE_MONTH_COL_BASE = 60;
-let timelineMonthColWidth = TIMELINE_MONTH_COL_BASE;
-
+const timelineState = DevOpsTimelineState.create(ROADMAP_CANONICAL_VALUES, TIMELINE_MONTH_COL_BASE);
 function setTimelineZoom(nextWidth) {
   const widthNum = Number(nextWidth);
   if (!Number.isFinite(widthNum)) return;
   const clamped = Math.max(TIMELINE_MONTH_COL_MIN, Math.min(TIMELINE_MONTH_COL_MAX, Math.round(widthNum)));
-  if (clamped === timelineMonthColWidth) return;
-  timelineMonthColWidth = clamped;
+  if (clamped === timelineState.monthColumnWidth) return;
+  timelineState.monthColumnWidth = clamped;
   if (activeTab === 'timeline') renderTimeline();
 }
 
 function nudgeTimelineZoom(direction) {
   const dir = Number(direction) >= 0 ? 1 : -1;
-  setTimelineZoom(timelineMonthColWidth + (dir * TIMELINE_MONTH_COL_STEP));
+  setTimelineZoom(timelineState.monthColumnWidth + (dir * TIMELINE_MONTH_COL_STEP));
+}
+
+function setTimelineTargetappsFilter(value) {
+  timelineState.targetappsFilter = String(value || '').toLowerCase();
+  renderTimeline();
 }
 
 function saveTimelineDate(itemId, field, value) {
@@ -7974,7 +7337,7 @@ function setTimelineDate(itemId, field, year, month) {
 
 function renderTimeline() {
   const wrap = document.getElementById('tableWrap');
-  // ── 1. Data preparation: visible epics, grouped rows, date range ──
+  if (!wrap) return;
   const SF = 'Microsoft.VSTS.Scheduling.StartDate';
   const TF = 'Microsoft.VSTS.Scheduling.TargetDate';
   const ROW_H = 34;
@@ -7997,95 +7360,17 @@ function renderTimeline() {
   });
   const features = getFeatureItems(allItems).filter(i => !EXCLUDED_STATES.some(ex => workItemStateLower(i).includes(ex)));
   const stories = getStoryItems(allItems).filter(i => !EXCLUDED_STATES.some(ex => workItemStateLower(i).includes(ex)));
-  const appKey = ep => standardHierarchyGroupLabel(ep, timelineGroupMode);
-
-  // Build rows early (needed for label/date/chart rendering below)
-  const LEGEND_ITEMS = [
-    { key:'Now',       label:'Now',            color:'#6bdb78' },
-    { key:'Next',      label:'Next',           color:'#79c0ff' },
-    { key:'Later',     label:'Later',          color:'#ff8a80' },
-    { key:'Finishing', label:'Finishing',      color:'#f0c040' },
-    { key:'Continous', label:'Continous',      color:'#d2a8ff' },
-    { key:'Completed', label:'Completed',      color:'#b0bcc8' },
-    { key:'__MISSING__', label:'Saknar roadmap', color:'#000000' },
-  ];
-  const matchesTimelineRoadmap = item => {
-    const rm = roadmapValue(item, '');
-    return rm ? timelineRoadmapFilter.has(rm) : timelineRoadmapFilter.has('__MISSING__');
-  };
-  const visibleEpics = epics.filter(ep => {
-    if (!matchesTimelineRoadmap(ep)) {
-      return false;
-    }
-    // Targetapps filter only applies to epics in the "Roadmap" project
-    if (timelineTargetappsFilter && selectedProjects.has('Roadmap')) {
-      const proj = workItemProject(ep, '');
-      if (proj === 'Roadmap') {
-        const ta = (ep.fields['Custom.Targetapps'] || '').toLowerCase();
-        if (!ta.split(',').map(s=>s.trim()).includes(timelineTargetappsFilter)) return false;
-      }
-    }
-    return true;
-  });
-  const rawRows = standardBuildGroupedHierarchyRows(visibleEpics, features, stories, { groupMode: timelineGroupMode, includeStories: true });
-  const rows = [];
-  let pendingGroupRow = null;
-  rawRows.forEach(r => {
-    if (r.type === 'group') {
-      pendingGroupRow = r;
-      return;
-    }
-    if (r.type !== 'epic' && !matchesTimelineRoadmap(r.item)) return;
-    if (pendingGroupRow) {
-      rows.push(pendingGroupRow);
-      pendingGroupRow = null;
-    }
-    rows.push(r);
-  });
-
-  const fmt = d => d ? String(d).slice(0,10) : '';
-  const today = new Date(); today.setHours(0,0,0,0);
-
-  const dateScale = DevOpsTimelineView.buildDateScale(epics, SF, TF, today, timelineMonthColWidth);
-  const { rangeStart, months, columnWidth: COL_W, totalWidth: totalW, totalMs, dateToX } = dateScale;
-
-  const ROADMAP_COLORS = { Now:'#6bdb78', Next:'#79c0ff', Later:'#ff8a80', Finishing:'#f0c040', Continous:'#d2a8ff', Completed:'#b0bcc8' };
-  const barColor = ep => {
-    const rm = roadmapValue(ep, '');
-    return rm ? (ROADMAP_COLORS[rm] || '#79c0ff') : '#000000';
-  };
-
-  const { todayLine, gridLines, monthHeaders } = DevOpsTimelineView.renderDateAxis(months, today, COL_W, totalW, dateToX);
-
-  const headerH = 36;
-  const borderBtm = 'border-bottom:1px solid rgba(125,133,144,.08);';
-  const groupBorder = 'border-bottom:1px solid var(--border);';
-
-  // Label column — styled like Backlog epics
-  const labelHtml = DevOpsTimelineView.renderLabelRows(rows, {
-    listWidth: TL_LIST_W,
-    rowHeight: ROW_H,
-    groupHeight: GROUP_H,
-    borderBottom: borderBtm,
-    groupBorder,
-    features,
-    stories,
+  const { visibleEpics, rows } = DevOpsTimelineView.buildVisibleRows(epics, features, stories, {
+    roadmapFilter: timelineState.roadmapFilter,
+    targetAppsFilter: timelineState.targetappsFilter,
+    roadmapSelected: selectedProjects.has('Roadmap'),
+    groupMode: timelineState.groupMode,
   }, {
-    renderGroupLead: hierarchyGroupRowLeadHtml,
-    rowHasChildren: hierarchyRowHasChildren,
-    renderHierarchyCell: hierarchyListCellHtml,
+    roadmapValue,
+    workItemProject,
+    buildGroupedRows: standardBuildGroupedHierarchyRows,
   });
-
-
-  // Date columns — text in view mode, inputs in edit mode
-  const DATE_COL_W = 116;
-  const dateCellOptions = { rowHeight: ROW_H, groupHeight: GROUP_H, globalEditMode, borderBottom: borderBtm, groupBorder };
-  const startHtml = DevOpsTimelineView.renderDateCells(rows, SF, dateCellOptions, { formatDate: fmt });
-  const targetHtml = DevOpsTimelineView.renderDateCells(rows, TF, dateCellOptions, { formatDate: fmt });
-
-
-  // Score columns: WSJF, MoSCoW, RICE per row
-  const SCORE_W = 52;
+  const today = new Date(); today.setHours(0,0,0,0);
   const tlFteLookup = DevOpsTshirtSettingsData.fteLookup(loadTshirt2Data());
   const tlQaMult = DevOpsTshirtSettingsData.qaMultiplier(loadQaPadding());
   const tlMonthsPerYear = loadMonthsPerYear();
@@ -8095,111 +7380,44 @@ function renderTimeline() {
     const eff = workItemEffort(item);
     return eff != null ? +Number(eff).toFixed(1) : null;
   };
-  // Chart rows
-  const chartRowsHtml = DevOpsTimelineView.renderChartRows(rows, {
-    startField: SF,
-    targetField: TF,
-    rowHeight: ROW_H,
-    groupHeight: GROUP_H,
-    globalEditMode,
-    today,
-  }, {
-    dateToX,
-    barColor,
-    formatDate: fmt,
-  });
-  const timelineListRowsHtml = DevOpsTimelineView.renderListRows(rows, {
-    listWidth: TL_LIST_W,
-    scoreWidth: SCORE_W,
-    rowHeight: ROW_H,
-    groupHeight: GROUP_H,
-    borderBottom: borderBtm,
-    groupBorder,
-    priorityField: PRIORITY_FIELD,
-    timeSaveField: PRIO_TIME_SAVE_INT_FIELD,
-  }, {
-    renderGroupLead: hierarchyGroupRowLeadHtml,
-    renderHierarchyCell: hierarchyListCellHtml,
-    rowHasChildren: hierarchyRowHasChildren,
+  const timelineModel = DevOpsTimelineView.renderTab({
+    allItems,
+    epics,
+    visibleEpics,
     features,
     stories,
+    rows,
+    state: timelineState,
+    expandedEpicIds,
+    today,
+    globalEditMode,
+    priorityField: PRIORITY_FIELD,
+    timeSaveField: PRIO_TIME_SAVE_INT_FIELD,
+    monthColumnMin: TIMELINE_MONTH_COL_MIN,
+    monthColumnMax: TIMELINE_MONTH_COL_MAX,
+    monthColumnStep: TIMELINE_MONTH_COL_STEP,
+    monthColumnBase: TIMELINE_MONTH_COL_BASE,
+    listWidth: TL_LIST_W,
+    rowHeight: ROW_H,
+    groupHeight: GROUP_H,
+    headerHeight: 36,
+    dateColumnWidth: 116,
+    showTargetAppsFilter: selectedProjects.has('Roadmap'),
+  }, {
+    formatDate: value => value ? String(value).slice(0, 10) : '',
+    roadmapValue,
     getEffortForItem: tlGetEffort,
+    renderGroupLead: hierarchyGroupRowLeadHtml,
+    rowHasChildren: hierarchyRowHasChildren,
+    renderHierarchyCell: hierarchyListCellHtml,
     calcWsjf,
-    moscowColors: { Must: '#ff8a80', Should: '#f0c040', Could: '#6bdb78', "Won\u2019t": '#b0bcc8' },
+    standardHierarchyListActionsHtml,
+    standardHierarchyListMainHeaderHtml,
+    standardHierarchyGroupingToolbarHtml,
+    escHtml,
   });
-
-
-  const legendHtml = DevOpsTimelineView.renderRoadmapLegend(LEGEND_ITEMS, timelineRoadmapFilter);
-  const allExpanded = visibleEpics.length > 0 && visibleEpics.every(ep => expandedEpicIds.has(ep.id));
-  const listActions = standardHierarchyListActionsHtml({ allExpanded });
-  const timelineListMainHeader = standardHierarchyListMainHeaderHtml({
-    listActions,
-    label: 'Epic',
-    padding: '0 12px',
-    extraHtml:
-      `<span style="width:${SCORE_W}px;text-align:center;flex-shrink:0;">WSJF</span>` +
-      `<span style="width:${SCORE_W}px;text-align:center;flex-shrink:0;border-left:1px solid var(--border);">MoSCoW</span>` +
-      `<span style="width:${SCORE_W}px;text-align:center;flex-shrink:0;border-left:1px solid var(--border);">RICE</span>` +
-      `<span style="width:${SCORE_W}px;text-align:center;flex-shrink:0;border-left:1px solid var(--border);">Tidsbesparing</span>`
-  });
-  const timelineToolbarExtra = `<div class="timeline-toolbar-divider"></div>
-      <div class="timeline-legend-wrap">${legendHtml}</div>
-      <div class="timeline-zoom-wrap">
-        <span class="timeline-toolbar-label">Zoom</span>
-        <button class="btn btn-outline btn-xs-icon" onclick="nudgeTimelineZoom(-1)" title="Zooma ut">-</button>
-        <input class="timeline-zoom-range" type="range"
-          min="${TIMELINE_MONTH_COL_MIN}" max="${TIMELINE_MONTH_COL_MAX}" step="${TIMELINE_MONTH_COL_STEP}" value="${timelineMonthColWidth}"
-          oninput="setTimelineZoom(this.value)">
-        <button class="btn btn-outline btn-xs-icon" onclick="nudgeTimelineZoom(1)" title="Zooma in">+</button>
-        <span class="timeline-zoom-value">${Math.round((timelineMonthColWidth / TIMELINE_MONTH_COL_BASE) * 100)}%</span>
-      </div>`;
-  const timelineGroupingToolbar = standardHierarchyGroupingToolbarHtml({
-    groupMode: timelineGroupMode,
-    modeVarName: 'timelineGroupMode',
-    renderFnName: 'renderTimeline',
-    className: 'tl-toolbar',
-    labelClass: 'timeline-toolbar-label',
-    extraHtml: timelineToolbarExtra
-  });
-  const targetAppsOptionsHtml = DevOpsTimelineView.renderTargetAppsOptions(allItems, timelineTargetappsFilter);
-
-  // ── 2. DOM write: toolbar, filters, timeline grid and edit columns ──
-  wrap.innerHTML = `<div class="tl-wrap">
-    ${timelineGroupingToolbar}
-    ${selectedProjects.has('Roadmap') ? `
-    <div class="timeline-filter-row">
-      <select class="col-filter timeline-targetapps-select"
-        onchange="timelineTargetappsFilter=this.value.toLowerCase();renderTimeline()">
-        <option value="">Target Apps: Alla</option>
-        ${targetAppsOptionsHtml}
-      </select>
-    </div>` : ''}
-    <div class="tl-body">
-      <!-- Epic labels + Score columns: WSJF | MoSCoW | RICE | Tidsbesparing -->
-      <div style="flex-shrink:0;width:${TL_LIST_W}px;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;">
-        <div style="height:${headerH}px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);display:flex;align-items:center;padding:0 12px;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);">
-          ${timelineListMainHeader}
-        </div>
-        ${timelineListRowsHtml}
-      </div>
-      <!-- Chart -->
-      <div style="flex:1;overflow-x:auto;display:flex;flex-direction:column;">
-        <div style="height:${headerH}px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);display:flex;width:${totalW}px;">${monthHeaders}</div>
-        <div id="tl-chart-rows" style="position:relative;width:${totalW}px;">${gridLines}${todayLine}${chartRowsHtml}</div>
-      </div>
-      <!-- Date columns — only in edit mode, direkt efter chart -->
-      ${globalEditMode ? `
-      <div style="flex-shrink:0;width:${DATE_COL_W}px;border-left:2px solid var(--border);display:flex;flex-direction:column;">
-        <div style="height:${headerH}px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);">Start</div>
-        ${startHtml}
-      </div>
-      <div style="flex-shrink:0;width:${DATE_COL_W}px;border-left:1px solid var(--border);display:flex;flex-direction:column;">
-        <div style="height:${headerH}px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);">Target</div>
-        ${targetHtml}
-      </div>` : ''}
-    </div>
-  </div>`;
-  if (globalEditMode) attachTimelineDrag(rangeStart, totalMs, totalW, SF, TF);
+  wrap.innerHTML = timelineModel.html;
+  if (globalEditMode) attachTimelineDrag(timelineModel.dateScale.rangeStart, timelineModel.dateScale.totalMs, timelineModel.dateScale.totalWidth, SF, TF);
 }
 
 // Activity tab handlers (called from inline onclick/onchange in the rendered tab).
@@ -8680,7 +7898,7 @@ async function activityFetchRevisions(item) {
   const itemId = Number(item?.id || 0);
   const project = workItemProject(item, '');
   const cacheKey = `${project || ''}::${itemId}`;
-  if (statusRevisionCache.has(cacheKey)) return statusRevisionCache.get(cacheKey);
+  if (statusState.revisionCache.has(cacheKey)) return statusState.revisionCache.get(cacheKey);
   if (activityRevisionInFlight.has(cacheKey)) return activityRevisionInFlight.get(cacheKey);
   const request = statusFetchWorkItemRevisions(itemId, project);
   activityRevisionInFlight.set(cacheKey, request);
@@ -9811,7 +9029,7 @@ function boardNativeApplyTreeLayout(runtime) {
 }
 
 function boardGetSprintsByCategory() {
-  const pathSet = new Set(sprintIterationsCatalog.map(iter => iter.path));
+  const pathSet = new Set(sprintState.iterationsCatalog.map(iter => iter.path));
   allItems.forEach(item => {
     const p = String(item?.fields?.['System.IterationPath'] || '').trim();
     if (p) pathSet.add(p);
@@ -12400,7 +11618,7 @@ function kanbanColumnState(state) {
 const KANBAN_STATE_ORDER_CANONICAL = DevOpsKanbanCardData.STATE_ORDER_CANONICAL;
 
 function kanbanBuildSprintCatalog(items) {
-  return DevOpsKanbanSprintData.buildSprintCatalog(items, sprintIterationsCatalog, kanbanSprintDataHelpers());
+  return DevOpsKanbanSprintData.buildSprintCatalog(items, sprintState.iterationsCatalog, kanbanSprintDataHelpers());
 }
 
 function kanbanSprintDataHelpers() {
@@ -12444,7 +11662,7 @@ function kanbanCurrentSprintPathsForProject(projectSprints, now = Date.now()) {
 }
 
 function kanbanVisibleSprintProjects(items = allItems.filter(kanbanEligibleItemType)) {
-  return DevOpsKanbanSprintData.visibleSprintProjects(items, sprintIterationsCatalog, kanbanSprintDataHelpers());
+  return DevOpsKanbanSprintData.visibleSprintProjects(items, sprintState.iterationsCatalog, kanbanSprintDataHelpers());
 }
 
 function kanbanSetAllSprints(selected) {
@@ -12500,10 +11718,14 @@ function kanbanSetAssigneeFilter(value) {
 }
 
 function kanbanSelectedUpdateRange() {
+  return kanbanSelectedUpdateRangeForState(kanbanState);
+}
+
+function kanbanSelectedUpdateRangeForState(state) {
   const fallbackFrom = new Date(Date.now() - 24 * 3600000);
   const fallbackTo = new Date();
-  const from = normalizeDateInputValue(kanbanState.updatedFromDate) || fallbackFrom;
-  const to = normalizeDateInputValue(kanbanState.updatedToDate, true) || fallbackTo;
+  const from = normalizeDateInputValue(state.updatedFromDate) || fallbackFrom;
+  const to = normalizeDateInputValue(state.updatedToDate, true) || fallbackTo;
   if (from && to && from.getTime() > to.getTime()) return { from: to, to: from };
   return { from, to };
 }
@@ -13185,7 +12407,7 @@ async function kanbanApplyDrop(targetState, beforeItemId = null) {
 
     const daysCacheKey = kanbanDaysInStateCacheKey(movingItem);
     kanbanState.daysInStateCache.delete(daysCacheKey);
-    statusRevisionCache.delete(daysCacheKey);
+    statusState.revisionCache.delete(daysCacheKey);
     if (workItemState(movingItem) !== resolvedStateValue) movingItem.fields['System.State'] = resolvedStateValue;
     if (Number.isFinite(rankValue)) movingItem.fields['Microsoft.VSTS.Common.StackRank'] = rankValue;
   }
@@ -13256,224 +12478,67 @@ function renderKanbanTab() {
 
   const projectNames = [...new Set(allItems.map(item => String(workItemProject(item, '') || '').trim()).filter(Boolean))];
   kanbanRebuildProjectColorMap(projectNames);
+  const kanbanModel = DevOpsKanbanBoardView.buildRenderModel(kanbanState, allItems, {
+    eligibleItemType: kanbanEligibleItemType,
+    visibleSprintProjects: kanbanVisibleSprintProjects,
+    currentSprintPaths: kanbanCurrentSprintPaths,
+    selectedSprintIdentitySet: selectedPaths => new Set([...selectedPaths].map(path => kanbanSprintIdentity(path)).filter(Boolean)),
+    selectablePath: kanbanSprintSelectablePath,
+    isNoSprintPath: kanbanIsNoSprintPath,
+    workItemStateLower,
+    sprintIdentity: kanbanSprintIdentity,
+    workItemProject,
+    matchesTypeFilter: (item, filter) => DevOpsKanbanSprintData.matchesTypeFilter(item, filter, {
+      getWorkItemType: workItemType,
+      itemTypes: { epic: WI_TYPE_EPIC, feature: WI_TYPE_FEATURE, story: WI_TYPE_STORY, bug: WI_TYPE_BUG },
+    }),
+    assigneeText: kanbanAssigneeText,
+    selectedUpdateRange: kanbanSelectedUpdateRangeForState,
+    columnState: kanbanColumnState,
+    stateSort: kanbanStateSort,
+    canonicalStates: KANBAN_STATE_ORDER_CANONICAL,
+    normalizeStateOrder: kanbanNormalizeStateOrder,
+    workItemState,
+  });
+  const { visibleProjects, visibleStates, visibleItems, assignees, itemById, updatedFrom, updatedTo } = kanbanModel;
 
-  const baseItems = allItems.filter(kanbanEligibleItemType);
-  const panelScopedItems = kanbanState.assigneeFilter
-    ? baseItems.filter(item => kanbanMatchesTypeFilter(item) && kanbanAssigneeText(item) === kanbanState.assigneeFilter)
-    : baseItems.filter(kanbanMatchesTypeFilter);
-  const visibleProjects = kanbanVisibleSprintProjects(baseItems);
+  wrap.innerHTML = DevOpsKanbanBoardView.renderShell(kanbanState, {
+    visibleProjects,
+    visibleStates,
+    visibleItems,
+    assignees,
+    itemById,
+    updatedFrom,
+    updatedTo,
+  }, {
+    escHtml,
+    kanbanProjectColor,
+    kanbanSprintDateText,
+    kanbanColumnState,
+    workItemState,
+    kanbanSortByRank,
+    kanbanSelectedSprintLabel,
+    kanbanItemUpdatedInRange,
+    renderCard: window.DevOpsKanbanCard.render,
+    cardHelpers: {
+      escHtml,
+      kanbanAssigneeText,
+      kanbanAssigneeInitials,
+      kanbanCardTypeIconMeta,
+      kanbanParentText,
+      kanbanProjectText,
+      kanbanProjectColor,
+      kanbanDaysInStateText,
+      kanbanDaysInStateTone,
+    },
+    globalEditMode,
+  });
 
-  const selectablePaths = visibleProjects.flatMap(projectRow => projectRow.sprints.map(s => s.path));
-  const validPaths = new Set(selectablePaths);
-
-  if (!kanbanState.sprintSelectionInitialized) {
-    const currentPaths = kanbanCurrentSprintPaths(visibleProjects);
-    kanbanState.selectedSprintPaths = new Set(currentPaths.length ? currentPaths : selectablePaths);
-    kanbanState.sprintSelectionInitialized = true;
-  }
-
-  kanbanState.selectedSprintPaths = new Set([...kanbanState.selectedSprintPaths].filter(path => validPaths.has(path)));
-
-  const selectedSprintIdentities = kanbanSelectedSprintIdentitySet();
-  const sprintScopedItems = baseItems
-    .filter(item => {
-      const iterPath = String(item?.fields?.['System.IterationPath'] || '').trim();
-      const selectablePath = kanbanSprintSelectablePath(iterPath);
-      if (!selectablePath) return false;
-      if (kanbanIsNoSprintPath(selectablePath) && ['closed', 'completed', 'archived'].includes(workItemStateLower(item))) return false;
-      const identity = kanbanSprintIdentity(selectablePath, workItemProject(item, ''));
-      return selectedSprintIdentities.has(identity);
-    });
-
-  const typeScopedItems = sprintScopedItems.filter(kanbanMatchesTypeFilter);
-
-  const assignees = [...new Set(typeScopedItems.map(kanbanAssigneeText))]
-    .sort((a, b) => {
-      const aUnassigned = String(a || '').trim().toLowerCase() === 'ej tilldelad';
-      const bUnassigned = String(b || '').trim().toLowerCase() === 'ej tilldelad';
-      if (aUnassigned !== bUnassigned) return aUnassigned ? -1 : 1;
-      return String(a || '').localeCompare(String(b || ''), 'sv-SE', { numeric: true, sensitivity: 'base' });
-    });
-
-  if (kanbanState.assigneeFilter && !assignees.includes(kanbanState.assigneeFilter)) {
-    kanbanState.assigneeFilter = '';
-  }
-
-  const visibleItems = kanbanState.assigneeFilter
-    ? typeScopedItems.filter(item => kanbanAssigneeText(item) === kanbanState.assigneeFilter)
-    : typeScopedItems;
-  const { from: updatedFrom, to: updatedTo } = kanbanSelectedUpdateRange();
-  const visibleItemIds = new Set(visibleItems.map(item => Number(item?.id || 0)));
-  kanbanState.selectedCardIds = new Set([...kanbanState.selectedCardIds].filter(id => visibleItemIds.has(id)));
-  if (kanbanState.selectionAnchorId != null && !visibleItemIds.has(Number(kanbanState.selectionAnchorId))) {
-    kanbanState.selectionAnchorId = [...kanbanState.selectedCardIds].slice(-1)[0] || null;
-  }
-
-  const stateUniverse = [...new Set(typeScopedItems.map(item => kanbanColumnState(workItemState(item))).filter(Boolean))]
-    .sort(kanbanStateSort);
-
-  const states = kanbanState.showEmptyColumns
-    ? KANBAN_STATE_ORDER_CANONICAL.slice()
-    : kanbanNormalizeStateOrder(stateUniverse.length ? stateUniverse : ['New', 'Active', 'Done']);
-  const visibleStates = kanbanState.focusedState ? states.filter(state => state === kanbanState.focusedState) : states;
-  const itemById = new Map(allItems.map(i => [Number(i?.id || 0), i]));
-
-  const leftPanelHtml = visibleProjects.length
-    ? visibleProjects.map(projectRow => {
-      const projectColor = kanbanProjectColor(projectRow.project);
-      return `<div class="kanban-project-block" style="--kanban-project-color:${projectColor};">
-        <div class="kanban-project-title">
-          <span class="kanban-project-name" title="${escHtml(projectRow.project)}">${escHtml(projectRow.project)}</span>
-          <span class="kanban-project-actions">
-            <button class="btn btn-outline kanban-project-select-btn" data-project="${escHtml(projectRow.project)}" data-selected="1" style="width:auto;padding:2px 6px;font-size:0.66rem;line-height:1;">alla</button>
-            <button class="btn btn-outline kanban-project-select-btn" data-project="${escHtml(projectRow.project)}" data-selected="0" style="width:auto;padding:2px 6px;font-size:0.66rem;line-height:1;">ingen</button>
-          </span>
-        </div>
-        <div class="kanban-sprint-list">
-          ${projectRow.sprints.map(s => {
-            const checked = kanbanState.selectedSprintPaths.has(s.path);
-            const sprintLabel = s.name || s.path;
-            const dateText = kanbanSprintDateText(s);
-            return `<label class="kanban-sprint-row" data-kanban-sprint="1" data-path="${escHtml(s.path)}" data-selected="${checked ? '0' : '1'}">
-              <input type="checkbox" ${checked ? 'checked' : ''} tabindex="-1" />
-              <span class="kanban-sprint-label" title="${escHtml(s.path)}">${escHtml(sprintLabel)}${dateText ? `<span class="kanban-sprint-label-meta">${escHtml(dateText)}</span>` : ''}</span>
-            </label>`;
-          }).join('')}
-        </div>
-      </div>`;
-    }).join('')
-    : `<div class="kanban-empty">Inga sprintar att visa i vald scope.</div>`;
-
-  const columnsHtml = visibleStates.map((state, index) => {
-    const stateItems = visibleItems
-      .filter(item => kanbanColumnState(workItemState(item)) === state)
-      .sort(kanbanSortByRank);
-    const stateEsc = String(state).replace(/'/g, "\\'");
-    const editControls = globalEditMode
-      ? `<span class="kanban-col-edit-controls">
-          <button class="kanban-col-move-btn" onclick="kanbanMoveStateColumn('${stateEsc}', -1)" title="Flytta kolumn åt vänster" ${index === 0 ? 'disabled' : ''}>←</button>
-          <button class="kanban-col-move-btn" onclick="kanbanMoveStateColumn('${stateEsc}', 1)" title="Flytta kolumn åt höger" ${index === (visibleStates.length - 1) ? 'disabled' : ''}>→</button>
-        </span>`
-      : '';
-
-    return `<section class="kanban-col"
-        ondragover="kanbanDragOverColumn(event, '${stateEsc}')"
-        ondrop="kanbanDropOnColumn(event, '${stateEsc}')">
-      <div class="kanban-col-head" onclick="kanbanToggleFocusedState('${stateEsc}'); event.stopPropagation();">
-        <span class="kanban-col-head-main" title="${escHtml(state)}">${escHtml(state)}</span>
-        <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
-          <button class="btn btn-outline" type="button" style="width:auto;padding:2px 7px;font-size:0.62rem;line-height:1.1;white-space:nowrap;" onclick="event.stopPropagation(); kanbanToggleFocusedState('${stateEsc}');" title="${kanbanState.focusedState === state ? 'Visa alla kolumner' : 'Visa bara denna kolumn'}">${kanbanState.focusedState === state ? 'Visa alla' : 'Endast'}</button>
-          <span class="kanban-col-count">${stateItems.length}</span>
-          ${editControls}
-        </span>
-      </div>
-      <div class="kanban-col-body"
-        ondragover="kanbanDragOverColumn(event, '${stateEsc}')"
-        ondrop="kanbanDropOnColumn(event, '${stateEsc}')">
-        ${stateItems.length ? stateItems.map(item => window.DevOpsKanbanCard.render(item, {
-          state,
-          stateEsc,
-          itemById,
-          selected: kanbanState.selectedCardIds.has(Number(item.id)),
-          updatedRecently: kanbanItemUpdatedInRange(item, updatedFrom, updatedTo),
-          showDaysInState: kanbanState.showDaysInState,
-          helpers: {
-            escHtml,
-            kanbanAssigneeText,
-            kanbanAssigneeInitials,
-            kanbanCardTypeIconMeta,
-            kanbanParentText,
-            kanbanProjectText,
-            kanbanProjectColor,
-            kanbanDaysInStateText,
-            kanbanDaysInStateTone,
-          },
-        })).join('') : '<div class="kanban-empty">Inga tickets</div>'}
-        <div class="kanban-col-drop-zone"
-          ondragover="kanbanDragOverColumn(event, '${stateEsc}')"
-          ondrop="kanbanDropOnColumn(event, '${stateEsc}')"
-          title="Släpp här för att lägga kortet sist i kolumnen"></div>
-      </div>
-    </section>`;
-  }).join('');
-
-  wrap.innerHTML = `
-    <div class="kanban-layout${kanbanState.leftCollapsed ? ' kanban-left-collapsed' : ''}">
-      <div class="kanban-left-shell">
-      <aside class="kanban-left">
-        <div class="kanban-left-head">
-          <span class="kanban-left-head-text">Sprintfilter</span>
-          <span class="kanban-left-head-actions" style="display:flex;align-items:center;gap:6px;">
-            <button class="btn btn-outline" style="width:auto;padding:3px 8px;font-size:0.68rem;line-height:1.1;" onclick="kanbanRefreshSprints()" title="Läs in alla sprintar på nytt" aria-label="Läs in alla sprintar på nytt">↻</button>
-            <button class="btn btn-outline" style="width:auto;padding:3px 8px;font-size:0.68rem;line-height:1.1;" onclick="kanbanSetAllSprints(true)">Alla</button>
-            <button class="btn btn-outline" style="width:auto;padding:3px 8px;font-size:0.68rem;line-height:1.1;" onclick="kanbanSetAllSprints(false)">Ingen</button>
-            <button class="btn btn-outline" style="width:auto;padding:3px 8px;font-size:0.68rem;line-height:1.1;" onclick="kanbanSetCurrentSprints()">Nuvarande</button>
-          </span>
-        </div>
-        <div class="kanban-left-options">
-          <label>
-            <input type="checkbox" ${!kanbanState.hideCompletedSprints ? 'checked' : ''} onchange="kanbanToggleHideCompletedSprints(!this.checked)">
-            Visa completed
-          </label>
-        </div>
-        <div class="kanban-left-body">${leftPanelHtml}</div>
-      </aside>
-      <button class="kanban-sidebar-collapse-btn" onclick="kanbanToggleLeftCollapsed()" title="${kanbanState.leftCollapsed ? 'Expandera vänsterpanelen' : 'Kollapsa vänsterpanelen'}" aria-label="${kanbanState.leftCollapsed ? 'Expandera vänsterpanelen' : 'Kollapsa vänsterpanelen'}">${kanbanState.leftCollapsed ? '›' : '‹'}</button>
-      </div>
-      <section class="kanban-right" id="kanbanRightPane">
-        <div class="kanban-right-head">
-          <span>Tickets per state</span>
-          <span style="font-size:0.68rem;color:var(--muted);">${kanbanSelectedSprintLabel()}</span>
-          <button class="btn btn-outline" type="button" style="width:auto;padding:4px 8px;font-size:0.72rem;" onclick="kanbanDownloadCsv()" title="Exportera visade tickets till CSV">Exportera CSV</button>
-        </div>
-        <div class="kanban-filter-bar">
-          <div class="kanban-filter-row">
-            <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.78rem;font-family:'IBM Plex Mono',monospace;">
-              <span>Från</span>
-              <input type="date" class="col-filter" value="${escHtml(kanbanState.updatedFromDate || '')}" onchange="kanbanSetUpdatedFromDate(this.value)">
-            </label>
-            <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.78rem;font-family:'IBM Plex Mono',monospace;">
-              <span>Till</span>
-              <input type="date" class="col-filter" value="${escHtml(kanbanState.updatedToDate || '')}" onchange="kanbanSetUpdatedToDate(this.value)">
-            </label>
-            <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:0.72rem;line-height:1.1;" onclick="kanbanApplyDatePreset(1)">1 dag</button>
-            <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:0.72rem;line-height:1.1;" onclick="kanbanApplyDatePreset(7)">1 vecka</button>
-            <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;user-select:none;cursor:pointer;">
-              <input type="checkbox" ${kanbanState.showEmptyColumns ? 'checked' : ''} onchange="kanbanToggleShowEmptyColumns(this.checked)" style="margin:0;accent-color:var(--accent2);" />
-              Visa tomma kolumner
-            </label>
-            <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;user-select:none;cursor:pointer;">
-              <input type="checkbox" ${kanbanState.showDaysInState ? 'checked' : ''} onchange="kanbanToggleShowDaysInState(this.checked)" style="margin:0;accent-color:var(--accent2);" />
-              Dagar i state
-            </label>
-            <span class="kanban-type-filters">
-              <label><input type="checkbox" ${kanbanState.typeFilter.epic ? 'checked' : ''} onchange="kanbanSetTypeFilter('epic', this.checked)">Epic</label>
-              <label><input type="checkbox" ${kanbanState.typeFilter.feature ? 'checked' : ''} onchange="kanbanSetTypeFilter('feature', this.checked)">Feature</label>
-              <label><input type="checkbox" ${kanbanState.typeFilter.storyBug ? 'checked' : ''} onchange="kanbanSetTypeFilter('storyBug', this.checked)">Story/Bug</label>
-            </span>
-          </div>
-          <div class="kanban-filter-row">
-            <span class="kanban-filter-label">Assignee</span>
-            <span class="kanban-assignee-filter">
-              <button class="btn btn-outline kanban-assignee-filter-btn${!kanbanState.assigneeFilter ? ' active' : ''}" type="button" onclick="kanbanSetAssigneeFilter('')">Alla</button>
-              ${assignees.map(name => `<button class="btn btn-outline kanban-assignee-filter-btn${kanbanState.assigneeFilter===name?' active':''}" type="button" onclick="kanbanSetAssigneeFilter(${JSON.stringify(name).replace(/"/g, '&quot;')})">${escHtml(name)}</button>`).join('')}
-            </span>
-          </div>
-        </div>
-        <div class="kanban-columns" onpointerdown="kanbanColumnsPointerDown(event)">${columnsHtml}</div>
-        <div id="kanbanSelection" class="kanban-selection" style="display:none;"></div>
-        <div id="kanbanFixedScrollbar" class="kanban-fixed-scrollbar" style="display:none;">
-          <div id="kanbanFixedScrollbarInner" class="kanban-fixed-scrollbar-inner"></div>
-        </div>
-      </section>
-    </div>`;
-
-  kanbanBindSprintPicker(wrap);
-  kanbanSetupFixedScrollbar();
-  kanbanSyncSelectedCardClasses();
-  if (kanbanState.selectionAnchorId != null) {
-    kanbanState.selectionAnchorId = Number(kanbanState.selectionAnchorId) || null;
-  }
+  DevOpsKanbanBoardView.afterRender(kanbanState, wrap, {
+    bindSprintPicker: kanbanBindSprintPicker,
+    setupFixedScrollbar: kanbanSetupFixedScrollbar,
+    syncSelectedCardClasses: kanbanSyncSelectedCardClasses,
+  });
 }
 
 async function renderBoardTab() {
@@ -13596,29 +12661,29 @@ async function renderBoardTab() {
 }
 
 function statusSetSprint(path) {
-  statusSelectedSprintPath = String(path || '').trim();
-  if (statusFilterBySprint) {
-    const meta = sprintColumnMetaForPath(statusSelectedSprintPath || statusDefaultSprintPath());
-    statusTabFromDate = meta.startDate ? String(meta.startDate).slice(0, 10) : '';
-    statusTabToDate = meta.finishDate ? String(meta.finishDate).slice(0, 10) : '';
+  statusState.selectedSprintPath = String(path || '').trim();
+  if (statusState.filterBySprint) {
+    const meta = sprintColumnMetaForPath(statusState.selectedSprintPath || statusDefaultSprintPath());
+    statusState.tabFromDate = meta.startDate ? String(meta.startDate).slice(0, 10) : '';
+    statusState.tabToDate = meta.finishDate ? String(meta.finishDate).slice(0, 10) : '';
   }
   renderStatusTab();
 }
 
 function statusSetFromDate(value) {
-  statusTabFromDate = String(value || '').trim();
+  statusState.tabFromDate = String(value || '').trim();
   renderStatusTab();
 }
 
 function statusSetToDate(value) {
-  statusTabToDate = String(value || '').trim();
+  statusState.tabToDate = String(value || '').trim();
   renderStatusTab();
 }
 
 function statusSetRightTab(tab) {
   const requested = String(tab || '').toLowerCase();
   const nextTab = (requested === 'burndown' || requested === 'feature' || requested === 'triage' || requested === 'flow') ? requested : 'tickets';
-  statusRightTab = nextTab;
+  statusState.rightTab = nextTab;
 
   const ticketsBtn = document.getElementById('statusRightTabBtnTickets');
   const burndownBtn = document.getElementById('statusRightTabBtnBurndown');
@@ -13646,9 +12711,9 @@ function statusSetRightTab(tab) {
 function statusToggleLaneFocus(laneKey) {
   const key = String(laneKey || '').trim();
   if (!['started', 'testing', 'done', 'notStarted'].includes(key)) {
-    statusFocusedLane = '';
+    statusState.focusedLane = '';
   } else {
-    statusFocusedLane = statusFocusedLane === key ? '' : key;
+    statusState.focusedLane = statusState.focusedLane === key ? '' : key;
   }
   statusApplyLaneFocusUI();
 }
@@ -13661,12 +12726,12 @@ function statusApplyLaneFocusUI() {
     done: document.getElementById('statusLaneDone'),
     notStarted: document.getElementById('statusLaneNotStarted'),
   };
-  const hasFocus = !!statusFocusedLane;
+  const hasFocus = !!statusState.focusedLane;
   if (panel) panel.classList.toggle('lane-focus-active', hasFocus);
 
   Object.entries(laneMap).forEach(([key, el]) => {
     if (!el) return;
-    const focused = hasFocus && statusFocusedLane === key;
+    const focused = hasFocus && statusState.focusedLane === key;
     el.classList.toggle('status-lane-focus-hidden', hasFocus && !focused);
     el.classList.toggle('status-lane-focused', focused);
   });
@@ -13675,9 +12740,9 @@ function statusApplyLaneFocusUI() {
 function statusToggleTriageLaneFocus(laneKey) {
   const key = String(laneKey || '').trim();
   if (!['new', 'pending', 'ready', 'other'].includes(key)) {
-    statusTriageFocusedLane = '';
+    statusState.triageFocusedLane = '';
   } else {
-    statusTriageFocusedLane = statusTriageFocusedLane === key ? '' : key;
+    statusState.triageFocusedLane = statusState.triageFocusedLane === key ? '' : key;
   }
   statusApplyTriageLaneFocusUI();
 }
@@ -13690,12 +12755,12 @@ function statusApplyTriageLaneFocusUI() {
     ready: document.getElementById('statusTriageLaneReady'),
     other: document.getElementById('statusTriageLaneOther'),
   };
-  const hasFocus = !!statusTriageFocusedLane;
+  const hasFocus = !!statusState.triageFocusedLane;
   if (panel) panel.classList.toggle('lane-focus-active', hasFocus);
 
   Object.entries(laneMap).forEach(([key, el]) => {
     if (!el) return;
-    const focused = hasFocus && statusTriageFocusedLane === key;
+    const focused = hasFocus && statusState.triageFocusedLane === key;
     el.classList.toggle('status-lane-focus-hidden', hasFocus && !focused);
     el.classList.toggle('status-lane-focused', focused);
   });
@@ -13715,39 +12780,39 @@ function statusApplyDatePreset(days) {
     const day = String(d.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
   };
-  statusTabFromDate = formatYmd(from);
-  statusTabToDate = formatYmd(today);
+  statusState.tabFromDate = formatYmd(from);
+  statusState.tabToDate = formatYmd(today);
   renderStatusTab();
 }
 
 function statusSetBurndownMode(mode) {
-  statusBurndownMode = mode === 'tickets' ? 'tickets' : 'estimates';
+  statusState.burndownMode = mode === 'tickets' ? 'tickets' : 'estimates';
   try {
-    localStorage.setItem(LS_STATUS_BURNDOWN_MODE, statusBurndownMode);
+    localStorage.setItem(LS_STATUS_BURNDOWN_MODE, statusState.burndownMode);
   } catch (_) {}
   renderStatusTab();
 }
 
-function statusBurndownModeLabel(mode = statusBurndownMode) {
+function statusBurndownModeLabel(mode = statusState.burndownMode) {
   return mode === 'tickets' ? 'Tickets' : 'Estimates';
 }
 
-function statusBurndownTotalLabel(mode = statusBurndownMode) {
+function statusBurndownTotalLabel(mode = statusState.burndownMode) {
   return mode === 'tickets' ? 'Tickets' : 'Estimates';
 }
 
-function statusBurndownDoneLabel(mode = statusBurndownMode) {
+function statusBurndownDoneLabel(mode = statusState.burndownMode) {
   return mode === 'tickets' ? 'Done' : 'Burned';
 }
 
-function statusBurndownScopeValue(item, mode = statusBurndownMode) {
+function statusBurndownScopeValue(item, mode = statusState.burndownMode) {
   if (mode === 'tickets') return 1;
   const originalValue = statusOriginalEstimateValue(item);
   return Math.max(0, Number.isFinite(originalValue) ? Number(originalValue) : 0);
 }
 
 function statusRefresh() {
-  statusRevisionCache = new Map();
+  statusState.revisionCache = new Map();
   renderStatusTab();
 }
 
@@ -13774,21 +12839,21 @@ function statusExportRowFromItem(item, transition) {
 }
 
 async function statusCollectExportSnapshot() {
-  if (!statusSelectedSprintPath) {
-    statusSelectedSprintPath = statusDefaultSprintPath();
+  if (!statusState.selectedSprintPath) {
+    statusState.selectedSprintPath = statusDefaultSprintPath();
   }
 
   const sprintOptions = statusSprintOptions();
-  const selectedPath = statusSelectedSprintPath || sprintOptions[0] || '';
-  if (selectedPath && selectedPath !== statusSelectedSprintPath) statusSelectedSprintPath = selectedPath;
+  const selectedPath = statusState.selectedSprintPath || sprintOptions[0] || '';
+  if (selectedPath && selectedPath !== statusState.selectedSprintPath) statusState.selectedSprintPath = selectedPath;
 
   const { from, to } = statusSelectedDateRange();
-  const hasActiveFilter = statusFilterBySprint || statusSelectedEpicIds.size > 0;
+  const hasActiveFilter = statusState.filterBySprint || statusState.selectedEpicIds.size > 0;
 
   const laneSourceItems = !hasActiveFilter ? [] : allItems.filter(item => {
     const itemType = workItemType(item);
-    if (statusFilterBySprint && !statusItemMatchesSprint(item, selectedPath)) return false;
-    if (statusSelectedEpicIds.size > 0) {
+    if (statusState.filterBySprint && !statusItemMatchesSprint(item, selectedPath)) return false;
+    if (statusState.selectedEpicIds.size > 0) {
       if (!statusEpicFilterTypeAllowed(item)) return false;
     } else {
       if (!statusEligibleItemType(item)) return false;
@@ -13812,14 +12877,14 @@ async function statusCollectExportSnapshot() {
     getItemState: workItemState,
     statusStateUsesOriginalFallback,
   });
-  statusDoneLaneItemIds = lanes.done.map(row => Number(row?.item?.id || 0)).filter(Boolean);
+  statusState.doneLaneItemIds = lanes.done.map(row => Number(row?.item?.id || 0)).filter(Boolean);
 
-  const burndown = statusBuildWorkBurndownSeriesWithDeltas(revisionResults, from, to, statusBurndownMode);
+  const burndown = statusBuildWorkBurndownSeriesWithDeltas(revisionResults, from, to, statusState.burndownMode);
   const series = burndown.series;
-  const debugRows = statusBurndownDailyRows(revisionResults, series, burndown.deltas, statusBurndownMode);
+  const debugRows = statusBurndownDailyRows(revisionResults, series, burndown.deltas, statusState.burndownMode);
   const deltas = debugRows.map(row => Math.max(0, Number(row.grossBurn) || 0));
-  const featureData = statusBuildPerFeatureRows(revisionResults, statusBurndownMode);
-  const totalValue = statusBurndownTotalValue(revisionResults, statusBurndownMode);
+  const featureData = statusBuildPerFeatureRows(revisionResults, statusState.burndownMode);
+  const totalValue = statusBurndownTotalValue(revisionResults, statusState.burndownMode);
   const start = burndown.baselineRemaining;
   const end = series.length ? (series[series.length - 1]?.remaining || 0) : 0;
   const { burned, donePct } = DevOpsStatusPdfExport.burndownSummary({ totalValue, end, deltas });
@@ -13836,8 +12901,8 @@ async function statusCollectExportSnapshot() {
       notStarted: notStartedItems.map(item => statusExportRowFromItem(item, null)),
     },
     burndown: {
-      mode: statusBurndownMode,
-      totalLabel: statusBurndownTotalLabel(statusBurndownMode),
+      mode: statusState.burndownMode,
+      totalLabel: statusBurndownTotalLabel(statusState.burndownMode),
       series,
       deltas,
       totalValue,
@@ -13877,10 +12942,10 @@ async function statusExportPdf() {
 }
 
 function statusToggleEpicFilter(epicId) {
-  if (statusSelectedEpicIds.has(epicId)) {
-    statusSelectedEpicIds.delete(epicId);
+  if (statusState.selectedEpicIds.has(epicId)) {
+    statusState.selectedEpicIds.delete(epicId);
   } else {
-    statusSelectedEpicIds.add(epicId);
+    statusState.selectedEpicIds.add(epicId);
   }
   renderStatusTab();
 }
@@ -13893,18 +12958,18 @@ function statusProjectEpicIds(projectName) {
 
 function statusToggleProjectEpicFilter(projectName, checked) {
   statusProjectEpicIds(projectName).forEach(epicId => {
-    if (checked) statusSelectedEpicIds.add(epicId);
-    else statusSelectedEpicIds.delete(epicId);
+    if (checked) statusState.selectedEpicIds.add(epicId);
+    else statusState.selectedEpicIds.delete(epicId);
   });
   renderStatusTab();
 }
 
 function statusToggleSprintFilter(checked) {
-  statusFilterBySprint = Boolean(checked);
-  if (statusFilterBySprint) {
-    const meta = sprintColumnMetaForPath(statusSelectedSprintPath || statusDefaultSprintPath());
-    statusTabFromDate = meta.startDate ? String(meta.startDate).slice(0, 10) : '';
-    statusTabToDate = meta.finishDate ? String(meta.finishDate).slice(0, 10) : '';
+  statusState.filterBySprint = Boolean(checked);
+  if (statusState.filterBySprint) {
+    const meta = sprintColumnMetaForPath(statusState.selectedSprintPath || statusDefaultSprintPath());
+    statusState.tabFromDate = meta.startDate ? String(meta.startDate).slice(0, 10) : '';
+    statusState.tabToDate = meta.finishDate ? String(meta.finishDate).slice(0, 10) : '';
   }
   renderStatusTab();
 }
@@ -13919,7 +12984,7 @@ async function statusSetDoneLaneRemainingZero(ev) {
     return;
   }
 
-  let ids = [...new Set((statusDoneLaneItemIds || []).map(v => Number(v) || 0).filter(Boolean))];
+  let ids = [...new Set((statusState.doneLaneItemIds || []).map(v => Number(v) || 0).filter(Boolean))];
   if (!ids.length) {
     ids = [...document.querySelectorAll('#statusLaneDoneBody .status-lane-row-item[data-item-id]')]
       .map(el => Number(el?.dataset?.itemId || 0))
@@ -13958,146 +13023,47 @@ async function statusSetDoneLaneRemainingZero(ev) {
 }
 
 async function renderStatusTab() {
-  const wrap = document.getElementById('tableWrap');
-  if (!wrap) return;
-  const statusTreeListWidth = 280;
-
-  if (!statusSelectedSprintPath) {
-    statusSelectedSprintPath = statusDefaultSprintPath();
-  }
-  const sprintMeta = sprintColumnMetaForPath(statusSelectedSprintPath || '');
-  if (!statusTabFromDate) statusTabFromDate = sprintMeta.startDate ? String(sprintMeta.startDate).slice(0, 10) : '';
-  if (!statusTabToDate) statusTabToDate = sprintMeta.finishDate ? String(sprintMeta.finishDate).slice(0, 10) : '';
-
-  const renderSeq = ++statusRenderSeq;
-  const sprintOptions = statusSprintOptions();
-  const selectedPath = statusSelectedSprintPath || sprintOptions[0] || '';
-  if (selectedPath && selectedPath !== statusSelectedSprintPath) statusSelectedSprintPath = selectedPath;
-
-  const { from, to } = statusSelectedDateRange();
-  const statusListModel = DevOpsStatusFlowData.buildStatusListModel(allItems, {
+  return DevOpsStatusView.renderStatusTab(statusState, {
+    document,
+    activeTab,
+    allItems,
     showCompletedEpics,
     excludedStates: EXCLUDED_STATES,
-    nowMs: Date.now(),
-    groupMode: 'projekt',
-    filterBySprint: statusFilterBySprint,
-    selectedPath,
-    hasSelectedEpics: statusSelectedEpicIds.size > 0,
-  }, {
+    statusDefaultSprintPath,
+    sprintColumnMetaForPath,
+    statusSprintOptions,
+    statusSelectedDateRange,
     getEpicItems,
     getFeatureItems,
     getStoryItems,
-    getStateLower: workItemStateLower,
-    buildGroupedRows: standardBuildGroupedHierarchyRows,
-    itemMatchesSprint: statusItemMatchesSprint,
-    epicFilterTypeAllowed: statusEpicFilterTypeAllowed,
-    eligibleItemType: statusEligibleItemType,
-    itemUnderSelectedEpic: statusItemUnderSelectedEpic,
-  });
-  const { features: statusFeatures, stories: statusStories, rows: statusRows, hasActiveFilter, laneSourceItems } = statusListModel;
-
-
-  wrap.innerHTML = DevOpsStatusView.renderShell({
-    statusRowsHtml: statusRows.length
-      ? statusTreeRowsHtml(statusRows, statusFeatures, statusStories, statusTreeListWidth)
-      : '<div style="padding:14px;color:var(--muted);font-size:0.8rem;">Hämtar statehistorik…</div>',
-    filterBySprint: statusFilterBySprint,
-    sprintOptions,
-    selectedPath,
-    fromDate: statusTabFromDate || '',
-    toDate: statusTabToDate || '',
-    fromText: from ? from.toLocaleDateString('sv-SE') : '–',
-    toText: to ? to.toLocaleDateString('sv-SE') : '–',
-  }, {
+    workItemStateLower,
+    standardBuildGroupedHierarchyRows,
+    statusItemMatchesSprint,
+    statusEpicFilterTypeAllowed,
+    statusEligibleItemType,
+    statusItemUnderSelectedEpic,
+    statusTreeRowsHtml,
     escHtml,
     statusSprintLabel,
-  });
-
-
-  wrap.querySelectorAll('#statusLeftBody input[data-indeterminate="true"]').forEach(input => {
-    input.indeterminate = true;
-  });
-  statusSetRightTab(statusRightTab);
-  statusApplyLaneFocusUI();
-
-  const revisionResults = await Promise.all(laneSourceItems.map(async item => {
-    const project = workItemProject(item, '');
-    try {
-      const revisions = await statusFetchWorkItemRevisions(item.id, project);
-      const transition = statusPickTransition(revisions, from, to);
-      return { item, transition, revisions };
-    } catch (e) {
-      debugWarn('renderStatusTab.revisions', e, { itemId: item.id, project });
-      return { item, transition: null, revisions: [] };
-    }
-  }));
-
-  if (renderSeq !== statusRenderSeq || activeTab !== 'status') return;
-
-  const { laneItems, notStartedItems } = DevOpsStatusFlowData.buildLaneGroups(revisionResults, laneSourceItems, {
-    getItemState: workItemState,
+    statusSetRightTab,
+    statusApplyLaneFocusUI,
+    statusFetchWorkItemRevisions,
+    workItemProject,
+    statusPickTransition,
+    debugWarn,
+    workItemState,
     statusStateUsesOriginalFallback,
+    statusItemCreatedInRange,
+    globalEditMode,
+    statusLaneItemHtml,
+    statusLaneEmptyHtml,
+    statusLaneHeaderSummaryHtml,
+    statusRenderBurndownPanel,
+    statusRenderTriagePanel,
+    statusRenderPerFeaturePanel,
+    statusRenderFlowAnalysisPanel,
+    statusFlowData: DevOpsStatusFlowData,
   });
-
-  const triageItems = DevOpsStatusFlowData.buildTriageItems(allItems, {
-    filterBySprint: statusFilterBySprint,
-    selectedPath,
-    hasSelectedEpics: statusSelectedEpicIds.size > 0,
-    from,
-    to,
-    itemMatchesSprint: statusItemMatchesSprint,
-    epicFilterTypeAllowed: statusEpicFilterTypeAllowed,
-    eligibleItemType: statusEligibleItemType,
-    itemUnderSelectedEpic: statusItemUnderSelectedEpic,
-    statusStateUsesOriginalFallback,
-    getItemState: workItemState,
-    itemCreatedInRange: statusItemCreatedInRange,
-  });
-
-  const leftBody = document.getElementById('statusLeftBody');
-  if (leftBody) {
-    leftBody.innerHTML = statusRows.length
-      ? statusTreeRowsHtml(statusRows, statusFeatures, statusStories, statusTreeListWidth)
-      : '<div style="padding:14px;color:var(--muted);font-size:0.8rem;">Inga tickets i listan.</div>';
-  }
-
-  const lanePanels = DevOpsStatusView.buildLanePanelContent(laneItems, notStartedItems, hasActiveFilter, globalEditMode, {
-    renderLaneItem: statusLaneItemHtml,
-    emptyLaneHtml: statusLaneEmptyHtml,
-    headerSummaryHtml: statusLaneHeaderSummaryHtml,
-  });
-  const startedBody = document.getElementById('statusLaneStartedBody');
-  const startedSummary = document.getElementById('statusLaneStartedSummary');
-  if (startedBody) startedBody.innerHTML = lanePanels.started.body;
-  if (startedSummary) startedSummary.innerHTML = lanePanels.started.summary;
-
-  const testingBody = document.getElementById('statusLaneTestingBody');
-  const testingSummary = document.getElementById('statusLaneTestingSummary');
-  if (testingBody) testingBody.innerHTML = lanePanels.testing.body;
-  if (testingSummary) testingSummary.innerHTML = lanePanels.testing.summary;
-
-  const doneBody = document.getElementById('statusLaneDoneBody');
-  const doneSummary = document.getElementById('statusLaneDoneSummary');
-  if (doneBody) doneBody.innerHTML = lanePanels.done.body;
-  if (doneSummary) doneSummary.innerHTML = lanePanels.done.summary;
-
-  const notStartedBody = document.getElementById('statusLaneNotStartedBody');
-  const notStartedSummary = document.getElementById('statusLaneNotStartedSummary');
-  if (notStartedBody) notStartedBody.innerHTML = lanePanels.notStarted.body;
-  if (notStartedSummary) notStartedSummary.innerHTML = lanePanels.notStarted.summary;
-
-
-  statusRenderBurndownPanel(document.getElementById('statusBurndownPanel'), revisionResults, from, to, hasActiveFilter, statusBurndownMode);
-  statusRenderTriagePanel(document.getElementById('statusTriagePanel'), triageItems, from, to);
-  statusRenderPerFeaturePanel(document.getElementById('statusFeaturePanel'), revisionResults, hasActiveFilter, statusBurndownMode);
-  statusRenderFlowAnalysisPanel(document.getElementById('statusFlowPanel'), revisionResults, from, to, hasActiveFilter);
-
-  const sprintSelect = document.getElementById('statusSprintSelect');
-  if (sprintSelect) sprintSelect.value = selectedPath;
-  const fromInput = document.getElementById('statusFromDate');
-  if (fromInput) fromInput.value = statusTabFromDate || '';
-  const toInput = document.getElementById('statusToDate');
-  if (toInput) toInput.value = statusTabToDate || '';
 }
 
 function applySidebarCollapsed(collapsed) {

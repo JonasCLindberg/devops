@@ -125,5 +125,183 @@
     </div>`;
   }
 
-  global.DevOpsStatusView = Object.freeze({ buildLanePanelContent, renderShell });
+  async function renderStatusTab(state, helpers) {
+    const {
+      document,
+      activeTab,
+      allItems,
+      showCompletedEpics,
+      excludedStates,
+      statusDefaultSprintPath,
+      sprintColumnMetaForPath,
+      statusSprintOptions,
+      statusSelectedDateRange,
+      getEpicItems,
+      getFeatureItems,
+      getStoryItems,
+      workItemStateLower,
+      standardBuildGroupedHierarchyRows,
+      statusItemMatchesSprint,
+      statusEpicFilterTypeAllowed,
+      statusEligibleItemType,
+      statusItemUnderSelectedEpic,
+      statusTreeRowsHtml,
+      escHtml,
+      statusSprintLabel,
+      statusSetRightTab,
+      statusApplyLaneFocusUI,
+      statusFetchWorkItemRevisions,
+      workItemProject,
+      statusPickTransition,
+      debugWarn,
+      workItemState,
+      statusStateUsesOriginalFallback,
+      statusItemCreatedInRange,
+      globalEditMode,
+      statusLaneItemHtml,
+      statusLaneEmptyHtml,
+      statusLaneHeaderSummaryHtml,
+      statusRenderBurndownPanel,
+      statusRenderTriagePanel,
+      statusRenderPerFeaturePanel,
+      statusRenderFlowAnalysisPanel,
+      statusFlowData,
+    } = helpers;
+    const wrap = document.getElementById('tableWrap');
+    if (!wrap) return;
+    const statusTreeListWidth = 280;
+
+    if (!state.selectedSprintPath) {
+      state.selectedSprintPath = statusDefaultSprintPath();
+    }
+    const sprintMeta = sprintColumnMetaForPath(state.selectedSprintPath || '');
+    if (!state.tabFromDate) state.tabFromDate = sprintMeta.startDate ? String(sprintMeta.startDate).slice(0, 10) : '';
+    if (!state.tabToDate) state.tabToDate = sprintMeta.finishDate ? String(sprintMeta.finishDate).slice(0, 10) : '';
+
+    const renderSeq = ++state.renderSeq;
+    const sprintOptions = statusSprintOptions();
+    const selectedPath = state.selectedSprintPath || sprintOptions[0] || '';
+    if (selectedPath && selectedPath !== state.selectedSprintPath) state.selectedSprintPath = selectedPath;
+
+    const { from, to } = statusSelectedDateRange();
+    const statusListModel = statusFlowData.buildStatusListModel(allItems, {
+      showCompletedEpics,
+      excludedStates,
+      nowMs: Date.now(),
+      groupMode: 'projekt',
+      filterBySprint: state.filterBySprint,
+      selectedPath,
+      hasSelectedEpics: state.selectedEpicIds.size > 0,
+    }, {
+      getEpicItems,
+      getFeatureItems,
+      getStoryItems,
+      getStateLower: workItemStateLower,
+      buildGroupedRows: standardBuildGroupedHierarchyRows,
+      itemMatchesSprint: statusItemMatchesSprint,
+      epicFilterTypeAllowed: statusEpicFilterTypeAllowed,
+      eligibleItemType: statusEligibleItemType,
+      itemUnderSelectedEpic: statusItemUnderSelectedEpic,
+    });
+    const { features: statusFeatures, stories: statusStories, rows: statusRows, hasActiveFilter, laneSourceItems } = statusListModel;
+
+    wrap.innerHTML = renderShell({
+      statusRowsHtml: statusRows.length
+        ? statusTreeRowsHtml(statusRows, statusFeatures, statusStories, statusTreeListWidth)
+        : '<div style="padding:14px;color:var(--muted);font-size:0.8rem;">Hämtar statehistorik…</div>',
+      filterBySprint: state.filterBySprint,
+      sprintOptions,
+      selectedPath,
+      fromDate: state.tabFromDate || '',
+      toDate: state.tabToDate || '',
+      fromText: from ? from.toLocaleDateString('sv-SE') : '–',
+      toText: to ? to.toLocaleDateString('sv-SE') : '–',
+    }, { escHtml, statusSprintLabel });
+
+    wrap.querySelectorAll('#statusLeftBody input[data-indeterminate="true"]').forEach(input => {
+      input.indeterminate = true;
+    });
+    statusSetRightTab(state.rightTab);
+    statusApplyLaneFocusUI();
+
+    const revisionResults = await Promise.all(laneSourceItems.map(async item => {
+      const project = workItemProject(item, '');
+      try {
+        const revisions = await statusFetchWorkItemRevisions(item.id, project);
+        const transition = statusPickTransition(revisions, from, to);
+        return { item, transition, revisions };
+      } catch (e) {
+        debugWarn('renderStatusTab.revisions', e, { itemId: item.id, project });
+        return { item, transition: null, revisions: [] };
+      }
+    }));
+
+    if (renderSeq !== state.renderSeq || activeTab !== 'status') return;
+
+    const { laneItems, notStartedItems } = statusFlowData.buildLaneGroups(revisionResults, laneSourceItems, {
+      getItemState: workItemState,
+      statusStateUsesOriginalFallback,
+    });
+
+    const triageItems = statusFlowData.buildTriageItems(allItems, {
+      filterBySprint: state.filterBySprint,
+      selectedPath,
+      hasSelectedEpics: state.selectedEpicIds.size > 0,
+      from,
+      to,
+      itemMatchesSprint: statusItemMatchesSprint,
+      epicFilterTypeAllowed: statusEpicFilterTypeAllowed,
+      eligibleItemType: statusEligibleItemType,
+      itemUnderSelectedEpic: statusItemUnderSelectedEpic,
+      statusStateUsesOriginalFallback,
+      getItemState: workItemState,
+      itemCreatedInRange: statusItemCreatedInRange,
+    });
+
+    const leftBody = document.getElementById('statusLeftBody');
+    if (leftBody) {
+      leftBody.innerHTML = statusRows.length
+        ? statusTreeRowsHtml(statusRows, statusFeatures, statusStories, statusTreeListWidth)
+        : '<div style="padding:14px;color:var(--muted);font-size:0.8rem;">Inga tickets i listan.</div>';
+    }
+
+    const lanePanels = buildLanePanelContent(laneItems, notStartedItems, hasActiveFilter, globalEditMode, {
+      renderLaneItem: statusLaneItemHtml,
+      emptyLaneHtml: statusLaneEmptyHtml,
+      headerSummaryHtml: statusLaneHeaderSummaryHtml,
+    });
+    const startedBody = document.getElementById('statusLaneStartedBody');
+    const startedSummary = document.getElementById('statusLaneStartedSummary');
+    if (startedBody) startedBody.innerHTML = lanePanels.started.body;
+    if (startedSummary) startedSummary.innerHTML = lanePanels.started.summary;
+
+    const testingBody = document.getElementById('statusLaneTestingBody');
+    const testingSummary = document.getElementById('statusLaneTestingSummary');
+    if (testingBody) testingBody.innerHTML = lanePanels.testing.body;
+    if (testingSummary) testingSummary.innerHTML = lanePanels.testing.summary;
+
+    const doneBody = document.getElementById('statusLaneDoneBody');
+    const doneSummary = document.getElementById('statusLaneDoneSummary');
+    if (doneBody) doneBody.innerHTML = lanePanels.done.body;
+    if (doneSummary) doneSummary.innerHTML = lanePanels.done.summary;
+
+    const notStartedBody = document.getElementById('statusLaneNotStartedBody');
+    const notStartedSummary = document.getElementById('statusLaneNotStartedSummary');
+    if (notStartedBody) notStartedBody.innerHTML = lanePanels.notStarted.body;
+    if (notStartedSummary) notStartedSummary.innerHTML = lanePanels.notStarted.summary;
+
+    statusRenderBurndownPanel(document.getElementById('statusBurndownPanel'), revisionResults, from, to, hasActiveFilter, state.burndownMode);
+    statusRenderTriagePanel(document.getElementById('statusTriagePanel'), triageItems, from, to);
+    statusRenderPerFeaturePanel(document.getElementById('statusFeaturePanel'), revisionResults, hasActiveFilter, state.burndownMode);
+    statusRenderFlowAnalysisPanel(document.getElementById('statusFlowPanel'), revisionResults, from, to, hasActiveFilter);
+
+    const sprintSelect = document.getElementById('statusSprintSelect');
+    if (sprintSelect) sprintSelect.value = selectedPath;
+    const fromInput = document.getElementById('statusFromDate');
+    if (fromInput) fromInput.value = state.tabFromDate || '';
+    const toInput = document.getElementById('statusToDate');
+    if (toInput) toInput.value = state.tabToDate || '';
+  }
+
+  global.DevOpsStatusView = Object.freeze({ buildLanePanelContent, renderShell, renderStatusTab });
 })(window);
