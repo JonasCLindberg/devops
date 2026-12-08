@@ -23,10 +23,13 @@
         const roadmapState = runRoadmapStateTests(appWindow.DevOpsRoadmapState);
         const roadmapView = runRoadmapViewTests(appWindow.DevOpsRoadmapView);
         const boardNativeView = runBoardNativeViewTests(appWindow.DevOpsBoardNativeView);
+        const boardUiState = runBoardUiStateTests(appWindow.DevOpsBoardUiState);
         const importerTab = runImporterTabTests(appWindow.DevOpsImporterTabView);
         const importerData = runImporterDataTests(appWindow.DevOpsImporterData);
         const infoTemplateData = runInfoTemplateDataTests(appWindow.DevOpsInfoTemplateData);
+        const infoState = runInfoStateTests(appWindow.DevOpsInfoState);
         const processmallarData = runProcessmallarDataTests(appWindow.DevOpsProcessmallarData);
+        const processmallarTheme = runProcessmallarThemeTests(appWindow.DevOpsProcessmallarTheme);
         const sprintGoalsView = runSprintGoalsViewTests(appWindow.DevOpsSprintGoalsView);
         const prioriteringView = runPrioriteringViewTests(appWindow.DevOpsPrioriteringView);
         const prioriteringState = runPrioriteringStateTests(appWindow.DevOpsPrioriteringState);
@@ -55,6 +58,7 @@
         const activityTicketTable = runActivityTicketTableTests(appWindow.DevOpsActivityTicketTable);
         const activityListRows = runActivityListRowTests(appWindow.DevOpsActivityListRows);
         const activityTabView = runActivityTabViewTests(appWindow.DevOpsActivityTabView, appWindow.escHtml);
+        const activityTabRender = await runActivityTabRenderTests(appWindow.DevOpsActivityTabView);
         const activityGitTable = runActivityGitTableTests(appWindow.DevOpsActivityGitTable);
         const activityGitData = runActivityGitDataTests(appWindow.DevOpsActivityGitData);
         const gitTicketLinks = runGitTicketLinkTests(appWindow.DevOpsGitTicketLinks);
@@ -71,6 +75,7 @@
         const gitApiRead = await runGitApiReadTests(appWindow.DevOpsGitApiRead);
         const gitDataFetch = await runGitDataFetchTests(appWindow.DevOpsGitDataFetch);
         const gitToolbar = runGitToolbarTests(appWindow.DevOpsGitToolbar, appWindow.escHtml);
+        const commitsTabRender = await runCommitsTabRenderTests(appWindow.DevOpsCommitsTabView);
         const workflowRules = runWorkflowRuleTests(appWindow.DevOpsWorkflowRules, appWindow.workItemType);
         const statusFlowData = runStatusFlowDataTests(appWindow.DevOpsStatusFlowData, appWindow.DevOpsWorkflowRules);
         const statusView = runStatusViewTests(appWindow.DevOpsStatusView, appWindow.escHtml, appWindow.statusSprintLabel);
@@ -94,12 +99,15 @@
         const sprintGoalsData = runSprintGoalsDataTests(appWindow.DevOpsSprintGoalsData);
         const sprintState = runSprintStateTests(appWindow.DevOpsSprintState);
         const estimationData = runEstimationDataTests(appWindow.DevOpsEstimationData);
+        const estimationState = runEstimationStateTests(appWindow.DevOpsEstimationState);
         const estimationView = runEstimationViewTests(appWindow.DevOpsEstimationView);
         const analysisView = runAnalysisViewTests(appWindow.DevOpsAnalysisView);
         const epicAnalysisData = runEpicAnalysisDataTests(appWindow.DevOpsEpicAnalysisData);
         const epicAnalysisView = runEpicAnalysisViewTests(appWindow.DevOpsEpicAnalysisView, appWindow.DevOpsEpicAnalysisData, appWindow.escHtml);
-        const projectFavoritesData = runProjectFavoritesDataTests(appWindow.DevOpsProjectFavoritesData);
+        const projectFavoritesData = await runProjectFavoritesDataTests(appWindow.DevOpsProjectFavoritesData);
+        const projectDirectoryApi = await runProjectDirectoryApiTests(appWindow.DevOpsProjectDirectoryApi);
         const projectPanelView = runProjectPanelViewTests(appWindow.DevOpsProjectPanelView, appWindow.escHtml);
+        const projectPanelState = runProjectPanelStateTests(appWindow.DevOpsProjectPanelState);
         const tshirtSettingsData = runTshirtSettingsDataTests(appWindow.DevOpsTshirtSettingsData);
         const settingsView = runSettingsViewTests(appWindow.DevOpsSettingsView);
         const navigation = runNavigationTests(appWindow.DevOpsNavigation);
@@ -130,10 +138,13 @@
           roadmapState,
           roadmapView,
           boardNativeView,
+          boardUiState,
           importerTab,
           importerData,
           infoTemplateData,
+          infoState,
           processmallarData,
+          processmallarTheme,
           sprintGoalsView,
           prioriteringView,
           prioriteringState,
@@ -166,6 +177,7 @@
           activityTicketTable,
           activityListRows,
           activityTabView,
+          activityTabRender,
           activityGitTable,
           activityGitData,
           gitTicketLinks,
@@ -182,6 +194,7 @@
           gitApiRead,
           gitDataFetch,
           gitToolbar,
+          commitsTabRender,
           workflowRules,
           statusFlowData,
           statusView,
@@ -200,12 +213,15 @@
           backlogTableView,
           timelineState,
           estimationData,
+          estimationState,
           estimationView,
           analysisView,
           epicAnalysisData,
           epicAnalysisView,
           projectFavoritesData,
+          projectDirectoryApi,
           projectPanelView,
+          projectPanelState,
           tshirtSettingsData,
           settingsView,
           navigation,
@@ -322,6 +338,7 @@
         state.showAll === false,
         state.simpleMode === true,
         state.swimBySuperEpic === false,
+        state.active === false && anotherState.active === false,
         state !== anotherState,
       ];
       state.showAll = true;
@@ -575,6 +592,20 @@
       return { ok: failures.length === 0, passed: checks.length - failures.length, failed: failures.length, failures };
     }
 
+    function runBoardUiStateTests(stateModule) {
+      const state = stateModule.create();
+      const otherState = stateModule.create();
+      state.panMode = true;
+      state.sprintPanelOpen = true;
+      state.activeTicketId = 42;
+      const checks = [
+        state.panMode && state.sprintPanelOpen && state.activeTicketId === 42,
+        !otherState.panMode && !otherState.sprintPanelOpen && otherState.activeTicketId === null,
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
     function runImporterTabTests(importerTabView) {
       const html = importerTabView.renderHtml(123);
       const checks = [
@@ -612,6 +643,22 @@
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
     }
 
+    function runInfoStateTests(stateModule) {
+      const state = stateModule.create();
+      const otherState = stateModule.create();
+      state.parentInfoMap.set(1, {});
+      const checks = [
+        state.groupMode === 'projekt',
+        state.selectedParentId === null && state.frameResetForParentId === null,
+        typeof state.parentInfoMap.get === 'function' && typeof state.parentInfoTypeMap.get === 'function',
+        state.isApplyingTemplate === false,
+        state.parentInfoMap !== otherState.parentInfoMap && state.parentInfoTypeMap !== otherState.parentInfoTypeMap,
+        otherState.parentInfoMap.size === 0,
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
     function runInfoTemplateDataTests(infoData) {
       const helpers = {
         getParentId: item => item.fields['System.Parent'],
@@ -641,6 +688,51 @@
         create[3].value.rel === 'System.LinkTypes.Hierarchy-Reverse',
         create[3].value.url.endsWith('/workItems/100'),
       ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runProcessmallarThemeTests(themeModule) {
+      const properties = new Map();
+      const styleNode = { id: '', textContent: '' };
+      let insertedSaveButton = null;
+      let saveInsertCount = 0;
+      let saveClickHandler = null;
+      let saveCalls = 0;
+      const exportButton = { parentNode: { insertBefore: button => { insertedSaveButton = button; saveInsertCount++; } } };
+      const topbar = {
+        querySelector: selector => selector === '.btn-export' ? exportButton : selector === '.btn-info-save' ? insertedSaveButton : null,
+      };
+      const frameDocument = {
+        body: { style: {} },
+        documentElement: { style: { colorScheme: '', setProperty: (key, value) => properties.set(key, value) } },
+        head: { appendChild: node => { if (node.id === 'info-theme-override') styleNode.textContent = node.textContent; } },
+        getElementById: id => id === 'info-theme-override' ? styleNode : null,
+        createElement: tag => {
+          if (tag === 'style') return { id: '', textContent: '' };
+          return {
+            type: '', className: '', textContent: '', style: {},
+            addEventListener: (event, handler) => { if (event === 'click') saveClickHandler = handler; },
+          };
+        },
+        querySelector: selector => selector === '.topbar' ? topbar : null,
+      };
+      const host = {
+        document: { body: { classList: { contains: () => true } }, documentElement: {} },
+        getComputedStyle: () => ({ getPropertyValue: name => ({ '--surface': '#20242a', '--surface2': '#30343a' })[name] || '' }),
+        saveTemplate: () => { saveCalls++; },
+      };
+      themeModule.syncTheme({ contentWindow: { document: frameDocument } }, host);
+      const firstPass = [
+        properties.get('--bg') === '#f4f7fb' && properties.get('--text') === '#1a1a1a',
+        properties.get('--host-surface') === '#20242a' && properties.get('--host-surface2') === '#30343a',
+        frameDocument.body.style.background === '#f4f7fb' && frameDocument.documentElement.style.colorScheme === 'light',
+        styleNode.textContent.includes('.btn-info-save') === false && styleNode.textContent.includes('#e81838'),
+        insertedSaveButton?.textContent === 'Spara',
+      ];
+      if (saveClickHandler) saveClickHandler({ preventDefault() {} });
+      themeModule.syncTheme({ contentWindow: { document: frameDocument } }, host);
+      const checks = [...firstPass, saveCalls === 1 && saveInsertCount === 1];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
     }
@@ -1076,6 +1168,7 @@
     function runAuditViewTests(auditView, escapeHtml) {
       const state = auditView.createState();
       const otherState = auditView.createState();
+      state.setActive(true);
       state.setData([
         { proj: 'Roadmap', members: [{ name: 'Jamie', role: 'Admin', teams: ['Platform QA'] }] },
         { proj: 'Core', members: [{ name: 'Taylor', role: 'User', teams: ['Service Desk'] }] },
@@ -1099,6 +1192,7 @@
         { proj: 'Project A', members: [{ name: 'Jamie', role: 'Admin', teams: ['Team A'] }] },
       ], 'user', escapeHtml);
       const checks = [
+        state.isActive() && !otherState.isActive(),
         state.getViewMode() === 'user',
         otherState.getViewMode() === 'project',
         projectMatches.length === 1 && projectMatches[0].proj === 'Roadmap',
@@ -1121,6 +1215,8 @@
 
     function runDashboardViewTests(dashboardView, domain, roadmapValue, aoClass) {
       const state = dashboardView.createState();
+      const otherState = dashboardView.createState();
+      state.setActive(true);
       const allItems = [
         { id: 1501, fields: { 'System.WorkItemType': 'Epic', 'System.Title': 'Epic one', 'System.State': 'Active', 'System.TeamProject': 'App One', 'System.Parent': null, 'System.IterationPath': 'Roadmap\\Sprint 1', 'System.Description': '', 'Microsoft.VSTS.Scheduling.Effort': 4, 'Custom.Prioritylevel': 'Must', 'Custom.Typ': 'Projekt', 'Custom.Roadmap': 'Now', 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14': 'Revision' } },
         { id: 1502, fields: { 'System.WorkItemType': 'Feature', 'System.Title': 'Feature one', 'System.State': 'Active', 'System.TeamProject': 'App One', 'System.Parent': 1501, 'Microsoft.VSTS.Scheduling.Effort': 2, 'Custom.Prioritylevel': 'Should', 'Custom.Typ': 'Projekt', 'Custom.Roadmap': 'Now', 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14': 'Revision' } },
@@ -1148,6 +1244,7 @@
       const effortHtml = dashboardView.render(options('Revision'));
       const emptyHtml = dashboardView.render(options('No matching area'));
       const checks = [
+        state.isActive() && !otherState.isActive(),
         state.getEffortMode() === true,
         summaryValues.join(',') === '1,1,1,3',
         host.textContent.includes('Σ Effort 4'),
@@ -1186,6 +1283,8 @@
 
     function runKalkylViewTests(kalkylView, domain, roadmapValue, tshirtClass, roadmapClass) {
       const state = kalkylView.createState();
+      const otherState = kalkylView.createState();
+      state.setActive(true);
       const epics = [
         { id: 1701, fields: { 'System.Title': 'Epic M', 'System.TeamProject': 'App One', 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14': 'Revision', 'Custom.Tshirt': 'M', 'Custom.Typ': 'Projekt', 'Custom.Roadmap': 'Now' } },
         { id: 1702, fields: { 'System.Title': 'Epic S', 'System.TeamProject': 'App Two', 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14': 'Skatt', 'Custom.Tshirt': 'S', 'Custom.Typ': 'Förbättring', 'Custom.Roadmap': 'Next' } },
@@ -1203,6 +1302,7 @@
       state.setSwimBy('app');
       const appHtml = kalkylView.render(options(state.getSwimBy()));
       const checks = [
+        state.isActive() && !otherState.isActive(),
         state.getSwimBy() === 'app',
         aoHtml.includes('Σ 6.0 Manmånader') && aoHtml.includes('Σ 1.2 Manmånader'),
         aoHtml.includes('Årspers: 0.7'),
@@ -1441,6 +1541,10 @@
     }
 
     function runKostnadMappingViewTests(view, rowModule) {
+      const state = view.createState();
+      const otherState = view.createState();
+      state.mappingMode = true;
+      state.grouping = 'ao';
       const epics = [
         { id: 2101, fields: { 'System.Title': 'Unmapped epic', 'System.TeamProject': 'Project A', 'System.State': 'Active', 'Custom.Roadmap': 'Now', 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14': 'Revision' } },
         { id: 2102, fields: { 'System.Title': 'Mapped epic', 'System.TeamProject': 'Project B', 'System.State': 'Completed', 'Custom.Roadmap': 'Next', 'Custom.Maconomy': '1001', 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14': 'Skatt' } },
@@ -1456,6 +1560,7 @@
       const mappedCodeIndex = html.indexOf('>1001</span>');
       const emptyCodeIndex = html.indexOf('>1002</span>');
       const checks = [
+        ['isolated state defaults', state.mappingMode && state.grouping === 'ao' && !otherState.mappingMode && otherState.grouping === 'projekt'],
         ['panel headings', html.includes('Ej mappade epics') && html.includes('Maconomy-koder')],
         ['mapped and unmapped rows', html.includes('Unmapped epic') && html.includes('Mapped epic')],
         ['Maconomy display name', html.includes('Project Alpha')],
@@ -1482,6 +1587,7 @@
       });
       const checks = [
         empty.includes('Ingen data importerad') && empty.includes('Mappa epics mot Maconomy') && !empty.includes('localStorage.removeItem'),
+        empty.includes('kostnadMappingState.mappingMode=true;renderKostnader()') && importedMapping.includes('kostnadMappingState.mappingMode=false;renderKostnader()'),
         importedMapping.includes('2 rader, 3 månader inlästa') && importedMapping.includes('✓ Klar') && importedMapping.includes('localStorage.removeItem(\'kostnad-db\')'),
         importedReport.includes('1 rader, 1 månader inlästa') && importedReport.includes('Mappa epics mot Maconomy') && importedReport.includes('accept=".xlsx,.xls"'),
       ];
@@ -1490,6 +1596,8 @@
     }
 
     function runKostnadReportTests(reportView, domain, getMaconomyName, normalizeRoadmapValue) {
+      const state = reportView.createState();
+      const otherState = reportView.createState();
       const db = {
         months: ['2026-01', '2026-02'],
         rows: [
@@ -1503,10 +1611,12 @@
         { id: 2303, fields: { 'System.Title': 'Outside epic', 'Microsoft.VSTS.Scheduling.StartDate': '2026-03-01', 'Microsoft.VSTS.Scheduling.TargetDate': '2026-03-31', 'Custom.Maconomy': '1001', 'System.State': 'Active' } },
       ];
       const helpers = { ...domain, getMaconomyName, normalizeRoadmapValue, tshirtClass: size => `tshirt-${String(size).toLowerCase()}` };
-      const january = reportView.render({ db, selectedMonth: '2026-01', epics, helpers });
+      state.selectedMonth = '2026-01';
+      const january = reportView.render({ db, selectedMonth: state.selectedMonth, epics, helpers });
       const total = reportView.render({ db, selectedMonth: '__summa__', epics, helpers });
       const noEpics = reportView.render({ db, selectedMonth: '2026-01', epics: [], helpers });
       const checks = [
+        state.selectedMonth === '2026-01' && otherState.selectedMonth === '__summa__' && january.includes("kostnadReportState.selectedMonth='2026-01';renderKostnader()"),
         january.includes('2026-01') && january.includes('kost-month-btn active'),
         january.includes('January epic') && !january.includes('February epic'),
         total.includes('January epic') && total.includes('February epic'),
@@ -1520,6 +1630,11 @@
     }
 
     function runPortfolioActiveEpicsTests(view, escapeHtml) {
+      const state = view.createState();
+      const otherState = view.createState();
+      state.fromDate = '2026-03-01';
+      state.toDate = '2026-03-30';
+      state.renderSeq++;
       const helpers = {
         affarsomradeField: 'Custom.Affarsomrade',
         timeSaveHoursField: 'Custom.TimeSaveHours',
@@ -1538,6 +1653,7 @@
       const list = view.renderList(rows, helpers);
       const localizedHours = `${Number(1200).toLocaleString('sv-SE')} h/år`;
       const checks = [
+        ['isolated tab state', state.fromDate === '2026-03-01' && state.toDate === '2026-03-30' && state.renderSeq === 1 && otherState.fromDate === '' && otherState.renderSeq === 0],
         ['overview label', overview.includes('aria-label="Översikt aktiva epics"')],
         ['escaped title', overview.includes('Epic &lt;One&gt;')],
         ['area badge', overview.includes('Revision')],
@@ -1555,6 +1671,8 @@
     }
 
     function runActivityStateTests(activityState) {
+      const tabState = activityState.createTabState();
+      const otherTabState = activityState.createTabState();
       const readRevisionFieldValue = value => {
         if (value && typeof value === 'object') return value.newValue ?? value.value ?? '';
         return value ?? '';
@@ -1571,6 +1689,14 @@
         { rev: 3, revisedDate: '2026-10-27T11:00:00Z', fields: { 'System.State': 'Resolved' } },
       ], new Date('2026-10-27T10:00:00Z'), new Date('2026-10-27T11:00:00Z'), readRevisionFieldValue);
       const checks = [
+        tabState.fromDate === '' && tabState.groupMode === 'projekt' && tabState.view === 'tickets' && tabState.ticketMode === 'heatmap',
+        tabState.commits.fromDate === '' && tabState.commits.view === 'commits' && tabState.commits.statsMetric === 'commits',
+        Object.prototype.toString.call(tabState.exportExcludedIds) === '[object Set]'
+          && Object.prototype.toString.call(tabState.revisionInFlight) === '[object Map]'
+          && Object.prototype.toString.call(tabState.gitCache) === '[object Map]'
+          && Object.prototype.toString.call(tabState.commits.cache) === '[object Map]',
+        tabState.commits.currentRows !== otherTabState.commits.currentRows
+          && tabState.commits.cache !== otherTabState.commits.cache,
         activityState.stateKey(' Proposed ') === 'new',
         activityState.stateKey('Active') === 'in progress',
         activityState.stateKey('Resolved') === 'completed' && activityState.stateKey('Closed') === 'completed',
@@ -1924,8 +2050,76 @@
         heatmap.includes('activity-group-toolbar') && heatmap.includes('activityListRows') && heatmap.includes('Ticket row'),
         heatmap.includes('value="2026-01-01"') && heatmap.includes("activitySetDate('from',this.value)") && heatmap.includes('value="2026-01-31"'),
         heatmap.includes('aria-checked="false"') && heatmap.includes('Statusbyten per vecka:') && heatmap.includes('#123456') && heatmap.includes('#654321'),
-        !sparkline.includes('Statusbyten per vecka:') && sparkline.includes('aria-checked="true"') && !sparkline.includes('onchange="activityHideInactive=this.checked;renderActivityTab()" checked'),
+        !sparkline.includes('Statusbyten per vecka:') && sparkline.includes('aria-checked="true"') && !sparkline.includes('onchange="activitySetHideInactive(this.checked)" checked'),
         (heatmap.match(/height:(?:30|38)px;/g) || []).length === 2 && heatmap.includes('width:760px') && heatmap.includes('id="activityTicketsHeader"'),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    async function runActivityTabRenderTests(view) {
+      const epic = { id: 501, fields: { 'System.WorkItemType': 'Epic' } };
+      const state = {
+        renderSeq: 0,
+        view: 'tickets',
+        fromDate: '2026-03-01',
+        toDate: '2026-03-07',
+        groupMode: 'project',
+        ticketMode: 'heatmap',
+        hideInactive: true,
+      };
+      const elements = {
+        tableWrap: { innerHTML: '' },
+        activityListRows: { innerHTML: '' },
+        activityTicketsHeader: { innerHTML: '' },
+        activityChartRows: { innerHTML: '' },
+      };
+      const revisionCalls = [];
+      const rows = [{ type: 'epic', item: epic }];
+      await view.renderTab(state, {
+        document: { getElementById: id => elements[id] || null },
+        activeTab: 'aktivitet',
+        allItems: [epic],
+        expandedEpicIds: new Set([epic.id]),
+        showCompletedEpics: false,
+      }, {
+        renderGitHeatmap: async () => {},
+        formatYmd: date => date.toISOString().slice(0, 10),
+        selectedDateRange: () => ({ from: new Date('2026-03-01T00:00:00Z'), to: new Date('2026-03-07T23:59:59Z') }),
+        buildWeeks: () => [new Date('2026-03-01T00:00:00Z')],
+        getVisibleEpics: items => items,
+        getFeatureItems: () => [],
+        getStoryItems: () => [],
+        hierarchy: {
+          belongsToEpic: () => true,
+          visibleEpicHierarchy: model => ({ visibleEpics: model.epics, visibleFeatures: [], visibleRows: model.rows }),
+        },
+        workItemParentId: () => 0,
+        statusEpicFilterTypeAllowed: () => false,
+        buildGroupedHierarchyRows: () => rows,
+        listActionsHtml: () => '<button>Refresh</button>',
+        groupingToolbarHtml: () => '<div>Grouping</div>',
+        listMainHeaderHtml: () => '<span>Ticket</span>',
+        listRowsHtml: currentRows => `<article>${currentRows.length} rows</article>`,
+        fetchRevisions: async item => { revisionCalls.push(item.id); return []; },
+        debugWarn: () => {},
+        workItemProject: () => 'Alpha',
+        aggregateEvents: () => new Map(),
+        hasRecentActivity: () => false,
+        buildCompletionByItemId: () => new Map(),
+        buildStoryCompletionByEpicId: () => new Map(),
+        ticketsTableHtml: () => ({ header: '<div>Week header</div>', rows: '<div>Heatmap rows</div>' }),
+        featureHeatColor: '#123456',
+        epicHeatColor: '#654321',
+        escHtml: value => String(value),
+      });
+      const checks = [
+        state.renderSeq === 1 && revisionCalls.join(',') === '501',
+        elements.tableWrap.innerHTML.includes('id="activityListRows"') && elements.tableWrap.innerHTML.includes('Grouping'),
+        elements.activityListRows.innerHTML === '<article>1 rows</article>',
+        elements.activityTicketsHeader.innerHTML === '<div>Week header</div>',
+        elements.activityChartRows.innerHTML === '<div>Heatmap rows</div>',
+        elements.tableWrap.innerHTML.includes('value="2026-03-01"') && elements.tableWrap.innerHTML.includes('Aktiva -&gt; .csv'),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
@@ -2551,6 +2745,65 @@
         linkingResult.includes('Linking result') && emptyStats.includes('Kunde inte läsa Git-statistik.'),
         statsResult.includes('<select></select>') && statsResult.includes('Overview') && statsResult.includes('<table></table>'),
         emptyPrs.includes('Kunde inte läsa PRs från Git.') && prsResult.includes('PR 1') && commitResult.includes('Commit 1'),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    async function runCommitsTabRenderTests(view) {
+      const state = {
+        view: 'prs',
+        fromDate: '2026-03-01',
+        toDate: '2026-03-07',
+        renderSeq: 0,
+        currentRows: [],
+        currentErrors: [],
+        currentView: '',
+      };
+      const elements = {
+        tableWrap: { innerHTML: '' },
+        commitsTabStatus: { textContent: '', title: '', style: {} },
+        commitsTabExportButton: { disabled: true },
+        commitsTabTable: { innerHTML: '' },
+      };
+      const fetched = [];
+      const document = { getElementById: id => elements[id] || null };
+      await view.renderTab(state, {
+        document,
+        activeTab: 'commits',
+        selectedProjects: new Set(['Alfa::Team']),
+        allItems: [{ fields: { 'System.TeamProject': 'Fallback' } }],
+      }, {
+        formatYmd: date => date.toISOString().slice(0, 10),
+        normalizeDateInputValue: (value, endOfDay) => new Date(`${value}T${endOfDay ? '23:59:59' : '00:00:00'}Z`),
+        workItemProject: item => item.fields['System.TeamProject'] || '',
+        gitToolbar: {
+          render: options => `<toolbar data-view="${options.view}" data-from="${options.fromDate}"></toolbar>`,
+          statusModel: () => ({ text: '1 PR', title: '1 PR', color: 'var(--muted)', exportDisabled: false }),
+          renderResults: options => `<div data-view="${options.view}">${options.visibleRows.length} results</div>`,
+        },
+        fetchFilteredCommits: async () => { throw new Error('unexpected commit fetch'); },
+        fetchPullRequests: async (projects, from, to) => {
+          fetched.push({ projects, from, to });
+          return { rows: [{ id: 7001 }], errors: [], repositoryCount: 1 };
+        },
+        fetchCommits: async () => ({ rows: [], errors: [], repositoryCount: 0 }),
+        renderStatsTable: () => '',
+        renderStatsOverview: () => '',
+        buildLinkingAnalysis: () => null,
+        filterNoise: () => ({ rows: [], noiseCount: 0, noiseByReason: new Map() }),
+        renderLinking: () => '',
+        renderPullRequestTable: rows => `<div>${rows.length} pull requests</div>`,
+        renderCommitTable: () => '',
+        escHtml: value => String(value),
+      });
+      const checks = [
+        state.renderSeq === 1 && state.currentView === 'prs' && state.currentRows[0]?.id === 7001,
+        fetched.length === 1 && fetched[0].projects.join(',') === 'Alfa',
+        fetched[0].from.toISOString() === '2026-03-01T00:00:00.000Z' && fetched[0].to.toISOString() === '2026-03-07T23:59:59.000Z',
+        elements.tableWrap.innerHTML.includes('<toolbar data-view="prs" data-from="2026-03-01">'),
+        elements.commitsTabStatus.textContent === '1 PR' && !elements.commitsTabExportButton.disabled,
+        elements.commitsTabTable.innerHTML === '<div data-view="prs">1 results</div>',
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
@@ -3982,6 +4235,13 @@
     }
 
     function runAnalysisViewTests(view) {
+      const state = view.createState();
+      const otherState = view.createState();
+      view.toggleMissingField(state, 'B');
+      const toggledOn = state.missingFieldKey === 'B' && otherState.missingFieldKey === '';
+      view.toggleMissingField(state, 'B');
+      const toggledOff = state.missingFieldKey === '';
+      view.toggleMissingField(state, 'B');
       const html = view.renderConcentrationRows([
         { group: 'App A', effort: 6 },
         { group: 'App B', effort: 4 },
@@ -3997,7 +4257,7 @@
       const completeness = view.renderCompleteness([
         { id: 1, fields: { A: 'present', B: '', 'System.Title': 'Incomplete' } },
         { id: 2, fields: { A: 'present', B: 'present', 'System.Title': 'Complete' } },
-      ], [{ key: 'A', label: 'Alpha' }, { key: 'B', label: 'Beta' }], 'B', {
+      ], [{ key: 'A', label: 'Alpha' }, { key: 'B', label: 'Beta' }], state.missingFieldKey, {
         escHtml: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;'),
         workItemProject: item => item.id === 1 ? 'App A' : 'App B',
       });
@@ -4008,6 +4268,7 @@
         { type: 'Other', fte: 100 },
       ], item => item.type, item => item.fte);
       const checks = [
+        toggledOn && toggledOff && state.missingFieldKey === 'B',
         html.indexOf('>App A</td>') < html.indexOf('>App B</td>') && html.indexOf('>App B</td>') < html.indexOf('>–</td>'),
         html.includes('>6.0</td>') && html.includes('>4.0</td>') && html.includes('>60% ⚠</td>') && html.includes('>40% ⚠</td>'),
         html.includes('width:60%;background:#ff8a80;') && html.includes('width:40%;background:#ff8a80;'),
@@ -4117,7 +4378,106 @@
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
     }
 
-    function runProjectFavoritesDataTests(data) {
+    function runProjectPanelStateTests(stateModule) {
+      const state = stateModule.create();
+      const anotherState = stateModule.create();
+      const storedState = stateModule.create({ getItem: () => '["Alfa"]' }, 'hidden');
+      const invalidStoredState = stateModule.create({ getItem: () => '{bad' }, 'hidden');
+      state.mode = 'favorites';
+      state.manageMode = true;
+      state.settingsFavoriteId = 'team-1';
+      state.expandedGroups.add('Roadmap');
+      state.workItemType = 'CustomTeam';
+      state.storageProject = 'Roadmap';
+      state.editingFavoriteId = 'team-2';
+      state.selectedFavoriteId = 'team-3';
+      state.storagePickerFavoriteId = 'team-5';
+      state.favorites.push({ id: 'team-4' });
+      const checks = [
+        state.mode === 'favorites' && anotherState.mode === 'all',
+        state.manageMode && !anotherState.manageMode,
+        state.settingsFavoriteId === 'team-1' && anotherState.settingsFavoriteId === '',
+        state.expandedGroups.has('Roadmap') && !anotherState.expandedGroups.has('Roadmap'),
+        state.workItemType === 'CustomTeam' && anotherState.workItemType === 'Teamref',
+        state.storageProject === 'Roadmap' && anotherState.storageProject === '',
+        state.editingFavoriteId === 'team-2' && anotherState.editingFavoriteId === '',
+        state.selectedFavoriteId === 'team-3' && anotherState.selectedFavoriteId === '',
+        state.storagePickerFavoriteId === 'team-5' && anotherState.storagePickerFavoriteId === '',
+        state.favorites[0]?.id === 'team-4' && anotherState.favorites.length === 0,
+        !anotherState.hiddenProjectNames.has('Alpha') && typeof state.hiddenProjectNames.add === 'function',
+        storedState.hiddenProjectNames.has('Alfa') && invalidStoredState.hiddenProjectNames.size === 0,
+        state !== anotherState,
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    async function runProjectDirectoryApiTests(api) {
+      const response = (value, { ok = true, status = 200, statusText = 'OK', contentType = 'application/json', continuationToken = '', body = '' } = {}) => ({
+        ok,
+        status,
+        statusText,
+        headers: { get: name => name === 'content-type' ? contentType : name === 'x-ms-continuationtoken' ? continuationToken : '' },
+        json: async () => ({ value }),
+        text: async () => body,
+      });
+      const projectUrls = [];
+      const projects = await api.fetchProjectNames({
+        organization: 'Org',
+        apiGet: async url => {
+          projectUrls.push(url);
+          return projectUrls.length === 1
+            ? response([{ name: 'Beta' }, { name: 'Alfa' }], { continuationToken: 'next /' })
+            : response([{ name: 'Beta' }, { name: '' }]);
+        },
+      });
+      const teamUrls = [];
+      const teams = await api.fetchProjectTeams('A B', {
+        organization: 'Org',
+        apiGet: async url => {
+          teamUrls.push(url);
+          return teamUrls.length === 1
+            ? response([{ id: '1', name: 'Team A' }], { continuationToken: 'page 2' })
+            : response([{ id: '2', name: 'Team B' }]);
+        },
+      });
+      let httpError = '';
+      try {
+        await api.fetchProjectNames({ organization: 'Org', apiGet: async () => response([], { ok: false, status: 401, statusText: 'Unauthorized', body: '  denied   PAT  ' }) });
+      } catch (error) { httpError = error.message; }
+      let contentError = '';
+      try {
+        await api.fetchProjectNames({ organization: 'Org', apiGet: async () => response([], { contentType: 'text/html', body: '<html>login</html>' }) });
+      } catch (error) { contentError = error.message; }
+      const favoritePostCalls = [];
+      const favoriteItems = await api.fetchFavoriteWorkItemsForProject("O'Brien", {
+        organization: 'Org',
+        workItemType: 'Teamref',
+        fieldRefs: ['Custom.teamprojekt'],
+        favoriteFieldToKeys: value => JSON.parse(value).keys,
+        parseApiErrorText: (text, fallback) => String(text || fallback).trim(),
+        apiPost: async (url, body) => {
+          favoritePostCalls.push({ url, body });
+          if (url.includes('/wiql?')) return { ok: true, status: 200, json: async () => ({ workItems: [{ id: 21 }] }) };
+          if (favoritePostCalls.length === 2) return response([], { ok: false, status: 400, statusText: 'Bad Request' });
+          return response([{ id: 21, fields: { 'System.Title': 'Team Alpha', 'Custom.teamprojekt': '{"keys":["Alfa"]}' } }]);
+        },
+      });
+      const checks = [
+        JSON.stringify(projects) === '["Alfa","Beta"]' && projectUrls.length === 2,
+        projectUrls[0].includes('/_apis/projects?api-version=7.1&$top=200') && projectUrls[1].includes('continuationToken=next%20%2F'),
+        teams.map(team => team.name).join(',') === 'Team A,Team B' && teamUrls.length === 2,
+        teamUrls[0].includes('/projects/A%20B/teams?api-version=7.1&$top=100') && teamUrls[1].includes('continuationToken=page%202'),
+        httpError === 'HTTP 401: Unauthorized. denied PAT',
+        contentError.includes('Oväntat API-svar (inte JSON).') && contentError.includes('Svar: <html>login</html>'),
+        favoriteItems.length === 1 && favoriteItems[0].name === 'Team Alpha' && favoriteItems[0].keys[0] === 'Alfa' && favoriteItems[0].wiProject === "O'Brien",
+        favoritePostCalls[0].body.query.includes("System.TeamProject] = 'O''Brien'") && favoritePostCalls[1].body.fields.length === 3 && favoritePostCalls[2].body.fields[2] === 'Custom.teamprojekt',
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    async function runProjectFavoritesDataTests(data) {
       const projectTeams = [
         { proj: 'Alfa', teams: ['Team 1', 'Team 2'] },
         { proj: 'Roadmap', teams: [] },
@@ -4131,6 +4491,26 @@
         { id: '', name: 'Utan id' },
         null,
       ]);
+      const teamResult = data.buildProjectTeamResult('Alfa', [
+        { name: 'Beta', id: 2 },
+        { name: 'Alfa', id: 1 },
+        { name: 'Alpha', id: 3 },
+        { name: 'Alpha', id: 4 },
+        { name: ' ', id: 5 },
+      ]);
+      const loadedTeamResults = await data.loadProjectTeamResults(['Alfa', 'Beta'], async project => {
+        if (project === 'Beta') throw new Error('offline');
+        return [{ name: 'Team A', id: 1 }, { name: 'Alfa', id: 2 }];
+      });
+      const mergedFavorites = data.mergeLoadedFavorites([
+        { id: 'one', keys: [], wiProject: 'Alfa' },
+        { id: 'two', keys: ['Beta'], wiProject: 'Beta' },
+      ], [{ id: 'one', keys: ['Alfa', ' Alfa', ''] }]);
+      const restoredFavorites = data.restoreProjectKeysWhenMissing([
+        { id: 'one', keys: [], wiProject: 'Alfa' },
+        { id: 'two', keys: [], wiProject: '' },
+      ]);
+      const mappedFavorites = data.restoreProjectKeysWhenMissing([{ id: 'one', keys: ['Alfa'], wiProject: 'Alfa' }]);
       const checks = [
         JSON.stringify(allowed) === JSON.stringify(['Alfa', 'Alfa::Team 1', 'Alfa::Team 2', 'Roadmap', 'A.B (x)', 'A.B (x)::T']),
         JSON.stringify(data.projectTeamsOrFallback(null, ['X'])) === JSON.stringify([{ proj: 'X', teams: [] }]) && data.projectTeamsOrFallback(projectTeams, ['X']) === projectTeams,
@@ -4155,6 +4535,11 @@
         JSON.stringify(data.parseStoredFavorites({})) === '[]',
         data.defaultStorageProject(['A', 'Roadmap'], 'A') === 'A' && data.defaultStorageProject(['A', 'Roadmap'], 'Z') === 'Roadmap' && data.defaultStorageProject(['A'], '') === 'A' && data.defaultStorageProject(null, 'A') === '',
         data.isTeamdefUnavailableError('VS402323: fel', 'Teamref') && data.isTeamdefUnavailableError(new Error('Work item type TEAMREF does not exist'), 'Teamref') && !data.isTeamdefUnavailableError(null, 'Teamref'),
+        teamResult.proj === 'Alfa' && JSON.stringify(teamResult.teams) === '["Alpha","Beta"]' && teamResult.teamIdByName.Alpha === 4 && teamResult.teamIdByName.Alfa === 1,
+        loadedTeamResults[0].teams.join(',') === 'Team A' && loadedTeamResults[1].proj === 'Beta' && loadedTeamResults[1].teams.length === 0 && Object.keys(loadedTeamResults[1].teamIdByName).length === 0,
+        mergedFavorites[0].keys.join(',') === 'Alfa' && mergedFavorites[1].keys.join(',') === 'Beta',
+        restoredFavorites.restored && restoredFavorites.favorites[0].keys[0] === 'Alfa' && restoredFavorites.favorites[1].keys.length === 0,
+        !mappedFavorites.restored && mappedFavorites.favorites[0].keys[0] === 'Alfa',
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
@@ -4169,14 +4554,14 @@
       const list = view.renderProjectList({
         visible,
         manageMode: false,
-        hiddenProjects: new Set(),
+        hiddenProjectNames: new Set(),
         selectedProjects: new Set(['Alfa::Team 1', 'Gamma']),
         expandedGroups: new Set(['Alfa']),
       });
-      const collapsed = view.renderProjectList({ visible, manageMode: false, hiddenProjects: new Set(), selectedProjects: new Set(), expandedGroups: new Set() });
-      const manage = view.renderProjectList({ visible, manageMode: true, hiddenProjects: new Set(['Solo']), selectedProjects: new Set(), expandedGroups: new Set() });
+      const collapsed = view.renderProjectList({ visible, manageMode: false, hiddenProjectNames: new Set(), selectedProjects: new Set(), expandedGroups: new Set() });
+      const manage = view.renderProjectList({ visible, manageMode: true, hiddenProjectNames: new Set(['Solo']), selectedProjects: new Set(), expandedGroups: new Set() });
       const favorites = [{ id: "f'1", name: 'Mitt <team>', wiProject: '' }, { id: 'f2', name: 'Andra', wiProject: 'Roadmap' }];
-      const favList = view.renderFavoriteList({ favorites, activeFavoriteId: 'f2', favoriteSettingsId: "f'1" }, escHtml);
+      const favList = view.renderFavoriteList({ favorites, selectedFavoriteId: 'f2', settingsFavoriteId: "f'1" }, escHtml);
       const editor = view.renderFavoriteEditor({
         favorite: favorites[1],
         favoriteKeys: new Set(['Alfa']),
@@ -4259,6 +4644,9 @@
     }
 
     function runSettingsViewTests(view) {
+      const state = view.createState();
+      const otherState = view.createState();
+      state.setActive(true);
       const base = {
         theme: 'dark',
         infoTabVisible: true,
@@ -4286,6 +4674,7 @@
         maconomyDb: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(i => [`1020${i}`, `Projekt ${i}`])),
       });
       const checks = [
+        state.isActive() && !otherState.isActive(),
         html.includes('value="dark" checked') && !html.includes('value="bdo" checked') && edit.includes('value="bdo" checked'),
         html.includes('id="settingsAuditBtn" onclick="showTab(\'audit\')" style="width:auto;padding:6px 16px;font-size:0.84rem;" disabled') && !edit.includes('font-size:0.84rem;" disabled>👥'),
         html.includes('onchange="toggleColSetting(\'normal\',\'title\',this.checked)"> Titel') && html.includes('<input type="checkbox" checked onchange="toggleColSetting(\'normal\',\'title\''),
@@ -4668,6 +5057,11 @@
       const backlogTarget = plan.moveTarget('__backlog__::Alfa', 'Alfa', helpers);
       const crossTarget = plan.moveTarget(' Beta\\S1 ', 'Alfa', helpers);
       const tight = plan.rankAtPosition([goal(10, 'x', 1000), goal(11, 'x', 1000)], 11);
+      const movePlan = plan.planMove(goal(20, 'Alfa\\S1', 1000), 'Alfa\\S2', null, [goal(21, 'Alfa\\S2', 1500)], helpers);
+      const noOpPlan = plan.planMove(goal(22, 'Alfa\\S1', 2000), 'Alfa\\S1', null, [goal(23, 'Alfa\\S1', 1000)], helpers);
+      const cardDrop = plan.planDropBeforeCard(goal(24, '__unscheduled__', 1000), 24, 25, () => true);
+      const invalidDrop = plan.planDropBeforeCard(null, 24, 25, () => true);
+      const sameTicketDrop = plan.planDropBeforeCard(goal(24, 'A\\S1', 1000), 24, 24, () => true);
       const live = plan.liveFallbackCandidates(['A\\S2', 'a\\s2 ', 'A\\Other\\S2', 'A\\S3'], 'A\\S2');
       const checks = [
         plan.rankValue(goal(1, '', '1500')) === 1500 && plan.rankValue(goal(1, '', undefined)) === null && plan.rankValue(null) === null,
@@ -4685,6 +5079,9 @@
         JSON.stringify(live.unique) === JSON.stringify(['A\\S2', 'a\\s2', 'A\\Other\\S2']) && live.live.length === 5,
         plan.rootIterationPath('', 'Alfa\\S1') === 'Alfa' && plan.rootIterationPath('Beta', 'Alfa\\S1') === 'Beta',
         JSON.stringify(plan.rankOp(1500)) === '{"op":"add","path":"/fields/Microsoft.VSTS.Common.StackRank","value":1500}',
+        movePlan.project === 'Alfa' && movePlan.target.normalizedPath === 'Alfa\\S2' && movePlan.newRank === 2500 && !movePlan.shouldSkip,
+        noOpPlan.isSameIteration && noOpPlan.isSameRank && noOpPlan.shouldSkip,
+        cardDrop?.itemId === 25 && cardDrop.targetPath === '__unscheduled__' && !invalidDrop && !sameTicketDrop,
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
@@ -5154,7 +5551,7 @@
         tshirtClass: size => `size-${size}`,
       });
       const checks = [
-        targetFilter.includes('value="app b" selected') && targetFilter.includes("estTargetappsFilter=this.value.toLowerCase();renderEstimering()") && targetFilter.includes('App A'),
+        targetFilter.includes('value="app b" selected') && targetFilter.includes("estimationState.targetappsFilter=this.value.toLowerCase();renderEstimering()") && targetFilter.includes('App A'),
         hiddenTargetFilter === '',
         shell.indexOf('<nav>Group</nav>') < shell.indexOf('<div>Filter</div>') && shell.indexOf('<header>Epic</header>') < shell.indexOf('<article>Rows</article>') && shell.includes('<aside>Guide</aside>'),
         shell.includes('width:420px') && shell.includes('toggleEstSizingGuide(\'effort\')') && shell.includes('toggleEstSizingGuide(\'tshirt\')') && shell.includes('id="est-scroll"'),
@@ -5165,6 +5562,19 @@
         rows.includes('data-id="1" data-width="420px" data-height="38"') && rows.includes('width:100%;height:100%;background:#79c0ff;'),
         rows.includes('data-id="2" data-width="420px" data-height="32"') && rows.includes('class="tshirt-badge size-S"'),
         editable.includes('class="effort-input"') && editable.includes('setEffort(3, 21') && editable.includes("saveField(3,'Custom.Tshirt'") && editable.includes('width:100%;height:100%;background:#f0c040;'),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runEstimationStateTests(stateModule) {
+      const state = stateModule.create();
+      const otherState = stateModule.create();
+      state.groupMode = 'roadmap';
+      const checks = [
+        state.groupMode === 'roadmap' && otherState.groupMode === 'projekt',
+        state.targetappsFilter === '' && state.sizingGuideOpen === '',
+        state !== otherState,
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };

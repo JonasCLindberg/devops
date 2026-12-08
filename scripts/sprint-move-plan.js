@@ -82,6 +82,39 @@
     };
   }
 
+  function planMove(item, rawTargetPath, beforeItemId, goals, helpers) {
+    const project = helpers.getProject(item, '');
+    const currentPath = String(item.fields['System.IterationPath'] || '').trim();
+    const target = moveTarget(rawTargetPath, project, helpers);
+    const currentIdentity = currentPath ? helpers.pathIdentity(currentPath) : '';
+    const targetGoals = goalsInTarget(goals, item.id, target, helpers);
+    const rank = rankAtPosition(targetGoals, beforeItemId);
+    const isSameIteration = currentIdentity === target.identity;
+    const isSameRank = rankValue(item) === rank.newRank;
+    return {
+      project,
+      currentPath,
+      currentIdentity,
+      target,
+      targetGoals,
+      newRank: rank.newRank,
+      needsRebalance: rank.needsRebalance,
+      isSameIteration,
+      isSameRank,
+      shouldSkip: isSameIteration && isSameRank,
+    };
+  }
+
+  function planDropBeforeCard(targetCard, beforeItemId, draggedItemId, isSprintGoal) {
+    if (!targetCard || !isSprintGoal(targetCard)) return null;
+    if (!draggedItemId || draggedItemId === beforeItemId) return null;
+    return {
+      itemId: draggedItemId,
+      beforeItemId,
+      targetPath: String(targetCard.fields['System.IterationPath'] || '').trim() || '__unscheduled__',
+    };
+  }
+
   // Goals already in the target column (excluding the moved one), sorted by rank. For a backlog
   // target: goals without an iteration-like path in the target project.
   function goalsInTarget(goals, movedId, target, helpers) {
@@ -144,5 +177,7 @@
     liveFallbackCandidates,
     rootIterationPath,
     rankOp,
+    planMove,
+    planDropBeforeCard,
   });
 })(window);

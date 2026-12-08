@@ -60,7 +60,7 @@
           <span style="font-family:'IBM Plex Mono',monospace;font-size:.78rem;color:var(--text);white-space:nowrap;">${storyCompletion.total ? `${storyCompletion.done}/${storyCompletion.total}` : '–'}</span>
         </div>
         <div style="width:${STATUS_W}px;padding-left:10px;box-sizing:border-box;"><span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:${statusBackground};color:${statusColor};font-size:.78rem;font-weight:600;white-space:nowrap;">${isActive ? '⌁' : 'Ⅱ'} ${statusText}</span></div>
-        <div style="width:${EXCLUDE_W}px;flex-shrink:0;padding-left:10px;box-sizing:border-box;"><input type="checkbox" aria-label="Exkludera export ${itemId}" ${helpers.excludedIds.has(itemId) ? 'checked' : ''} onchange="if(this.checked)activityExportExcludedIds.add(${itemId});else activityExportExcludedIds.delete(${itemId})"></div>
+        <div style="width:${EXCLUDE_W}px;flex-shrink:0;padding-left:10px;box-sizing:border-box;"><input type="checkbox" aria-label="Exkludera export ${itemId}" ${helpers.excludedIds.has(itemId) ? 'checked' : ''} onchange="activityToggleExportExcluded(${itemId},this.checked)"></div>
       </div>`;
     }).join('');
     return { header, rows: rowHtml, width: totalWidth };

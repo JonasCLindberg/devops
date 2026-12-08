@@ -5,6 +5,7 @@
       showAll: false,
       simpleMode: true,
       swimBySuperEpic: false,
+      active: false,
     };
   }
 

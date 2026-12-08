@@ -19,6 +19,30 @@
     return projectTeams || (projects || []).map(p => ({ proj: p, teams: [] }));
   }
 
+  function buildProjectTeamResult(proj, rawTeams) {
+    const teamIdByName = {};
+    rawTeams.forEach(team => {
+      if (team?.name && team?.id) teamIdByName[team.name] = team.id;
+    });
+    const teams = [...new Set(rawTeams.map(team => team.name).filter(Boolean))]
+      .filter(name => {
+        const trimmed = String(name || '').trim();
+        return !!trimmed && trimmed !== proj;
+      })
+      .sort((a, b) => a.localeCompare(b));
+    return { proj, teams, teamIdByName };
+  }
+
+  async function loadProjectTeamResults(projectNames, fetchTeams) {
+    return Promise.all((projectNames || []).map(async proj => {
+      try {
+        return buildProjectTeamResult(proj, await fetchTeams(proj));
+      } catch (_) {
+        return { proj, teams: [], teamIdByName: {} };
+      }
+    }));
+  }
+
   function selectionKeys(projectTeams) {
     const keys = [];
     (projectTeams || []).forEach(({ proj, teams }) => {
@@ -28,8 +52,8 @@
     return [...new Set(keys)];
   }
 
-  function visibleProjectTeams(projectTeams, hiddenProjects, showHidden) {
-    return showHidden ? projectTeams : projectTeams.filter(pt => !hiddenProjects.has(pt.proj));
+  function visibleProjectTeams(projectTeams, hiddenProjectNames, showHidden) {
+    return showHidden ? projectTeams : projectTeams.filter(pt => !hiddenProjectNames.has(pt.proj));
   }
 
   // Keys that "select all" toggles: every team of a multi-team project, otherwise the project itself.
@@ -191,6 +215,31 @@
     })).filter(f => f.id);
   }
 
+  function mergeLoadedFavorites(loaded, cachedFavorites) {
+    const cachedById = new Map((cachedFavorites || []).map(favorite => [String(favorite?.id || ''), favorite]));
+    return (loaded || []).map(favorite => {
+      const cached = cachedById.get(String(favorite?.id || ''));
+      if (Array.isArray(favorite?.keys) && favorite.keys.length > 0) return favorite;
+      if (Array.isArray(cached?.keys) && cached.keys.length > 0) {
+        return { ...favorite, keys: uniqueStringList(cached.keys) };
+      }
+      return favorite;
+    });
+  }
+
+  function restoreProjectKeysWhenMissing(favorites) {
+    const rows = Array.isArray(favorites) ? favorites : [];
+    const hasMappedKeys = rows.some(favorite => Array.isArray(favorite?.keys) && favorite.keys.length > 0);
+    if (!rows.length || hasMappedKeys) return { favorites: rows, restored: false };
+    return {
+      favorites: rows.map(favorite => ({
+        ...favorite,
+        keys: favorite?.wiProject ? [String(favorite.wiProject).trim()].filter(Boolean) : [],
+      })),
+      restored: true,
+    };
+  }
+
   function defaultStorageProject(projectNames, currentStorageProject) {
     const names = Array.isArray(projectNames) ? projectNames : [];
     if (currentStorageProject && names.includes(currentStorageProject)) return currentStorageProject;
@@ -207,6 +256,8 @@
     uniqueStringList,
     decodeHtmlEntities,
     projectTeamsOrFallback,
+    buildProjectTeamResult,
+    loadProjectTeamResults,
     selectionKeys,
     visibleProjectTeams,
     selectAllKeys,
@@ -218,6 +269,8 @@
     keysToField,
     activeSelectionKeys,
     parseStoredFavorites,
+    mergeLoadedFavorites,
+    restoreProjectKeysWhenMissing,
     defaultStorageProject,
     isTeamdefUnavailableError,
   });

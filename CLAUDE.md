@@ -6,7 +6,9 @@ Huvudappen är `bdo-devops-gui.html`. Se `README.md` för funktioner och krav p�
 ## Pågående arbete: modularisering
 
 Målet är att krympa `bdo-devops-gui.html` genom att flytta ut JS till `scripts/` och CSS till
-`bdo-devops-gui.css`. Kvar inline finns ett stort `<script>`-block (cirka 11 800 rader, cirka 720 funktioner).
+`bdo-devops-gui.css`. Kvar inline finns fortfarande ett stort `<script>`-block; efter senaste
+modulariseringsserien är huvudfilen cirka 13 100 rader. Använd `run_tests.py` som storleksvakt i stället
+för att förlita dig på en uppskattad funktionsräkning.
 
 Arbeta i små steg: ett område per steg, kör testerna, checka in. Ändra inte beteende i samma steg som kod flyttas.
 
@@ -41,9 +43,12 @@ Varje fil är en IIFE som exponerar ett fryst objekt på `window`, med namnet `D
 ## Tillstånd per flik
 
 Flikarnas tillstånd flyttas från lösa globala `let` till ett objekt per flik, skapat av en modul
-(`DevOpsXxxState.create(localStorage)`), t.ex. `kanbanState` från `scripts/kanban-state.js`. Inline-koden och
+(`DevOpsXxxState.create(...)`), t.ex. `kanbanState` från `scripts/kanban-state.js`. Modulen tar storage bara
+när den behöver persistenta värden. Inline-koden och
 genererade `onclick`-attribut läser och skriver `kanbanState.falt`. Det är första steget innan flikens
-render-funktion kan flyttas till en vy som tar tillståndet som parameter. Klart för: Kanban.
+render-funktion kan flyttas till en vy som tar tillståndet som parameter. State-objekt finns nu för Kanban,
+Prioritering, Status, Sprint, Tidslinje och Backlog; Roadmap och Kalkyl hade redan egna state-objekt.
+Aktivitet, Commits, Info/Processmallar och mindre inställningsflikar återstår.
 
 Vid namnbyten av globala variabler: ersätt även användningar efter spridningsoperatorn (`[...namn]`), och kör
 testerna – `run_tests.py` fallerar om ett borttaget globalt namn fortfarande används.
@@ -59,8 +64,8 @@ python3 scripts/run_tests.py
 - Ny modul: lägg till en `run<Namn>Tests(...)`-funktion i `test_harness.html`, anropa den i `handleAppLoad`,
   ta med resultatet i `report`. `report.ok` räknas fram från alla poster i `report`, så varje testgrupp
   måste returnera ett objekt med `ok: true/false`.
-- `run_tests.py` har storleksgränser för huvudfilen (`MASTER_MAX_LINES`, `MASTER_MAX_BYTES`). Sänk dem
-  när filen krympt så att koden inte växer tillbaka.
+- `run_tests.py` har storleksgränser för huvudfilen (`MASTER_MAX_LINES=13500`, `MASTER_MAX_BYTES=525000`).
+  Sänk dem vidare när huvudfilen krymper så att koden inte växer tillbaka.
 - Kör även `git diff --check` före incheckning.
 - `scripts/app-self-tests.js` (`runPhase6DomainTests`, `runStep7UiSmokeTests`) laddas inte av appen. Harnessen
   lägger in filen i app-ramen, där den delar appens globala scope. Lägg aldrig testkod i `bdo-devops-gui.html`.

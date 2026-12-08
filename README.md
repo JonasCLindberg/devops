@@ -3,6 +3,10 @@
 En fristaende, klientbaserad webbapp for att utforska och analysera Azure DevOps-backloggar.
 Den aktiva appversionen i repot ar `bdo-devops-gui.html`.
 
+## Modularisering
+
+Huvudappen modulariseras stegvis utan att blanda beteendeförändringar med rena kodflyttar. State, tabell-/vy-rendering, Sprint-modellering och `fetchItems`-hämtning har delats i återanvändbara moduler. De aktuella regressionstesterna körs med `python3 scripts/run_tests.py`; testa alltid ändrade vyer även manuellt efter hård omladdning.
+
 ## Vad appen gor
 
 - Hamtar projekt och team fran Azure DevOps-organisationen `BDO-Sweden`.
@@ -190,22 +194,25 @@ Runnern kräver Python 3 och Google Chrome, Chromium eller Microsoft Edge. Den s
 - `Importer.html`: verktyg för att skapa tickets i bulk från CSV/Excel-filer.
 - `processmallar.html`: egen frame för Info-tabben.
 - `scripts/api-client.js`: delad API-transport för huvudappen.
+- `scripts/items-api-fetch.js`: WIQL-/batchhämtning för projekt och team, iterationskatalog samt parent-work-items.
+- `scripts/items-postprocess.js`: API-oberoende filtrering, normalisering, lookup-tabeller, taggar och priority-fältdetektion.
 - `scripts/domain.js`: rena Work Item-fältaccessorer som delas av vyerna.
 - `scripts/importer-data.js`: CSV-delimiter, citerad CSV-parsing, nyckelnormalisering och radnormalisering för Importer-sidan.
 - `scripts/views/info-template-data.js`: normalisering av Debrief/Scope/Plan, parent- och mallmap, samt update/create-payload för Info-posterna.
 - `scripts/views/processmallar-data.js`: ren normalisering mellan textarea-text och rich-text-editor-HTML för processmallarna.
-- `scripts/views/status-view.js`: Status-flikens tvåpanels-skal, filterkontroller, lanes och panelvärdar.
-- `scripts/views/sprint-goals-view.js`: Sprint-vyns sprintmålskort, kolumnmarkup, projektlanes, kolumnordning och focus-list-rader.
-- `scripts/views/sprint-goals-data.js`: team-/iteration-input, goal-to-column mapping, kolumndatum, prev/current/next urval, kolumnalias/dedup, focus-iteration, group/orphan hierarchy och länkade Sprint Goals.
-- `scripts/views/prioritering-view.js`: modellknappar, Target Apps-filter, model headers och radmarkup för Ranking, WSJF, RICE, Tidsbesparing, Prio 1–5 och MoSCoW.
+- `scripts/backlog-state.js`, `scripts/kanban-state.js`, `scripts/prioritering-state.js`, `scripts/sprint-state.js`, `scripts/status-state.js` och `scripts/timeline-state.js`: state-objekt för respektive flik.
+- `scripts/views/status-view.js`: Status-flikens renderorkestrering, tvåpanels-skal, filterkontroller, lanes och panelvärdar.
+- `scripts/views/sprint-goals-view.js`: Sprint-vyns fokuspanel, sprintmålskort, kolumnmarkup, projektlanes och render-shell.
+- `scripts/views/sprint-goals-data.js`: team-/iteration-input, boardmodell, goal-to-column mapping, kolumndatum, kolumnalias/dedup, focus-iteration, hierarchy och länkade Sprint Goals.
+- `scripts/views/prioritering-view.js`: Prioriteringens renderorkestrering, modellknappar, Target Apps-filter, headers och rader för Ranking, WSJF, RICE, Tidsbesparing, Prio 1–5 och MoSCoW.
 - `scripts/prioritering-data.js`: completed-Epic-cutoff, Typ/Super Epic/Target Apps-filter och hierarchy-row inputs för Prioritering.
-- `scripts/views/backlog-table-rows.js`: Backlog-tabellens summary-, separator- och work-item-rader.
-- `scripts/views/timeline-view.js`: Timeline-vyns Target Apps-options, roadmap-legend, datumskala, månadshuvuden, rutnät, label-/datumceller, chartbars och score-rader.
-- `scripts/backlog-data.js`: synliga Epic-urval och effort/remaining-aggregat för Backlog.
+- `scripts/views/backlog-table-rows.js` och `scripts/views/backlog-table-view.js`: Backlog-rader, header-/filtermodell, tabellskal, kontrollrad och post-render-filterbindning.
+- `scripts/views/timeline-view.js`: Timeline-vyns row-urval, renderorkestrering, skal, Target Apps-options, roadmap-legend, datumskala, axlar, chartbars och score-rader.
+- `scripts/backlog-data.js`: Backlog-tabellens view model, parent-/grupptotaler och synliga Epic-urval.
 - `scripts/estimation-data.js`: Epic-/Feature-/Story-scope, Target Apps-filter och hierarchy view-model för Estimering.
 - `scripts/views/estimation-view.js`: renderar Estimeringens Target Apps-filter, panel-shell, grupper, hierarchy-celler, legends, sizing-guide-panel, effort- och T-shirt-kontroller samt storleksstaplar.
 - `scripts/workflow-rules.js`: delad klassificering av statuslanes, tillåtna Work Item-typer och Kanban-kolumnordning.
-- `scripts/kanban-sprint-data.js`: sprintkatalog, current/next-scope och synligt sprinturval för Kanban.
+- `scripts/kanban-sprint-data.js` och `scripts/views/kanban-board-view.js`: sprintkatalog, Kanban-rendermodell, filter-/kolumnskal och boardmarkup.
 - `scripts/kanban-ordering.js`: rankvärde, stabil Kanban-sortering och fördelning av grupp-ranks.
 - `scripts/status-flow-data.js`: Status-flödets revisionstidslinjer, state-at-time och CFD-aggregat per lokal dag.
 - `scripts/status-flow-charts.js`: SVG-renderering för CFD, aging, per-ticket state och cykeltid.

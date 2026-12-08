@@ -4,9 +4,12 @@
 
   function createState() {
     let swimBy = 'ao';
+    let active = false;
     return Object.freeze({
       getSwimBy: () => swimBy,
       setSwimBy: value => { swimBy = value === 'app' ? 'app' : 'ao'; },
+      isActive: () => active,
+      setActive: value => { active = !!value; },
     });
   }
 

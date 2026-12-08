@@ -1,4 +1,8 @@
 (function initializePortfolioActiveEpicsView(global) {
+  function createState() {
+    return { fromDate: '', toDate: '', renderSeq: 0 };
+  }
+
   function renderOverview(rows, helpers) {
     const {
       affarsomradeField,
@@ -56,5 +60,5 @@
     }).join('')}</tbody></table></div>`;
   }
 
-  global.DevOpsPortfolioActiveEpicsView = Object.freeze({ renderOverview, renderList });
+  global.DevOpsPortfolioActiveEpicsView = Object.freeze({ createState, renderOverview, renderList });
 })(window);

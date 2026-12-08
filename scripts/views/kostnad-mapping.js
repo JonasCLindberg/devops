@@ -9,6 +9,10 @@
     Completed: '#b0bcc8',
   };
 
+  function createState() {
+    return { mappingMode: false, grouping: 'projekt' };
+  }
+
   function render(options) {
     const { epics = [], maconomy = {}, grouping = 'projekt', helpers } = options;
     const { workItemProject, getWorkItemUrl, normalizeRoadmapValue, getMaconomyName, renderEpicRow } = helpers;
@@ -84,5 +88,5 @@
       </div>`;
   }
 
-  global.DevOpsKostnadMappingView = Object.freeze({ render });
+  global.DevOpsKostnadMappingView = Object.freeze({ createState, render });
 })(window);

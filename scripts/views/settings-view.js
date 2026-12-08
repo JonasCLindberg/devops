@@ -1,4 +1,12 @@
 (function initializeDevOpsSettingsView(global) {
+  function createState() {
+    let active = false;
+    return Object.freeze({
+      isActive: () => active,
+      setActive: value => { active = !!value; },
+    });
+  }
+
   function columnRows(mode, columns, settings) {
     return columns.map(c =>
       `<label class="settings-col-row"><input type="checkbox" ${settings[c.key] ? 'checked' : ''} onchange="toggleColSetting('${mode}','${c.key}',this.checked)"> ${c.label}</label>`
@@ -173,5 +181,5 @@
   </div>`;
   }
 
-  global.DevOpsSettingsView = Object.freeze({ renderSettingsPage });
+  global.DevOpsSettingsView = Object.freeze({ createState, renderSettingsPage });
 })(window);

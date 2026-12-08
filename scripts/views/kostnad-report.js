@@ -10,6 +10,10 @@
     Finishing: '#f0c040', Continous: '#d2a8ff', Completed: '#b0bcc8',
   };
 
+  function createState() {
+    return { selectedMonth: '__summa__' };
+  }
+
   function isEpicActiveInMonth(epic, month) {
     const start = epic.fields[START_FIELD] ? new Date(epic.fields[START_FIELD]) : null;
     const target = epic.fields[TARGET_FIELD] ? new Date(epic.fields[TARGET_FIELD]) : null;
@@ -34,7 +38,7 @@
     const total = rows.reduce((sum, row) => sum + valueForRow(row), 0);
     const monthButtons = [...months, '__summa__'].map(month => {
       const label = month === '__summa__' ? 'Totalsumma' : month;
-      return `<button class="kost-month-btn${month === selectedMonth ? ' active' : ''}" onclick="kostnadSelectedMonth='${month}';renderKostnader()">${label}</button>`;
+      return `<button class="kost-month-btn${month === selectedMonth ? ' active' : ''}" onclick="kostnadReportState.selectedMonth='${month}';renderKostnader()">${label}</button>`;
     }).join('');
 
     const mappedEpics = epics.filter(epic => epic.fields['Custom.Maconomy']);
@@ -99,5 +103,5 @@
       ${epicTable}`;
   }
 
-  global.DevOpsKostnadReport = Object.freeze({ render });
+  global.DevOpsKostnadReport = Object.freeze({ createState, render });
 })(window);

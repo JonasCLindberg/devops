@@ -1,4 +1,32 @@
 (function initializeDevOpsActivityState(global) {
+  function createTabState() {
+    return {
+      fromDate: '',
+      toDate: '',
+      groupMode: 'projekt',
+      view: 'tickets',
+      ticketMode: 'heatmap',
+      exportExcludedIds: new Set(),
+      gitMetric: 'commits',
+      hideInactive: false,
+      renderSeq: 0,
+      revisionInFlight: new Map(),
+      gitCache: new Map(),
+      commits: {
+        fromDate: '',
+        toDate: '',
+        view: 'commits',
+        statsMetric: 'commits',
+        statsHideInactive: false,
+        renderSeq: 0,
+        currentRows: [],
+        currentErrors: [],
+        currentView: 'commits',
+        cache: new Map(),
+      },
+    };
+  }
+
   function stateKey(state) {
     const normalized = String(state || '').trim().toLowerCase();
     if (normalized === 'proposed') return 'new';
@@ -52,5 +80,5 @@
       }));
   }
 
-  global.DevOpsActivityState = Object.freeze({ stateKey, transitions, transitionsInRange });
+  global.DevOpsActivityState = Object.freeze({ createTabState, stateKey, transitions, transitionsInRange });
 })(window);

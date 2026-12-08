@@ -2,8 +2,8 @@
   function renderImportSection(options) {
     const { db, mappingMode, storageKey } = options;
     const mappingButton = mappingMode
-      ? `<button onclick="kostnadMappMode=false;renderKostnader()" class="btn btn-outline" style="width:auto;padding:6px 18px;font-size:0.84rem;border-color:var(--accent2);color:var(--accent2);">✓ Klar</button>`
-      : `<button onclick="kostnadMappMode=true;renderKostnader()" class="btn btn-outline" style="width:auto;padding:6px 18px;font-size:0.84rem;">🔗 Mappa epics mot Maconomy</button>`;
+      ? `<button onclick="kostnadMappingState.mappingMode=false;renderKostnader()" class="btn btn-outline" style="width:auto;padding:6px 18px;font-size:0.84rem;border-color:var(--accent2);color:var(--accent2);">✓ Klar</button>`
+      : `<button onclick="kostnadMappingState.mappingMode=true;renderKostnader()" class="btn btn-outline" style="width:auto;padding:6px 18px;font-size:0.84rem;">🔗 Mappa epics mot Maconomy</button>`;
     const status = db ? `${db.rows.length} rader, ${db.months.length} månader inlästa` : 'Ingen data importerad';
     return `<div style="margin-bottom:4px;">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px;padding-bottom:8px;border-bottom:2px solid var(--border);">

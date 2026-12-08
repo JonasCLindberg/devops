@@ -1,4 +1,13 @@
 (function initializeDevOpsAnalysisView(global) {
+  function createState() {
+    return { missingFieldKey: '' };
+  }
+
+  function toggleMissingField(state, fieldKey) {
+    state.missingFieldKey = state.missingFieldKey === fieldKey ? '' : fieldKey;
+    return state.missingFieldKey;
+  }
+
   function renderCompleteness(epics, fields, selectedMissingFieldKey, helpers) {
     const isMissing = value => !value || String(value).trim() === '' || String(value).trim() === '<div></div>';
     const scores = (epics || []).map(epic => {
@@ -154,5 +163,5 @@
     };
   }
 
-  global.DevOpsAnalysisView = Object.freeze({ renderCompleteness, renderConcentrationRows, renderCapacitySection, renderRgtSection, buildRgtDistribution });
+  global.DevOpsAnalysisView = Object.freeze({ createState, toggleMissingField, renderCompleteness, renderConcentrationRows, renderCapacitySection, renderRgtSection, buildRgtDistribution });
 })(window);

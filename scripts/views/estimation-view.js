@@ -2,7 +2,7 @@
   function renderTargetAppsFilter(options, roadmapSelected, selectedFilter) {
     if (!roadmapSelected) return '';
     return `<div style="display:flex;align-items:center;gap:8px;padding:5px 16px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;">
-      <select class="prio-select" style="font-size:0.84rem;width:200px;" onchange="estTargetappsFilter=this.value.toLowerCase();renderEstimering()">
+      <select class="prio-select" style="font-size:0.84rem;width:200px;" onchange="estimationState.targetappsFilter=this.value.toLowerCase();renderEstimering()">
         <option value="" ${!selectedFilter ? 'selected' : ''}>Target Apps: Alla</option>
         ${(options || []).map(value => `<option value="${value.toLowerCase()}" ${selectedFilter === value.toLowerCase() ? 'selected' : ''}>${value}</option>`).join('')}
       </select>

@@ -17,6 +17,7 @@
 <script src="scripts/items-postprocess.js"></script>
 <script src="scripts/items-api-fetch.js"></script>
 <script src="scripts/estimation-data.js"></script>
+<script src="scripts/estimation-state.js"></script>
 <script src="scripts/prioritering-data.js"></script>
 <script src="scripts/kanban-sprint-data.js"></script>
 <script src="scripts/kanban-ordering.js"></script>
@@ -34,6 +35,7 @@
 <script src="scripts/git-api-read.js"></script>
 <script src="scripts/git-data-fetch.js"></script>
 <script src="scripts/git-toolbar.js"></script>
+<script src="scripts/views/commits-tab.js"></script>
 <script src="scripts/views/git-linking-analysis-view.js"></script>
 <script src="scripts/views/git-pull-request-table.js"></script>
 <script src="scripts/views/git-commit-table.js"></script>
@@ -57,6 +59,8 @@
 <script src="scripts/views/importer-tab.js"></script>
 <script src="scripts/views/info-template-data.js"></script>
 <script src="scripts/views/processmallar-data.js"></script>
+<script src="scripts/info-state.js"></script>
+<script src="scripts/views/processmallar-theme.js"></script>
 <script src="scripts/views/sprint-goals-view.js"></script>
 <script src="scripts/views/prioritering-view.js"></script>
 <script src="scripts/prioritering-state.js"></script>
@@ -69,6 +73,7 @@
 <script src="scripts/views/roadmap-state.js"></script>
 <script src="scripts/views/roadmap-view.js"></script>
 <script src="scripts/views/board-native-view.js"></script>
+<script src="scripts/board-ui-state.js"></script>
 <script src="scripts/views/status-view.js"></script>
 <script src="scripts/status-state.js"></script>
 <script src="scripts/views/audit-view.js"></script>
@@ -78,7 +83,9 @@
 <script src="scripts/views/epic-analysis-view.js"></script>
 <script src="scripts/views/work-item-modal.js"></script>
 <script src="scripts/project-favorites-data.js"></script>
+<script src="scripts/project-directory-api.js"></script>
 <script src="scripts/views/project-panel-view.js"></script>
+<script src="scripts/project-panel-state.js"></script>
 <script src="scripts/tshirt-settings-data.js"></script>
 <script src="scripts/views/settings-view.js"></script>
 <script src="scripts/navigation.js"></script>
@@ -1731,15 +1738,11 @@ let selectedStatuses = (() => {
 })();
 
 // Hidden epics — persisted in localStorage (always stored as strings)
-let auditMode   = false;
 const auditViewState = window.DevOpsAuditView.createState();
-let dashboardMode = false;
 const dashboardViewState = window.DevOpsDashboardView.createState();
-let roadmapViewMode = false;
 // Replaced with globalEditMode
 // let tscEditMode = false;
-let tshirtCalcMode = false;
-let kalkylMode = false;
+const settingsViewState = window.DevOpsSettingsView.createState();
 const kalkylViewState = window.DevOpsKalkylView.createState();
 const roadmapViewState = window.DevOpsRoadmapState.create();
 let activeTab = 'backlog';
@@ -1770,18 +1773,15 @@ const BOARD_STATE_FIELD_CANDIDATES = ['Custom.BoardState'];
 const LS_BOARD_STATE_PREFIX = 'boardState_';
 const LS_BOARD_AUTOSAVE_ENABLED = 'boardAutosaveEnabled';
 const BOARD_AUTOSAVE_INTERVAL_MS = 60000;
-let boardMode = false;
 let boardTickets = [];
 let boardTicketsLoaded = false;
 let boardTicketsScopeKey = '';
-let boardSprintPanelOpen = false;
+const boardUiState = DevOpsBoardUiState.create();
 let boardStateFieldRef = BOARD_STATE_FIELD_CANDIDATES[0];
 let boardStateStorageMode = 'unknown';
-let activeBoardTicketId = null;
 let boardStateModel = { version: 1, nodes: [], panX: 0, panY: 0, zoom: 1 };
 let boardStatusText = '';
 let boardNativeRuntime = null;
-let boardPanMode = false;
 let boardAutoSaveEnabled = false;
 let boardAutoSaveTimer = null;
 let boardAutoSaveInFlight = false;
@@ -1909,12 +1909,11 @@ function showTab(tab) {
   // Remove old Backlog toolbar if present
   const toolbar = document.getElementById('backlogToolbar');
   if (toolbar) toolbar.style.display = 'none';
-  dashboardMode = tab === 'dashboard';
-  roadmapViewMode = tab === 'roadmap';
-  kalkylMode = tab === 'kalkyl';
-  boardMode = tab === 'board';
-  tshirtCalcMode = tab === 'settings';
-  auditMode = tab === 'audit';
+  dashboardViewState.setActive(tab === 'dashboard');
+  roadmapViewState.active = tab === 'roadmap';
+  kalkylViewState.setActive(tab === 'kalkyl');
+  settingsViewState.setActive(tab === 'settings');
+  auditViewState.setActive(tab === 'audit');
 
   document.body.classList.toggle('dashboard-mode', tabConfig.dashboardLayout);
   document.body.classList.toggle('audit-mode', tab === 'audit');
@@ -1963,7 +1962,9 @@ const TAB_RENDERERS = {
 };
 
 async function fetchData() {
-  dashboardMode = false; roadmapViewMode = false; tshirtCalcMode = false; kalkylMode = false; auditMode = false;
+  dashboardViewState.setActive(false); roadmapViewState.active = false; settingsViewState.setActive(false);
+  kalkylViewState.setActive(false);
+  auditViewState.setActive(false);
   sprintState.focusPath = null;
   sprintState.focusPhase = null;
   sprintState.focusGroupByGoal = false;
@@ -1997,21 +1998,8 @@ const FAVORITES_WI_TYPE_DEFAULT = 'Teamref';
 const LS_FAVORITES_WI_TYPE = 'devops_favorites_wi_type_v1';
 const FAVORITES_FIELD_REF = 'Custom.teamprojekt';
 const FAVORITES_FIELD_REFS = [FAVORITES_FIELD_REF];
-let hiddenProjects = new Set();
-try {
-  hiddenProjects = new Set(JSON.parse(localStorage.getItem(LS_PROJ_KEY) || '[]'));
-} catch (_) {
-  hiddenProjects = new Set();
-}
-let manageProjectsMode = false;
-let projectPanelMode = 'all';
-let projectFavorites = [];
-let activeFavoriteId = '';
-let favoriteManageId = '';
-let favoriteSettingsId = '';
-let favoritesStorageProject = '';
-let expandedProjectGroups = new Set();
-let favoritesWiType = FAVORITES_WI_TYPE_DEFAULT;
+const projectPanelState = DevOpsProjectPanelState.create({ getItem: key => localStorage.getItem(key) }, LS_PROJ_KEY);
+// Favorites are owned by projectPanelState.
 
 // WSJF Risk mapping: DevOps stores "1 - High", "2 - Medium", "3 - Low"
 // We display/edit as 1/2/3 and convert on read/write
@@ -2338,7 +2326,7 @@ const renderAuditSearchDebounced = debounce(() => renderAuditSearch(), 150);
 const setColFilterInputDebounced = debounce((col, val) => setColFilter(col, val), 150);
 
 function handleBacklogSearchInput() {
-  if (auditMode) {
+  if (auditViewState.isActive()) {
     renderAuditSearchDebounced();
     return;
   }
@@ -2974,56 +2962,56 @@ function witPatchByProjectItem(project, itemId, ops) {
 // ──────────────────────────────────────────
 function saveHiddenProjects() {
   try {
-    localStorage.setItem(LS_PROJ_KEY, JSON.stringify([...hiddenProjects]));
+    localStorage.setItem(LS_PROJ_KEY, JSON.stringify([...projectPanelState.hiddenProjectNames]));
   } catch (_) {}
 }
 
 function saveProjectFavorites() {
   try {
-    localStorage.setItem(LS_PROJECT_FAVORITES, JSON.stringify(projectFavorites));
-    localStorage.setItem(LS_ACTIVE_FAVORITE, activeFavoriteId || '');
-    localStorage.setItem(LS_FAVORITES_STORAGE_PROJECT, favoritesStorageProject || '');
+    localStorage.setItem(LS_PROJECT_FAVORITES, JSON.stringify(projectPanelState.favorites));
+    localStorage.setItem(LS_ACTIVE_FAVORITE, projectPanelState.selectedFavoriteId || '');
+    localStorage.setItem(LS_FAVORITES_STORAGE_PROJECT, projectPanelState.storageProject || '');
   } catch (_) {}
 }
 
 function loadProjectFavorites() {
   try {
     const raw = JSON.parse(localStorage.getItem(LS_PROJECT_FAVORITES) || '[]');
-    projectFavorites = DevOpsProjectFavoritesData.parseStoredFavorites(raw);
+    projectPanelState.favorites = DevOpsProjectFavoritesData.parseStoredFavorites(raw);
   } catch (_) {
-    projectFavorites = [];
+    projectPanelState.favorites = [];
   }
 
   try {
-    favoritesStorageProject = String(localStorage.getItem(LS_FAVORITES_STORAGE_PROJECT) || '').trim();
+    projectPanelState.storageProject = String(localStorage.getItem(LS_FAVORITES_STORAGE_PROJECT) || '').trim();
   } catch (_) {
-    favoritesStorageProject = '';
+    projectPanelState.storageProject = '';
   }
 
-  favoritesWiType = FAVORITES_WI_TYPE_DEFAULT;
+  projectPanelState.workItemType = FAVORITES_WI_TYPE_DEFAULT;
 
   try {
     const savedMode = localStorage.getItem(LS_PROJECT_PANEL_MODE);
-    projectPanelMode = savedMode === 'favorites' ? 'favorites' : 'all';
+    projectPanelState.mode = savedMode === 'favorites' ? 'favorites' : 'all';
   } catch (_) {
-    projectPanelMode = 'all';
+    projectPanelState.mode = 'all';
   }
 
   try {
-    activeFavoriteId = String(localStorage.getItem(LS_ACTIVE_FAVORITE) || '');
+    projectPanelState.selectedFavoriteId = String(localStorage.getItem(LS_ACTIVE_FAVORITE) || '');
   } catch (_) {
-    activeFavoriteId = '';
+    projectPanelState.selectedFavoriteId = '';
   }
   // Do not auto-select any team on app load; wait for explicit user choice.
-  activeFavoriteId = '';
+  projectPanelState.selectedFavoriteId = '';
 }
 
 function getActiveFavorite() {
-  return projectFavorites.find(f => f.id === activeFavoriteId) || null;
+  return projectPanelState.favorites.find(f => f.id === projectPanelState.selectedFavoriteId) || null;
 }
 
 function getFavoriteById(favoriteId) {
-  return projectFavorites.find(f => f.id === String(favoriteId || '')) || null;
+  return projectPanelState.favorites.find(f => f.id === String(favoriteId || '')) || null;
 }
 
 function uniqueStringList(values) {
@@ -3043,11 +3031,11 @@ function favoriteKeysToField(keys) {
 }
 
 function activeFavoritesWiType() {
-  return String(favoritesWiType || FAVORITES_WI_TYPE_DEFAULT).trim() || FAVORITES_WI_TYPE_DEFAULT;
+  return String(projectPanelState.workItemType || FAVORITES_WI_TYPE_DEFAULT).trim() || FAVORITES_WI_TYPE_DEFAULT;
 }
 
 function defaultFavoritesStorageProject(projectNames = []) {
-  return DevOpsProjectFavoritesData.defaultStorageProject(projectNames, favoritesStorageProject);
+  return DevOpsProjectFavoritesData.defaultStorageProject(projectNames, projectPanelState.storageProject);
 }
 
 function isTeamdefUnavailableError(error) {
@@ -3055,7 +3043,6 @@ function isTeamdefUnavailableError(error) {
 }
 
 let storageProjectPickerResolve = null;
-let storageProjectPickerFavoriteId = '';
 let epicProjectPickerResolve = null;
 
 function closeStorageProjectPicker() {
@@ -3064,7 +3051,7 @@ function closeStorageProjectPicker() {
     modal.classList.remove('open');
     delete modal.dataset.favoriteId;
   }
-  storageProjectPickerFavoriteId = '';
+  projectPanelState.storagePickerFavoriteId = '';
   if (storageProjectPickerResolve) {
     const resolve = storageProjectPickerResolve;
     storageProjectPickerResolve = null;
@@ -3074,13 +3061,13 @@ function closeStorageProjectPicker() {
 
 function pickStorageProject(projectName, favoriteId = '') {
   const modal = document.getElementById('storageProjectModal');
-  const targetFavoriteId = String(favoriteId || modal?.dataset?.favoriteId || storageProjectPickerFavoriteId || '');
+  const targetFavoriteId = String(favoriteId || modal?.dataset?.favoriteId || projectPanelState.storagePickerFavoriteId || '');
   const targetFavorite = targetFavoriteId ? getFavoriteById(targetFavoriteId) : null;
 
   if (!projectName) return;
 
-  const oldStorageProject = favoritesStorageProject;
-  favoritesStorageProject = String(projectName);
+  const oldStorageProject = projectPanelState.storageProject;
+  projectPanelState.storageProject = String(projectName);
 
   // Starta flyttning i bakgrunden (async, men låt onclick returnera direkt)
   if (targetFavorite && targetFavorite.wiProject !== projectName) {
@@ -3101,11 +3088,11 @@ function pickStorageProject(projectName, favoriteId = '') {
             // Delete old team from the old storage project
             await deleteFavoriteInDevOps(team);
 
-            // Update the team in projectFavorites with new project location
-            const idx = projectFavorites.findIndex(f => f.id === team.id);
+            // Update the team with its new project location
+            const idx = projectPanelState.favorites.findIndex(f => f.id === team.id);
             if (idx >= 0) {
-              projectFavorites[idx] = {
-                ...projectFavorites[idx],
+              projectPanelState.favorites[idx] = {
+                ...projectPanelState.favorites[idx],
                 wiProject: newTeam.wiProject,
                 wiId: newTeam.wiId,
                 id: newTeam.id,
@@ -3132,7 +3119,7 @@ function pickStorageProject(projectName, favoriteId = '') {
 
   if (modal) modal.classList.remove('open');
   if (modal) delete modal.dataset.favoriteId;
-  storageProjectPickerFavoriteId = '';
+  projectPanelState.storagePickerFavoriteId = '';
   if (storageProjectPickerResolve) {
     const resolve = storageProjectPickerResolve;
     storageProjectPickerResolve = null;
@@ -3152,7 +3139,7 @@ async function chooseFavoritesStorageProject(favoriteId = '') {
   const body = document.getElementById('storageProjectBody');
   const modal = document.getElementById('storageProjectModal');
   if (!body || !modal) return false;
-  storageProjectPickerFavoriteId = targetFavorite?.id || '';
+  projectPanelState.storagePickerFavoriteId = targetFavorite?.id || '';
   modal.dataset.favoriteId = targetFavorite?.id || '';
   const favoriteArg = (targetFavorite?.id || '').replace(/'/g, "\\'");
 
@@ -3325,9 +3312,9 @@ async function ensureFavoritesWiTypeForProject(project) {
   const current = activeFavoritesWiType().toLowerCase();
   const existing = types.find(t => t.name.toLowerCase() === current || t.referenceName.toLowerCase() === current);
   if (existing) {
-    favoritesWiType = existing.name;
+    projectPanelState.workItemType = existing.name;
     saveProjectFavorites();
-    return favoritesWiType;
+    return projectPanelState.workItemType;
   }
 
   throw new Error(`Work item-typen ${activeFavoritesWiType()} finns inte i projektet ${project}.`);
@@ -3343,69 +3330,14 @@ function parseApiErrorText(text, fallback = '') {
 }
 
 async function fetchFavoriteWorkItemsForProject(project) {
-  const escProject = String(project || '').replace(/'/g, "''");
-  const wiqlUrl = `https://dev.azure.com/${ORG}/${encodeURIComponent(project)}/_apis/wit/wiql?api-version=7.1`;
-  const wiTypeClause = `'${FAVORITES_WI_TYPE_DEFAULT.replace(/'/g, "''")}'`;
-  const queryByType = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = '${escProject}' AND [System.WorkItemType] IN (${wiTypeClause}) ORDER BY [System.ChangedDate] DESC`;
-  let ids = [];
-
-  const wiqlRes = await apiPost(wiqlUrl, { query: queryByType });
-  if (wiqlRes.ok) {
-    const wiqlData = await wiqlRes.json();
-    ids = (wiqlData.workItems || []).map(w => Number(w.id)).filter(Number.isFinite);
-  } else {
-    const txt = await wiqlRes.text().catch(() => '');
-    throw new Error(parseApiErrorText(txt, `WIQL ${project} ${wiqlRes.status}`));
-  }
-
-  if (!ids.length) return [];
-
-  const fields = ['System.Id', 'System.Title', ...[...new Set(FAVORITES_FIELD_REFS)]];
-  const batchUrl = `https://dev.azure.com/${ORG}/_apis/wit/workitemsbatch?api-version=7.1`;
-  const batchValues = [];
-  for (let i = 0; i < ids.length; i += 200) {
-    const idChunk = ids.slice(i, i + 200);
-    let batchRes = await apiPost(batchUrl, { ids: idChunk, fields });
-
-    // Some projects/processes expose only one variant of the custom team field.
-    // Retry with narrower field sets before falling back to system-only fields.
-    if (batchRes.status === 400) {
-      for (const ref of FAVORITES_FIELD_REFS) {
-        batchRes = await apiPost(batchUrl, { ids: idChunk, fields: ['System.Id', 'System.Title', ref] });
-        if (batchRes.ok) break;
-      }
-    }
-
-    // Last resort: at least list teams by title/id even if custom field cannot be read.
-    if (batchRes.status === 400) {
-      batchRes = await apiPost(batchUrl, { ids: idChunk, fields: ['System.Id', 'System.Title'] });
-    }
-
-    if (!batchRes.ok) {
-      const txt = await batchRes.text().catch(() => '');
-      throw new Error(parseApiErrorText(txt, `Batch ${project} ${batchRes.status}`));
-    }
-
-    const batchData = await batchRes.json();
-    batchValues.push(...(batchData.value || []));
-  }
-
-  return batchValues.map(item => {
-    const wiId = Number(item?.id);
-    if (!Number.isFinite(wiId)) return null;
-    const title = String(item?.fields?.['System.Title'] || `Team ${wiId}`).trim();
-    const fieldValue = FAVORITES_FIELD_REFS
-      .map(ref => item?.fields?.[ref])
-      .find(v => v != null && String(v).trim() !== '');
-    const keys = favoriteFieldToKeys(fieldValue);
-    return {
-      id: `wi_${wiId}`,
-      name: title || `Team ${wiId}`,
-      keys,
-      wiId,
-      wiProject: project,
-    };
-  }).filter(Boolean);
+  return DevOpsProjectDirectoryApi.fetchFavoriteWorkItemsForProject(project, {
+    organization: ORG,
+    apiPost,
+    workItemType: FAVORITES_WI_TYPE_DEFAULT,
+    fieldRefs: FAVORITES_FIELD_REFS,
+    favoriteFieldToKeys,
+    parseApiErrorText,
+  });
 }
 
 async function loadProjectFavoritesFromDevOps(projectNames = []) {
@@ -3453,38 +3385,24 @@ async function loadProjectFavoritesFromDevOps(projectNames = []) {
         setConnectionMessage(summary.trim(), true);
       } catch (_) {}
     }
-    favoritesStorageProject = preferred;
+    projectPanelState.storageProject = preferred;
     saveProjectFavorites();
     return false;
   }
 
-  const cachedById = new Map((projectFavorites || []).map(f => [String(f?.id || ''), f]));
-  const merged = loaded.map(f => {
-    const id = String(f?.id || '');
-    const cached = cachedById.get(id);
-    if (Array.isArray(f?.keys) && f.keys.length > 0) return f;
-    if (Array.isArray(cached?.keys) && cached.keys.length > 0) {
-      return { ...f, keys: uniqueStringList(cached.keys) };
-    }
-    return f;
-  });
-
-  projectFavorites = merged;
-  const mappedCount = projectFavorites.filter(f => Array.isArray(f?.keys) && f.keys.length > 0).length;
-  if (projectFavorites.length > 0 && mappedCount === 0) {
-    projectFavorites = projectFavorites.map(f => ({
-      ...f,
-      keys: f?.wiProject ? [String(f.wiProject).trim()].filter(Boolean) : [],
-    }));
+  projectPanelState.favorites = DevOpsProjectFavoritesData.mergeLoadedFavorites(loaded, projectPanelState.favorites);
+  const projectKeyFallback = DevOpsProjectFavoritesData.restoreProjectKeysWhenMissing(projectPanelState.favorites);
+  projectPanelState.favorites = projectKeyFallback.favorites;
+  if (projectKeyFallback.restored) {
     showToast('Team hittades utan kopplingar. Projektval återställdes till respektive källprojekt.');
     try {
       setConnectionMessage('Teamfält kunde inte läsas i detta projekt. Fallback används: varje team är kopplat till sitt källprojekt.', false);
     } catch (_) {}
   }
-  if (!projectFavorites.some(f => f.id === activeFavoriteId)) {
-    activeFavoriteId = '';
+  if (!projectPanelState.favorites.some(f => f.id === projectPanelState.selectedFavoriteId)) {
+    projectPanelState.selectedFavoriteId = '';
   }
-  favoritesStorageProject = preferred || projectFavorites[0]?.wiProject || defaultFavoritesStorageProject(names);
+  projectPanelState.storageProject = preferred || projectPanelState.favorites[0]?.wiProject || defaultFavoritesStorageProject(names);
   saveProjectFavorites();
   return true;
 }
@@ -3525,7 +3443,7 @@ async function createFavoriteInDevOps(name, keys = []) {
   const data = await res.json();
   const wiId = Number(data?.id);
   if (!Number.isFinite(wiId)) throw new Error('Skapat team saknar work item-id.');
-  favoritesStorageProject = targetProject;
+  projectPanelState.storageProject = targetProject;
   return {
     id: `wi_${wiId}`,
     name: String(name || '').trim() || `Team ${wiId}`,
@@ -3576,36 +3494,36 @@ function applyActiveFavoriteSelection() {
 function updateProjectModeUI() {
   const allBtn = document.getElementById('projectModeAllBtn');
   const favBtn = document.getElementById('projectModeFavoritesBtn');
-  if (allBtn) allBtn.classList.toggle('active', projectPanelMode === 'all');
-  if (favBtn) favBtn.classList.toggle('active', projectPanelMode === 'favorites');
+  if (allBtn) allBtn.classList.toggle('active', projectPanelState.mode === 'all');
+  if (favBtn) favBtn.classList.toggle('active', projectPanelState.mode === 'favorites');
 
   const createMainBtn = document.getElementById('createFavoriteMainBtn');
-  if (createMainBtn) createMainBtn.style.display = projectPanelMode === 'favorites' ? 'inline-flex' : 'none';
+  if (createMainBtn) createMainBtn.style.display = projectPanelState.mode === 'favorites' ? 'inline-flex' : 'none';
 
   const fetchBtn = document.getElementById('fetchBtn');
-  if (fetchBtn) fetchBtn.style.display = projectPanelMode === 'favorites' ? 'none' : '';
+  if (fetchBtn) fetchBtn.style.display = projectPanelState.mode === 'favorites' ? 'none' : '';
   const createTeamBtn = document.getElementById('createTeamFromProjectsBtn');
-  if (createTeamBtn) createTeamBtn.style.display = projectPanelMode === 'favorites' ? 'none' : '';
+  if (createTeamBtn) createTeamBtn.style.display = projectPanelState.mode === 'favorites' ? 'none' : '';
 
   const links = document.getElementById('projSelectLinks');
-  if (links) links.style.display = projectPanelMode === 'all' && !manageProjectsMode ? 'flex' : 'none';
+  if (links) links.style.display = projectPanelState.mode === 'all' && !projectPanelState.manageMode ? 'flex' : 'none';
 
   const globalManageBtn = document.getElementById('manageProjBtn');
-  if (globalManageBtn) globalManageBtn.style.display = projectPanelMode === 'all' ? '' : 'none';
+  if (globalManageBtn) globalManageBtn.style.display = projectPanelState.mode === 'all' ? '' : 'none';
 
   const hint = document.getElementById('manageHint');
   if (hint) {
-    if (projectPanelMode === 'all') {
+    if (projectPanelState.mode === 'all') {
       hint.textContent = 'Klicka på ett projekt för att dölja/visa det i listan.';
-      hint.style.display = manageProjectsMode ? 'block' : 'none';
+      hint.style.display = projectPanelState.manageMode ? 'block' : 'none';
     } else {
       hint.textContent = 'Klicka på projekt/team för att lägga till eller ta bort från team.';
-      hint.style.display = favoriteManageId ? 'block' : 'none';
+      hint.style.display = projectPanelState.editingFavoriteId ? 'block' : 'none';
     }
   }
 
   const btn = document.getElementById('manageProjBtn');
-  const activeManage = manageProjectsMode;
+  const activeManage = projectPanelState.manageMode;
   if (btn) {
     btn.textContent = activeManage ? '✓ Klar' : '⚙ Hantera';
     btn.style.color = activeManage ? 'var(--accent2)' : 'var(--muted)';
@@ -3614,41 +3532,41 @@ function updateProjectModeUI() {
 }
 
 async function setProjectPanelMode(mode) {
-  projectPanelMode = mode === 'favorites' ? 'favorites' : 'all';
-  if (projectPanelMode === 'favorites') {
-    manageProjectsMode = false;
-    favoriteManageId = '';
-    favoriteSettingsId = '';
+  projectPanelState.mode = mode === 'favorites' ? 'favorites' : 'all';
+  if (projectPanelState.mode === 'favorites') {
+    projectPanelState.manageMode = false;
+    projectPanelState.editingFavoriteId = '';
+    projectPanelState.settingsFavoriteId = '';
     applyActiveFavoriteSelection();
   } else {
-    favoriteManageId = '';
-    favoriteSettingsId = '';
+    projectPanelState.editingFavoriteId = '';
+    projectPanelState.settingsFavoriteId = '';
   }
   try {
-    localStorage.setItem(LS_PROJECT_PANEL_MODE, projectPanelMode);
+    localStorage.setItem(LS_PROJECT_PANEL_MODE, projectPanelState.mode);
   } catch (_) {}
   updateProjectModeUI();
   renderProjectCheckboxes(window._allProjects || []);
 
   // Lazy-load Teams metadata only when Team mode is opened.
   const pat = (document.getElementById('patInput')?.value || '').trim();
-  if (projectPanelMode === 'favorites' && pat && !window._projectTeamsLoaded) {
+  if (projectPanelState.mode === 'favorites' && pat && !window._projectTeamsLoaded) {
     await loadProjects({ loadTeams: true });
   }
 }
 
 async function setActiveFavorite(favoriteId, autoLoad = false) {
-  activeFavoriteId = String(favoriteId || '');
-  if (!projectFavorites.some(f => f.id === activeFavoriteId)) {
-    activeFavoriteId = '';
+  projectPanelState.selectedFavoriteId = String(favoriteId || '');
+  if (!projectPanelState.favorites.some(f => f.id === projectPanelState.selectedFavoriteId)) {
+    projectPanelState.selectedFavoriteId = '';
   }
-  favoriteSettingsId = '';
+  projectPanelState.settingsFavoriteId = '';
   saveProjectFavorites();
   applyActiveFavoriteSelection();
   updateProjectModeUI();
   renderProjectCheckboxes(window._allProjects || []);
 
-  if (!autoLoad || projectPanelMode !== 'favorites' || favoriteManageId) return;
+  if (!autoLoad || projectPanelState.mode !== 'favorites' || projectPanelState.editingFavoriteId) return;
   const pat = (document.getElementById('patInput')?.value || '').trim();
   if (!pat) return;
   if (selectedProjects.size === 0) return;
@@ -3658,9 +3576,9 @@ async function setActiveFavorite(favoriteId, autoLoad = false) {
 function startManageFavorite(favoriteId) {
   const fav = getFavoriteById(favoriteId);
   if (!fav) return;
-  activeFavoriteId = fav.id;
-  favoriteManageId = fav.id;
-  favoriteSettingsId = '';
+  projectPanelState.selectedFavoriteId = fav.id;
+  projectPanelState.editingFavoriteId = fav.id;
+  projectPanelState.settingsFavoriteId = '';
   saveProjectFavorites();
   applyActiveFavoriteSelection();
   updateProjectModeUI();
@@ -3668,7 +3586,7 @@ function startManageFavorite(favoriteId) {
 }
 
 function stopManageFavorite() {
-  favoriteManageId = '';
+  projectPanelState.editingFavoriteId = '';
   applyActiveFavoriteSelection();
   updateProjectModeUI();
   renderProjectCheckboxes(window._allProjects || []);
@@ -3688,10 +3606,10 @@ async function createFavorite() {
 
   const createAndRender = async () => {
     const favorite = await createFavoriteInDevOps(clean, []);
-    projectFavorites.push(favorite);
-    activeFavoriteId = favorite.id;
-    favoriteManageId = '';
-    favoriteSettingsId = '';
+    projectPanelState.favorites.push(favorite);
+    projectPanelState.selectedFavoriteId = favorite.id;
+    projectPanelState.editingFavoriteId = '';
+    projectPanelState.settingsFavoriteId = '';
     saveProjectFavorites();
     setProjectPanelMode('favorites');
     updateProjectModeUI();
@@ -3718,7 +3636,7 @@ async function createFavorite() {
 }
 
 async function createTeamFromCurrentProjects() {
-  if (projectPanelMode !== 'all') {
+  if (projectPanelState.mode !== 'all') {
     showToast('Byt till läget Alla projekt för att skapa team från aktuell selektion.');
     return;
   }
@@ -3742,10 +3660,10 @@ async function createTeamFromCurrentProjects() {
 
   try {
     const team = await createFavoriteInDevOps(clean, keys);
-    projectFavorites.push(team);
-    activeFavoriteId = team.id;
-    favoriteManageId = '';
-    favoriteSettingsId = '';
+    projectPanelState.favorites.push(team);
+    projectPanelState.selectedFavoriteId = team.id;
+    projectPanelState.editingFavoriteId = '';
+    projectPanelState.settingsFavoriteId = '';
     saveProjectFavorites();
     showToast(`Team "${clean}" skapat från aktuell projektselektion.`);
   } catch (e) {
@@ -3755,10 +3673,10 @@ async function createTeamFromCurrentProjects() {
       if (!changed) return;
       try {
         const teamRetry = await createFavoriteInDevOps(clean, keys);
-        projectFavorites.push(teamRetry);
-        activeFavoriteId = teamRetry.id;
-        favoriteManageId = '';
-        favoriteSettingsId = '';
+        projectPanelState.favorites.push(teamRetry);
+        projectPanelState.selectedFavoriteId = teamRetry.id;
+        projectPanelState.editingFavoriteId = '';
+        projectPanelState.settingsFavoriteId = '';
         saveProjectFavorites();
         showToast(`Team "${clean}" skapat från aktuell projektselektion.`);
       } catch (e2) {
@@ -3777,10 +3695,10 @@ async function deleteFavorite(favoriteId) {
 
   try {
     await deleteFavoriteInDevOps(fav);
-    projectFavorites = projectFavorites.filter(f => f.id !== fav.id);
-    activeFavoriteId = projectFavorites[0]?.id || '';
-    if (favoriteManageId === fav.id) favoriteManageId = '';
-    if (favoriteSettingsId === fav.id) favoriteSettingsId = '';
+    projectPanelState.favorites = projectPanelState.favorites.filter(f => f.id !== fav.id);
+    projectPanelState.selectedFavoriteId = projectPanelState.favorites[0]?.id || '';
+    if (projectPanelState.editingFavoriteId === fav.id) projectPanelState.editingFavoriteId = '';
+    if (projectPanelState.settingsFavoriteId === fav.id) projectPanelState.settingsFavoriteId = '';
     saveProjectFavorites();
     applyActiveFavoriteSelection();
     updateProjectModeUI();
@@ -3803,7 +3721,7 @@ async function renameFavorite(favoriteId) {
 
   const previous = fav.name;
   fav.name = clean;
-  favoriteSettingsId = '';
+  projectPanelState.settingsFavoriteId = '';
   saveProjectFavorites();
   updateProjectModeUI();
   renderProjectCheckboxes(window._allProjects || []);
@@ -3821,7 +3739,7 @@ async function renameFavorite(favoriteId) {
 function toggleFavoriteSettings(favoriteId) {
   const fav = getFavoriteById(favoriteId);
   if (!fav) return;
-  favoriteSettingsId = favoriteSettingsId === fav.id ? '' : fav.id;
+  projectPanelState.settingsFavoriteId = projectPanelState.settingsFavoriteId === fav.id ? '' : fav.id;
   renderProjectCheckboxes(window._allProjects || []);
 }
 
@@ -3847,19 +3765,19 @@ async function toggleFavoriteEntry(key, favoriteId = '') {
 }
 
 function toggleManageProjects() {
-  if (projectPanelMode === 'favorites') {
-    if (favoriteManageId) stopManageFavorite();
+  if (projectPanelState.mode === 'favorites') {
+    if (projectPanelState.editingFavoriteId) stopManageFavorite();
     else showToast('Använd Hantera bredvid ett team.');
   } else {
-    manageProjectsMode = !manageProjectsMode;
+    projectPanelState.manageMode = !projectPanelState.manageMode;
   }
   updateProjectModeUI();
   renderProjectCheckboxes(window._allProjects || []);
 }
 
 function toggleProjectHidden(name) {
-  if (hiddenProjects.has(name)) hiddenProjects.delete(name);
-  else hiddenProjects.add(name);
+  if (projectPanelState.hiddenProjectNames.has(name)) projectPanelState.hiddenProjectNames.delete(name);
+  else projectPanelState.hiddenProjectNames.add(name);
   saveHiddenProjects();
   renderProjectCheckboxes(window._allProjects || []);
 }
@@ -3867,8 +3785,8 @@ function toggleProjectHidden(name) {
 function toggleProjectGroup(projectName) {
   const key = String(projectName || '').trim();
   if (!key) return;
-  if (expandedProjectGroups.has(key)) expandedProjectGroups.delete(key);
-  else expandedProjectGroups.add(key);
+  if (projectPanelState.expandedGroups.has(key)) projectPanelState.expandedGroups.delete(key);
+  else projectPanelState.expandedGroups.add(key);
   renderProjectCheckboxes(window._allProjects || []);
 }
 
@@ -3883,25 +3801,25 @@ function renderProjectCheckboxes(projects) {
   const data = DevOpsProjectFavoritesData;
   const projectTeams = data.projectTeamsOrFallback(window._projectTeams, projects);
 
-  if (projectPanelMode !== 'favorites') {
+  if (projectPanelState.mode !== 'favorites') {
     container.innerHTML = view.renderProjectList({
-      visible: data.visibleProjectTeams(projectTeams, hiddenProjects, manageProjectsMode),
-      manageMode: manageProjectsMode,
-      hiddenProjects,
+      visible: data.visibleProjectTeams(projectTeams, projectPanelState.hiddenProjectNames, projectPanelState.manageMode),
+      manageMode: projectPanelState.manageMode,
+      hiddenProjectNames: projectPanelState.hiddenProjectNames,
       selectedProjects,
-      expandedGroups: expandedProjectGroups,
+      expandedGroups: projectPanelState.expandedGroups,
     });
     return;
   }
 
-  if (!projectFavorites.length || !favoriteManageId) {
-    container.innerHTML = view.renderFavoriteList({ favorites: projectFavorites, activeFavoriteId, favoriteSettingsId }, escHtml);
+  if (!projectPanelState.favorites.length || !projectPanelState.editingFavoriteId) {
+    container.innerHTML = view.renderFavoriteList({ favorites: projectPanelState.favorites, selectedFavoriteId: projectPanelState.selectedFavoriteId, settingsFavoriteId: projectPanelState.settingsFavoriteId }, escHtml);
     return;
   }
 
-  const fav = getFavoriteById(favoriteManageId);
+  const fav = getFavoriteById(projectPanelState.editingFavoriteId);
   if (!fav) {
-    favoriteManageId = '';
+    projectPanelState.editingFavoriteId = '';
     renderProjectCheckboxes(projects);
     return;
   }
@@ -3909,14 +3827,14 @@ function renderProjectCheckboxes(projects) {
   container.innerHTML = view.renderFavoriteEditor({
     favorite: fav,
     favoriteKeys: new Set(uniqueStringList(fav.keys || [])),
-    visible: data.visibleProjectTeams(projectTeams, hiddenProjects, false),
+    visible: data.visibleProjectTeams(projectTeams, projectPanelState.hiddenProjectNames, false),
     hasProjects: projectTeams.length > 0,
-    expandedGroups: expandedProjectGroups,
+    expandedGroups: projectPanelState.expandedGroups,
   }, escHtml);
 }
 
 function toggleProject(name) {
-  if (projectPanelMode === 'favorites' && favoriteManageId) {
+  if (projectPanelState.mode === 'favorites' && projectPanelState.editingFavoriteId) {
     toggleFavoriteEntry(name);
     return;
   }
@@ -3934,10 +3852,10 @@ function toggleProject(name) {
 }
 
 function selectAllProjects(checked) {
-  if (projectPanelMode === 'favorites' && favoriteManageId) return;
+  if (projectPanelState.mode === 'favorites' && projectPanelState.editingFavoriteId) return;
 
-  if (projectPanelMode === 'all') {
-    const visible = DevOpsProjectFavoritesData.visibleProjectTeams(currentProjectTeams(), hiddenProjects, manageProjectsMode);
+  if (projectPanelState.mode === 'all') {
+    const visible = DevOpsProjectFavoritesData.visibleProjectTeams(currentProjectTeams(), projectPanelState.hiddenProjectNames, projectPanelState.manageMode);
     DevOpsProjectFavoritesData.selectAllKeys(visible).forEach(key => {
       if (checked) selectedProjects.add(key);
       else selectedProjects.delete(key);
@@ -3961,46 +3879,11 @@ function selectAllProjects(checked) {
 }
 
 async function fetchProjectTeams(proj) {
-  const teams = [];
-  let continuationToken = '';
-
-  do {
-    const url = `https://dev.azure.com/${ORG}/_apis/projects/${encodeURIComponent(proj)}/teams?api-version=7.1&$top=100${continuationToken ? `&continuationToken=${encodeURIComponent(continuationToken)}` : ''}`;
-    const res = await apiGet(url);
-    if (!res.ok) throw new Error(`Teams (${proj}) ${res.status}: ${res.statusText}`);
-    const data = await res.json();
-    teams.push(...(data.value || []));
-    continuationToken = res.headers.get('x-ms-continuationtoken') || '';
-  } while (continuationToken);
-
-  return teams;
+  return DevOpsProjectDirectoryApi.fetchProjectTeams(proj, { organization: ORG, apiGet });
 }
 
 async function fetchProjectNames() {
-  const projects = [];
-  let continuationToken = '';
-
-  do {
-    const url = `https://dev.azure.com/${ORG}/_apis/projects?api-version=7.1&$top=200${continuationToken ? `&continuationToken=${encodeURIComponent(continuationToken)}` : ''}`;
-    const res = await apiGet(url);
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      const hint = body ? ` ${body.slice(0, 120).replace(/\s+/g, ' ').trim()}` : '';
-      throw new Error(`HTTP ${res.status}: ${res.statusText}.${hint}`);
-    }
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    if (!ct.includes('application/json')) {
-      const body = await res.text().catch(() => '');
-      const sample = body ? body.slice(0, 120).replace(/\s+/g, ' ').trim() : '';
-      throw new Error(`Oväntat API-svar (inte JSON). Kontrollera PAT/behörighet.${sample ? ` Svar: ${sample}` : ''}`);
-    }
-
-    const data = await res.json();
-    projects.push(...(data.value || []).map(p => p.name).filter(Boolean));
-    continuationToken = res.headers.get('x-ms-continuationtoken') || '';
-  } while (continuationToken);
-
-  return [...new Set(projects)].sort((a, b) => a.localeCompare(b));
+  return DevOpsProjectDirectoryApi.fetchProjectNames({ organization: ORG, apiGet });
 }
 
 async function loadProjects(options = {}) {
@@ -4037,24 +3920,7 @@ async function loadProjects(options = {}) {
     const projectNames = await fetchProjectNames();
 
     // Project mode needs team metadata immediately; favorites loading stays optional below.
-    const teamResults = await Promise.all(projectNames.map(async proj => {
-      try {
-        const rawTeams = await fetchProjectTeams(proj);
-        const teamIdByName = {};
-        rawTeams.forEach(t => {
-          if (t?.name && t?.id) teamIdByName[t.name] = t.id;
-        });
-        const teams = [...new Set(rawTeams.map(t => t.name).filter(Boolean))]
-          .filter(name => {
-            const trimmed = String(name || '').trim();
-            if (!trimmed) return false;
-            if (trimmed === proj) return false;
-            return true;
-          })
-          .sort((a,b) => a.localeCompare(b));
-        return { proj, teams, teamIdByName };
-      } catch(e) { return { proj, teams: [], teamIdByName: {} }; }
-    }));
+    const teamResults = await DevOpsProjectFavoritesData.loadProjectTeamResults(projectNames, fetchProjectTeams);
 
     // Build structured list: [{proj, teams:[]}]
     window._projectTeams = teamResults;
@@ -4065,7 +3931,7 @@ async function loadProjects(options = {}) {
       await loadProjectFavoritesFromDevOps(projectNames);
     }
 
-    if (projectPanelMode === 'favorites') {
+    if (projectPanelState.mode === 'favorites') {
       applyActiveFavoriteSelection();
     } else {
       selectedProjects = new Set();
@@ -4104,12 +3970,12 @@ async function fetchItems(options = {}) {
     backlogState.groupMode = 'projekt';
     document.body.classList.remove('ao-mode');
     renderBacklogControlBar();
-    if (!dashboardMode && !roadmapViewMode && !tshirtCalcMode && !kalkylMode) {
+    if (!dashboardViewState.isActive() && !roadmapViewState.active && !settingsViewState.isActive() && !kalkylViewState.isActive()) {
       document.body.classList.remove('audit-mode', 'dashboard-mode');
       document.getElementById('searchBox').placeholder = 'Sök titel, ID...';
       document.getElementById('searchBox').style.display = '';
     }
-    auditMode = false;
+    auditViewState.setActive(false);
     auditViewState.setData([]);
   }
 
@@ -4117,7 +3983,7 @@ async function fetchItems(options = {}) {
   btn.disabled = true;
   btn.innerHTML = '<div class="spinner" style="width:16px;height:16px;border-width:2px"></div> Hämtar...';
 
-  if (!preserveUiState && !dashboardMode && !roadmapViewMode && !kalkylMode) showLoading();
+  if (!preserveUiState && !dashboardViewState.isActive() && !roadmapViewState.active && !kalkylViewState.isActive()) showLoading();
 
   try {
     const { items, fetchWarnings } = await DevOpsItemsApiFetch.fetchProjectItems({
@@ -4179,7 +4045,7 @@ async function fetchItems(options = {}) {
 
     window._allTags = DevOpsItemsPostprocess.collectTags(allItems);
 
-    if (!preserveUiState && !dashboardMode && !roadmapViewMode && !kalkylMode && !auditMode) renderTable();
+    if (!preserveUiState && !dashboardViewState.isActive() && !roadmapViewState.active && !kalkylViewState.isActive() && !auditViewState.isActive()) renderTable();
     setTabBtnsEnabled(true);
 
     // Auto-detect the Priority level field name
@@ -4274,7 +4140,7 @@ function buildSortedRowsByMaconomy(filtered) {
 
 function renderTable() {
   // Bail out if another view is active
-  if (dashboardMode || roadmapViewMode || tshirtCalcMode || kalkylMode || auditMode || activeTab === 'timeline') return;
+  if (dashboardViewState.isActive() || roadmapViewState.active || settingsViewState.isActive() || kalkylViewState.isActive() || auditViewState.isActive() || activeTab === 'timeline') return;
 
   // Legacy backlog toolbar is intentionally hidden (we use the combined backlog grouping row).
   const toolbar = document.getElementById('backlogToolbar');
@@ -4481,9 +4347,9 @@ function getAuditFilteredDataFromSearch() {
 
 function setAuditViewMode(mode) {
   const nextMode = mode === 'user' ? 'user' : 'project';
-  if (auditViewState.getViewMode() === nextMode && auditMode) return;
+  if (auditViewState.getViewMode() === nextMode && auditViewState.isActive()) return;
   auditViewState.setViewMode(nextMode);
-  if (auditMode) renderAuditSearch();
+  if (auditViewState.isActive()) renderAuditSearch();
 }
 
 function downloadAuditCSV() {
@@ -4919,33 +4785,34 @@ async function sprintSaveMoveAndRank(itemId, targetPath, beforeItemId = null) {
   const item = allItems.find(i => i.id === itemId);
   if (!item || !sprintGoalType(item)) return;
 
-  const project = workItemProject(item, '');
-  const currentPath = (item.fields['System.IterationPath'] || '').trim();
-  const target = DevOpsSprintMovePlan.moveTarget(targetPath, project, {
+  const planHelpers = {
     columnMeta: sprintColumnMetaForPath,
     isBacklogPathKey: sprintIsBacklogPathKey,
     pathIdentity: sprintPathIdentity,
-  });
-  const { rawPath: rawTargetPath, targetProject, normalizedPath: normalizedTargetPath, identity: targetIdentity, crossProject } = target;
-  const currentIdentity = currentPath ? sprintPathIdentity(currentPath) : '';
-  const rankAtDrop = () => DevOpsSprintMovePlan.rankAtPosition(DevOpsSprintMovePlan.goalsInTarget(allItems.filter(sprintGoalType), itemId, target, {
     isIterationLikePath: sprintIsIterationLikePath,
-    pathIdentity: sprintPathIdentity,
     getProject: workItemProject,
-  }), beforeItemId);
-
-  let { newRank, needsRebalance } = rankAtDrop();
+  };
+  const planMove = () => DevOpsSprintMovePlan.planMove(item, targetPath, beforeItemId, allItems.filter(sprintGoalType), planHelpers);
+  let movePlan = planMove();
   // If rank space is too tight, rebalance once and recompute.
-  if (needsRebalance) {
-    await sprintRebalanceIterationRanks(normalizedTargetPath);
-    ({ newRank } = rankAtDrop());
+  if (movePlan.needsRebalance) {
+    await sprintRebalanceIterationRanks(movePlan.target.normalizedPath);
+    movePlan = planMove();
   }
-
-  const isSameIteration = currentIdentity === targetIdentity;
-  const isSameRank = sprintRankValue(item) === newRank;
+  const {
+    project,
+    currentPath,
+    currentIdentity,
+    target,
+    newRank,
+    isSameIteration,
+    isSameRank,
+    shouldSkip,
+  } = movePlan;
+  const { rawPath: rawTargetPath, targetProject, normalizedPath: normalizedTargetPath, identity: targetIdentity, crossProject } = target;
   
   // Don't do anything if not actually changing
-  if (isSameIteration && isSameRank) return;
+  if (shouldSkip) return;
 
   const rankOp = DevOpsSprintMovePlan.rankOp(newRank);
 
@@ -5512,11 +5379,7 @@ async function sprintDropBeforeCard(event, beforeItemId) {
   event.preventDefault();
   event.stopPropagation();
   
-  // Get the target card's iteration path
   const targetCard = allItems.find(i => i.id === beforeItemId);
-  if (!targetCard || !sprintGoalType(targetCard)) return;
-  
-  const targetPath = (targetCard.fields['System.IterationPath'] || '').trim() || '__unscheduled__';
   
   // Try to get itemId from dataTransfer, fallback to global
   let itemId = null;
@@ -5528,15 +5391,16 @@ async function sprintDropBeforeCard(event, beforeItemId) {
   }
   if (!itemId && sprintState.dragItemId) itemId = sprintState.dragItemId;
   
-  if (!itemId || itemId === beforeItemId) return;
+  const dropPlan = DevOpsSprintMovePlan.planDropBeforeCard(targetCard, beforeItemId, itemId, sprintGoalType);
+  if (!dropPlan) return;
 
   sprintDebug('drop-before-card', {
-    itemId,
-    beforeItemId,
-    targetPath,
+    itemId: dropPlan.itemId,
+    beforeItemId: dropPlan.beforeItemId,
+    targetPath: dropPlan.targetPath,
   });
   
-  await sprintSaveMoveAndRank(itemId, targetPath, beforeItemId);
+  await sprintSaveMoveAndRank(dropPlan.itemId, dropPlan.targetPath, dropPlan.beforeItemId);
 }
 
   async function sprintDeleteGoal(event, itemId) {
@@ -6780,7 +6644,7 @@ function loadTheme() {
 function setTheme(theme) {
   applyTheme(theme);
   localStorage.setItem(LS_THEME, theme);
-  if (tshirtCalcMode) renderTshirtCalc();
+  if (settingsViewState.isActive()) renderTshirtCalc();
 }
 
 const LS_QA_PADDING = DevOpsTshirtSettingsData.STORAGE_KEYS.qaPadding;
@@ -6858,7 +6722,6 @@ const RM_COLS_ALL = [
   { key: 'Next',      cls: 'rm-col-next' },
   { key: 'Later',     cls: 'rm-col-later' },
 ];
-let rmEditMode = false;  // Kept for Roadmap dragging — uses globalEditMode for edit state
 const AFFARSOM_FIELD_RM = 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14';
 
 async function showRoadmapView() { showTab('roadmap'); }
@@ -6980,21 +6843,14 @@ function renderRoadmapView() {
 const prioState = DevOpsPrioriteringState.create();
 
 // ── Estimering ──────────────────────────────────────────────
-let estGroupMode = 'projekt';
 // estEditMode removed - now uses globalEditMode
-let estTargetappsFilter = '';
-let estSizingGuideOpen = '';
-let infoGroupMode = 'projekt';
-let infoSelectedParentId = null;
-let infoParentInfoMap = new Map();
-let infoParentInfoTypeMap = new Map();
-let infoFrameResetForParentId = null;
-let infoIsApplyingTemplate = false;
+const estimationState = DevOpsEstimationState.create();
+const infoState = DevOpsInfoState.create();
 const LS_STATUS_BURNDOWN_MODE = 'devops_status_burndown_mode_v1';
 const statusState = DevOpsStatusState.create({ getItem: key => localStorage.getItem(key) }, LS_STATUS_BURNDOWN_MODE);
 
 function toggleEstSizingGuide(kind) {
-  estSizingGuideOpen = estSizingGuideOpen === kind ? '' : kind;
+  estimationState.sizingGuideOpen = estimationState.sizingGuideOpen === kind ? '' : kind;
   if (activeTab === 'estimering') renderEstimering();
 }
 
@@ -7010,9 +6866,9 @@ function renderEstimering() {
   const estimationData = DevOpsEstimationData.buildModel(allItems, {
     showCompletedEpics,
     excludedStates: EXCLUDED_STATES,
-    targetappsFilter: estTargetappsFilter,
+    targetappsFilter: estimationState.targetappsFilter,
     roadmapSelected: selectedProjects.has('Roadmap'),
-    groupMode: estGroupMode,
+    groupMode: estimationState.groupMode,
     nowTs: Date.now(),
   }, {
     getEpicItems,
@@ -7030,8 +6886,8 @@ function renderEstimering() {
   const allExpanded = estimationData.allExpanded;
 
   const groupingToolbar = standardHierarchyGroupingToolbarHtml({
-    groupMode: estGroupMode,
-    modeVarName: 'estGroupMode',
+    groupMode: estimationState.groupMode,
+    modeVarName: 'estimationState.groupMode',
     renderFnName: 'renderEstimering',
     className: 'prio-toolbar'
   });
@@ -7039,7 +6895,7 @@ function renderEstimering() {
   const listActions = standardHierarchyListActionsHtml({ allExpanded });
   const estListMainHeader = standardHierarchyListMainHeaderHtml({ listActions, label: 'Epic' });
 
-  const filterRow = DevOpsEstimationView.renderTargetAppsFilter(estimationData.targetAppsOptions, selectedProjects.has('Roadmap'), estTargetappsFilter);
+  const filterRow = DevOpsEstimationView.renderTargetAppsFilter(estimationData.targetAppsOptions, selectedProjects.has('Roadmap'), estimationState.targetappsFilter);
 
   // Legend tables from settings
   const tshirtData  = loadTshirtData();
@@ -7077,7 +6933,7 @@ function renderEstimering() {
   const scrollEl = wrap.querySelector('[style*="overflow-y:auto"]');
   const savedScroll = scrollEl ? scrollEl.scrollTop : 0;
 
-  const sizingGuidePanel = DevOpsEstimationView.renderSizingGuidePanel(estSizingGuideOpen, effortLegend, tshirtLegend);
+  const sizingGuidePanel = DevOpsEstimationView.renderSizingGuidePanel(estimationState.sizingGuideOpen, effortLegend, tshirtLegend);
 
   wrap.innerHTML = DevOpsEstimationView.renderShell({
     groupingToolbar,
@@ -7275,27 +7131,7 @@ function wsjfBarDrag(e, itemId, field, maxVal) {
 // Timeline view
 // ──────────────────────────────────────────
 
-let activityTabFromDate = '';
-let activityTabToDate = '';
-let activityGroupMode = 'projekt';
-let activityView = 'tickets';
-let activityTicketMode = 'heatmap';
-const activityExportExcludedIds = new Set();
-let activityGitMetric = 'commits';
-let activityHideInactive = false;
-let activityRenderSeq = 0;
-const activityRevisionInFlight = new Map();
-const activityCommitsCache = new Map();
-let commitsTabFromDate = '';
-let commitsTabToDate = '';
-let commitsTabView = 'commits';
-let commitsTabStatsMetric = 'commits';
-let commitsTabStatsHideInactive = false;
-let commitsTabRenderSeq = 0;
-let commitsTabCurrentRows = [];
-let commitsTabCurrentErrors = [];
-let commitsTabCurrentView = 'commits';
-const commitsTabCache = new Map();
+const activityState = DevOpsActivityState.createTabState();
 const ACTIVITY_EPIC_HEAT_COLOR = '#e81838';
 const ACTIVITY_FEATURE_HEAT_COLOR = '#0060b8';
 const TIMELINE_MONTH_COL_MIN = 36;
@@ -7426,60 +7262,81 @@ function activityFormatYmd(date) {
 }
 
 function activitySelectedDateRange() {
-  return DevOpsActivityDateRange.selectedDateRange(activityTabFromDate, activityTabToDate);
+  return DevOpsActivityDateRange.selectedDateRange(activityState.fromDate, activityState.toDate);
 }
 
 function activitySetDate(field, value) {
-  if (field === 'from') activityTabFromDate = String(value || '').trim();
-  else activityTabToDate = String(value || '').trim();
+  if (field === 'from') activityState.fromDate = String(value || '').trim();
+  else activityState.toDate = String(value || '').trim();
   renderActivityTab();
 }
 
 function activitySetView(view) {
-  activityView = view === 'commits' ? 'commits' : 'tickets';
-  if (view === 'heatmap' || view === 'sparkline') activityTicketMode = view;
+  activityState.view = view === 'commits' ? 'commits' : 'tickets';
+  if (view === 'heatmap' || view === 'sparkline') activityState.ticketMode = view;
   renderActivityTab();
 }
 
 function activitySetGitMetric(metric) {
-  activityGitMetric = metric === 'prs' ? 'prs' : 'commits';
+  activityState.gitMetric = metric === 'prs' ? 'prs' : 'commits';
   renderActivityTab();
 }
 
 function activitySetTicketMode(mode) {
-  activityTicketMode = mode === 'sparkline' ? 'sparkline' : 'heatmap';
+  activityState.ticketMode = mode === 'sparkline' ? 'sparkline' : 'heatmap';
+  renderActivityTab();
+}
+
+function activitySetHideInactive(checked) {
+  activityState.hideInactive = !!checked;
+  renderActivityTab();
+}
+
+function activityToggleExportExcluded(itemId, checked) {
+  if (checked) activityState.exportExcludedIds.add(Number(itemId));
+  else activityState.exportExcludedIds.delete(Number(itemId));
+}
+
+function activityRefreshGitData() {
+  activityState.commits.cache.clear();
+  activityState.gitCache.clear();
   renderActivityTab();
 }
 
 function activityApplyDatePreset(days) {
   const preset = DevOpsActivityDateRange.datePreset(days);
   if (!preset) return;
-  activityTabFromDate = preset.from;
-  activityTabToDate = preset.to;
+  activityState.fromDate = preset.from;
+  activityState.toDate = preset.to;
   renderActivityTab();
 }
 
 function commitsTabSetDate(field, value) {
-  if (field === 'from') commitsTabFromDate = String(value || '').trim();
-  else commitsTabToDate = String(value || '').trim();
-  commitsTabCache.clear();
-  activityCommitsCache.clear();
+  if (field === 'from') activityState.commits.fromDate = String(value || '').trim();
+  else activityState.commits.toDate = String(value || '').trim();
+  activityState.commits.cache.clear();
+  activityState.gitCache.clear();
   renderCommitsTab();
 }
 
 function commitsTabSetView(view) {
-  commitsTabView = ['prs', 'stats', 'linking'].includes(view) ? view : 'commits';
+  activityState.commits.view = ['prs', 'stats', 'linking'].includes(view) ? view : 'commits';
   renderCommitsTab();
 }
 
 function commitsTabSetStatsMetric(metric) {
-  commitsTabStatsMetric = metric === 'prs' ? 'prs' : 'commits';
+  activityState.commits.statsMetric = metric === 'prs' ? 'prs' : 'commits';
+  renderCommitsTab();
+}
+
+function commitsTabSetStatsHideInactive(checked) {
+  activityState.commits.statsHideInactive = !!checked;
   renderCommitsTab();
 }
 
 function commitsTabRefresh() {
-  commitsTabCache.clear();
-  activityCommitsCache.clear();
+  activityState.commits.cache.clear();
+  activityState.gitCache.clear();
   renderCommitsTab();
 }
 
@@ -7504,15 +7361,15 @@ function commitsTabRenderLinking(analysis) {
 }
 
 function commitsTabExportCsv() {
-  if (!commitsTabCurrentRows.length || commitsTabCurrentErrors.length || !['commits', 'prs', 'linking'].includes(commitsTabCurrentView)) return;
-  const csv = DevOpsGitExport.buildCsv(commitsTabCurrentRows, commitsTabCurrentView, {
+  if (!activityState.commits.currentRows.length || activityState.commits.currentErrors.length || !['commits', 'prs', 'linking'].includes(activityState.commits.currentView)) return;
+  const csv = DevOpsGitExport.buildCsv(activityState.commits.currentRows, activityState.commits.currentView, {
     organization: ORG,
     getTicketInfo: commitsTabTicketInfo,
   });
   const objectUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
   const link = document.createElement('a');
   link.href = objectUrl;
-  link.download = `git_${commitsTabCurrentView}_${commitsTabFromDate || 'fran'}_${commitsTabToDate || 'till'}.csv`;
+  link.download = `git_${activityState.commits.currentView}_${activityState.commits.fromDate || 'fran'}_${activityState.commits.toDate || 'till'}.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
 }
@@ -7528,21 +7385,21 @@ async function commitsTabReadRepositoryJson(url, project, context) {
 async function commitsTabFetchCommits(projects, from, to) {
   const projectNames = [...new Set((projects || []).map(project => String(project || '').trim()).filter(Boolean))].sort();
   const cacheKey = `${projectNames.join('|')}::${from.toISOString()}::${to.toISOString()}`;
-  if (commitsTabCache.has(cacheKey)) return commitsTabCache.get(cacheKey);
+  if (activityState.commits.cache.has(cacheKey)) return activityState.commits.cache.get(cacheKey);
   const request = DevOpsGitDataFetch.fetchCommits(projectNames, from, to, {
     organization: ORG,
     readJson: commitsTabReadJson,
     readRepositoryJson: commitsTabReadRepositoryJson,
   });
 
-  commitsTabCache.set(cacheKey, request);
+  activityState.commits.cache.set(cacheKey, request);
   try {
     const result = await request;
-    if (result.errors.length) commitsTabCache.delete(cacheKey);
-    else commitsTabCache.set(cacheKey, Promise.resolve(result));
+    if (result.errors.length) activityState.commits.cache.delete(cacheKey);
+    else activityState.commits.cache.set(cacheKey, Promise.resolve(result));
     return result;
   } catch (error) {
-    commitsTabCache.delete(cacheKey);
+    activityState.commits.cache.delete(cacheKey);
     throw error;
   }
 }
@@ -7555,21 +7412,21 @@ async function commitsTabFetchFilteredCommits(projects, from, to) {
 async function commitsTabFetchPullRequests(projects, from, to) {
   const projectNames = [...new Set((projects || []).map(project => String(project || '').trim()).filter(Boolean))].sort();
   const cacheKey = `prs::${projectNames.join('|')}::${from.toISOString()}::${to.toISOString()}`;
-  if (commitsTabCache.has(cacheKey)) return commitsTabCache.get(cacheKey);
+  if (activityState.commits.cache.has(cacheKey)) return activityState.commits.cache.get(cacheKey);
   const request = DevOpsGitDataFetch.fetchPullRequests(projectNames, from, to, {
     organization: ORG,
     readJson: commitsTabReadJson,
     readRepositoryJson: commitsTabReadRepositoryJson,
   });
 
-  commitsTabCache.set(cacheKey, request);
+  activityState.commits.cache.set(cacheKey, request);
   try {
     const result = await request;
-    if (result.errors.length) commitsTabCache.delete(cacheKey);
-    else commitsTabCache.set(cacheKey, Promise.resolve(result));
+    if (result.errors.length) activityState.commits.cache.delete(cacheKey);
+    else activityState.commits.cache.set(cacheKey, Promise.resolve(result));
     return result;
   } catch (error) {
-    commitsTabCache.delete(cacheKey);
+    activityState.commits.cache.delete(cacheKey);
     throw error;
   }
 }
@@ -7591,114 +7448,33 @@ function commitsTabRenderStatsOverview(entries, pullRequests, from, to) {
   return DevOpsGitStatsOverviewView.render(model, escHtml);
 }
 
-function commitsTabRenderStatsTable(commits, pullRequests, from, to, repositories = [], metric = commitsTabStatsMetric) {
-  const model = DevOpsGitStatsTable.buildTableData(commits, pullRequests, from, to, repositories, metric, commitsTabStatsHideInactive, activityBuildWeeks);
-  return DevOpsGitStatsTableView.render(model, { metric, hideInactive: commitsTabStatsHideInactive, escHtml });
+function commitsTabRenderStatsTable(commits, pullRequests, from, to, repositories = [], metric = activityState.commits.statsMetric) {
+  const model = DevOpsGitStatsTable.buildTableData(commits, pullRequests, from, to, repositories, metric, activityState.commits.statsHideInactive, activityBuildWeeks);
+  return DevOpsGitStatsTableView.render(model, { metric, hideInactive: activityState.commits.statsHideInactive, escHtml });
 }
 
 async function renderCommitsTab() {
-  const wrap = document.getElementById('tableWrap');
-  if (!wrap) return;
-  const renderSeq = ++commitsTabRenderSeq;
-  commitsTabCurrentRows = [];
-  commitsTabCurrentErrors = [];
-  commitsTabCurrentView = commitsTabView;
-  if (!commitsTabFromDate) {
-    const from = new Date();
-    from.setDate(from.getDate() - 6);
-    commitsTabFromDate = activityFormatYmd(from);
-  }
-  if (!commitsTabToDate) commitsTabToDate = activityFormatYmd(new Date());
-  const from = normalizeDateInputValue(commitsTabFromDate) || new Date(Date.now() - 7 * 86400000);
-  const to = normalizeDateInputValue(commitsTabToDate, true) || new Date();
-  const fromDate = from.getTime() <= to.getTime() ? from : to;
-  const toDate = from.getTime() <= to.getTime() ? to : from;
-  const selectedProjectNames = [...new Set([...selectedProjects].map(key => String(key || '').split('::')[0].trim()).filter(Boolean))];
-  const projects = selectedProjectNames.length
-    ? selectedProjectNames
-    : [...new Set(allItems.map(item => workItemProject(item, '')).filter(Boolean))];
-
-  const toolbar = DevOpsGitToolbar.render({
-    fromDate: commitsTabFromDate,
-    toDate: commitsTabToDate,
-    view: commitsTabView,
-    escHtml,
-  });
-  wrap.innerHTML = `<div style="height:100%;min-height:0;display:flex;flex-direction:column;">
-    ${toolbar}
-    <div id="commitsTabTable" style="flex:1;min-height:0;overflow:auto;padding:12px 16px;"></div>
-  </div>`;
-
-  let result;
-  try {
-    if (commitsTabView === 'stats') {
-      const [commitResult, pullRequestResult] = await Promise.all([
-        commitsTabFetchFilteredCommits(projects, fromDate, toDate),
-        commitsTabFetchPullRequests(projects, fromDate, toDate),
-      ]);
-      const noiseResult = commitResult.filtered;
-      const repositories = [...new Map([...(commitResult.repositories || []), ...(pullRequestResult.repositories || [])]
-        .map(entry => [`${entry.project}::${entry.repository?.id || entry.repository?.name || ''}`, entry])).values()];
-      const statsTable = commitsTabRenderStatsTable(noiseResult.rows, pullRequestResult.rows, fromDate, toDate, repositories);
-      const statsOverview = commitsTabRenderStatsOverview(noiseResult.rows, pullRequestResult.rows, fromDate, toDate);
-      result = {
-        rows: noiseResult.rows,
-        errors: [...commitResult.errors, ...pullRequestResult.errors],
-        repositoryCount: Math.max(commitResult.repositoryCount, pullRequestResult.repositoryCount),
-        filteredCommitCount: noiseResult.rows.length,
-        rawCommitCount: commitResult.rows.length,
-        noiseCount: noiseResult.noiseCount,
-        pullRequestCount: pullRequestResult.rows.length,
-        statsTable,
-        statsOverview,
-      };
-    } else {
-      result = commitsTabView === 'prs'
-        ? await commitsTabFetchPullRequests(projects, fromDate, toDate)
-        : commitsTabView === 'linking'
-        ? await commitsTabFetchCommits(projects, fromDate, toDate)
-        : await commitsTabFetchFilteredCommits(projects, fromDate, toDate);
-    }
-  } catch (error) {
-    result = { rows: [], errors: [String(error?.message || error)], repositoryCount: 0 };
-  }
-  if (renderSeq !== commitsTabRenderSeq || activeTab !== 'commits') return;
-  const linkingAnalysis = commitsTabView === 'linking' ? commitsTabBuildLinkingAnalysis(result.rows) : null;
-  const noiseResult = commitsTabView === 'stats' || commitsTabView === 'linking'
-    ? { rows: result.rows, noiseCount: result.noiseCount || 0, noiseByReason: new Map() }
-    : commitsTabView !== 'prs'
-    ? result.filtered || commitsTabFilterNoise(result.rows)
-    : { rows: result.rows, noiseCount: 0, noiseByReason: new Map() };
-  const visibleRows = noiseResult.rows;
-  commitsTabCurrentRows = linkingAnalysis ? linkingAnalysis.unlinked : commitsTabView === 'stats' ? [] : visibleRows;
-  commitsTabCurrentErrors = result.errors;
-  const statusModel = DevOpsGitToolbar.statusModel({
-    view: commitsTabView,
-    result,
-    linkingAnalysis,
-    visibleRows,
-    noiseResult,
-    currentRows: commitsTabCurrentRows,
-  });
-  const status = document.getElementById('commitsTabStatus');
-  if (status) {
-    status.textContent = statusModel.text;
-    status.title = statusModel.title;
-    status.style.color = statusModel.color;
-  }
-  const exportButton = document.getElementById('commitsTabExportButton');
-  if (exportButton) exportButton.disabled = statusModel.exportDisabled;
-  const table = document.getElementById('commitsTabTable');
-  if (!table) return;
-  table.innerHTML = DevOpsGitToolbar.renderResults({
-    view: commitsTabView,
-    result,
-    linkingAnalysis,
-    visibleRows,
+  return DevOpsCommitsTabView.renderTab(activityState.commits, {
+    document,
+    activeTab,
+    selectedProjects,
+    allItems,
   }, {
+    formatYmd: activityFormatYmd,
+    normalizeDateInputValue,
+    workItemProject,
+    gitToolbar: DevOpsGitToolbar,
+    fetchFilteredCommits: commitsTabFetchFilteredCommits,
+    fetchPullRequests: commitsTabFetchPullRequests,
+    fetchCommits: commitsTabFetchCommits,
+    renderStatsTable: commitsTabRenderStatsTable,
+    renderStatsOverview: commitsTabRenderStatsOverview,
+    buildLinkingAnalysis: commitsTabBuildLinkingAnalysis,
+    filterNoise: commitsTabFilterNoise,
     renderLinking: commitsTabRenderLinking,
     renderPullRequestTable: commitsTabRenderPrTable,
     renderCommitTable: commitsTabRenderCommitTable,
+    escHtml,
   });
 }
 
@@ -7745,41 +7521,39 @@ async function activityFetchEpicTicketRevisions(epics) {
   return revisionResults.filter(Boolean);
 }
 
-let portfolioActiveEpicsFromDate = '';
-let portfolioActiveEpicsToDate = '';
-let portfolioActiveEpicsRenderSeq = 0;
+const portfolioActiveEpicsState = DevOpsPortfolioActiveEpicsView.createState();
 
 function portfolioActiveEpicsSetDate(field, value) {
-  if (field === 'from') portfolioActiveEpicsFromDate = String(value || '').trim();
-  else portfolioActiveEpicsToDate = String(value || '').trim();
+  if (field === 'from') portfolioActiveEpicsState.fromDate = String(value || '').trim();
+  else portfolioActiveEpicsState.toDate = String(value || '').trim();
   renderPortfolioActiveEpics();
 }
 
 async function renderPortfolioActiveEpics() {
   const wrap = document.getElementById('tableWrap');
   if (!wrap) return;
-  const renderSeq = ++portfolioActiveEpicsRenderSeq;
-  if (!portfolioActiveEpicsToDate) portfolioActiveEpicsToDate = activityFormatYmd(new Date());
-  if (!portfolioActiveEpicsFromDate) {
+  const renderSeq = ++portfolioActiveEpicsState.renderSeq;
+  if (!portfolioActiveEpicsState.toDate) portfolioActiveEpicsState.toDate = activityFormatYmd(new Date());
+  if (!portfolioActiveEpicsState.fromDate) {
     const start = new Date();
     start.setDate(start.getDate() - 29);
-    portfolioActiveEpicsFromDate = activityFormatYmd(start);
+    portfolioActiveEpicsState.fromDate = activityFormatYmd(start);
   }
-  const first = normalizeDateInputValue(portfolioActiveEpicsFromDate) || normalizeDateInputValue(portfolioActiveEpicsToDate) || new Date();
-  const last = normalizeDateInputValue(portfolioActiveEpicsToDate, true) || new Date();
+  const first = normalizeDateInputValue(portfolioActiveEpicsState.fromDate) || normalizeDateInputValue(portfolioActiveEpicsState.toDate) || new Date();
+  const last = normalizeDateInputValue(portfolioActiveEpicsState.toDate, true) || new Date();
   const from = first.getTime() <= last.getTime() ? first : normalizeDateInputValue(activityFormatYmd(last));
   const to = first.getTime() <= last.getTime() ? last : normalizeDateInputValue(activityFormatYmd(first), true);
   wrap.innerHTML = `<div style="height:100%;min-height:0;display:flex;flex-direction:column;">
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--border);">
-      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Från<input type="date" class="col-filter" value="${escHtml(portfolioActiveEpicsFromDate)}" onchange="portfolioActiveEpicsSetDate('from',this.value)"></label>
-      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Till<input type="date" class="col-filter" value="${escHtml(portfolioActiveEpicsToDate)}" onchange="portfolioActiveEpicsSetDate('to',this.value)"></label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Från<input type="date" class="col-filter" value="${escHtml(portfolioActiveEpicsState.fromDate)}" onchange="portfolioActiveEpicsSetDate('from',this.value)"></label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Till<input type="date" class="col-filter" value="${escHtml(portfolioActiveEpicsState.toDate)}" onchange="portfolioActiveEpicsSetDate('to',this.value)"></label>
       <span id="portfolioActiveEpicsStatus" role="status" style="font-size:.76rem;color:var(--muted);">Läser ticketaktivitet…</span>
     </div><div id="portfolioActiveEpicsList" style="flex:1;min-height:0;overflow:auto;"></div>
   </div>`;
   const epics = activityVisibleEpics(allItems, true).filter(epic => !workItemStateLower(epic).includes('archived'));
   try {
     const results = await activityFetchEpicTicketRevisions(epics);
-    if (renderSeq !== portfolioActiveEpicsRenderSeq || activeTab !== 'aktiva-epics') return;
+    if (renderSeq !== portfolioActiveEpicsState.renderSeq || activeTab !== 'aktiva-epics') return;
     const activeEpics = new Map();
     results.forEach(result => {
       const transitions = activityTransitionsInRange(result.revisions, from, to);
@@ -7813,7 +7587,7 @@ async function renderPortfolioActiveEpics() {
     };
     list.innerHTML = `${window.DevOpsPortfolioActiveEpicsView.renderOverview(rows, renderHelpers)}${window.DevOpsPortfolioActiveEpicsView.renderList(rows, renderHelpers)}`;
   } catch (error) {
-    if (renderSeq !== portfolioActiveEpicsRenderSeq || activeTab !== 'aktiva-epics') return;
+    if (renderSeq !== portfolioActiveEpicsState.renderSeq || activeTab !== 'aktiva-epics') return;
     document.getElementById('portfolioActiveEpicsStatus').textContent = 'Kunde inte läsa aktiva epics.';
     document.getElementById('portfolioActiveEpicsList').innerHTML = `<div style="padding:20px;color:var(--danger);" role="alert">${escHtml(String(error?.message || error))}</div>`;
   }
@@ -7826,7 +7600,7 @@ async function activityDownloadActiveCsv() {
   const itemById = new Map(allItems.map(item => [Number(item?.id || 0), item]));
   const revisionResults = await activityFetchEpicTicketRevisions(epics);
   const exportEventsByItemId = activityAggregateEvents(revisionResults);
-  const recentEpicIds = activityHideInactive
+  const recentEpicIds = activityState.hideInactive
     ? new Set(epics.filter(epic => activityHasRecentActivity(exportEventsByItemId.get(Number(epic.id)), Date.now())).map(epic => Number(epic.id)))
     : epicIds;
   const csvEscape = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
@@ -7834,13 +7608,13 @@ async function activityDownloadActiveCsv() {
   const exportItems = new Map();
   revisionResults.filter(Boolean).forEach(result => {
     if (!recentEpicIds.has(Number(result.epic.id))) return;
-    if (activityExportExcludedIds.has(Number(result.item.id))) return;
+    if (activityState.exportExcludedIds.has(Number(result.item.id))) return;
     const transitions = activityTransitionsInRange(result.revisions, from, to);
     if (transitions.length) exportItems.set(Number(result.item.id), { ...result, transitions });
   });
   const activeEpicIds = new Set([...exportItems.values()].map(result => Number(result.epic.id)));
   revisionResults.filter(Boolean).forEach(result => {
-    if (!activeEpicIds.has(Number(result.epic.id)) || activityExportExcludedIds.has(Number(result.item.id))) return;
+    if (!activeEpicIds.has(Number(result.epic.id)) || activityState.exportExcludedIds.has(Number(result.item.id))) return;
     exportItems.set(Number(result.item.id), { ...result, transitions: activityTransitionsInRange(result.revisions, from, to) });
   });
   [...exportItems.values()].forEach(result => {
@@ -7856,7 +7630,7 @@ async function activityDownloadActiveCsv() {
       parentId = Number(workItemParentId(parent) || 0);
     }
   });
-  const rows = [...exportItems.values()].filter(result => !activityExportExcludedIds.has(Number(result.item.id))).map(result => {
+  const rows = [...exportItems.values()].filter(result => !activityState.exportExcludedIds.has(Number(result.item.id))).map(result => {
     const transitions = result.transitions;
     const item = result.item;
     const project = workItemProject(item, '');
@@ -7888,7 +7662,7 @@ async function activityDownloadActiveCsv() {
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = objectUrl;
-  link.download = `aktiva_tickets_${activityTabFromDate || 'fran'}_${activityTabToDate || 'till'}.csv`;
+  link.download = `aktiva_tickets_${activityState.fromDate || 'fran'}_${activityState.toDate || 'till'}.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
   if (!rows.length) showToast('Inga aktiva tickets i valt datumintervall.');
@@ -7899,13 +7673,13 @@ async function activityFetchRevisions(item) {
   const project = workItemProject(item, '');
   const cacheKey = `${project || ''}::${itemId}`;
   if (statusState.revisionCache.has(cacheKey)) return statusState.revisionCache.get(cacheKey);
-  if (activityRevisionInFlight.has(cacheKey)) return activityRevisionInFlight.get(cacheKey);
+  if (activityState.revisionInFlight.has(cacheKey)) return activityState.revisionInFlight.get(cacheKey);
   const request = statusFetchWorkItemRevisions(itemId, project);
-  activityRevisionInFlight.set(cacheKey, request);
+  activityState.revisionInFlight.set(cacheKey, request);
   try {
     return await request;
   } finally {
-    if (activityRevisionInFlight.get(cacheKey) === request) activityRevisionInFlight.delete(cacheKey);
+    if (activityState.revisionInFlight.get(cacheKey) === request) activityState.revisionInFlight.delete(cacheKey);
   }
 }
 
@@ -8049,14 +7823,14 @@ function activityTicketsTableHtml(rows, eventsByItemId, storyCompletionByItemId,
     escHtml,
     hasRecentActivity: activityHasRecentActivity,
     renderHeatmapCells: activityHeatmapCellsHtml,
-    ticketMode: activityTicketMode,
-    excludedIds: activityExportExcludedIds,
+    ticketMode: activityState.ticketMode,
+    excludedIds: activityState.exportExcludedIds,
     epicColor: ACTIVITY_EPIC_HEAT_COLOR,
     featureColor: ACTIVITY_FEATURE_HEAT_COLOR,
   });
 }
 
-async function activityBuildGitHeatmap(from, to, metric = activityGitMetric) {
+async function activityBuildGitHeatmap(from, to, metric = activityState.gitMetric) {
   const isPullRequest = metric === 'prs';
   const selectedProjectNames = [...new Set([...selectedProjects].map(key => String(key || '').split('::')[0].trim()).filter(Boolean))];
   const projects = selectedProjectNames.length ? selectedProjectNames : [...new Set(allItems.map(item => workItemProject(item, '')).filter(Boolean))];
@@ -8082,8 +7856,8 @@ async function activityBuildGitHeatmap(from, to, metric = activityGitMetric) {
 function activityGitHeatmapTableHtml(data) {
   return DevOpsActivityGitTable.render(data, {
     nowTs: Date.now(),
-    hideInactive: activityHideInactive,
-    groupMode: activityGroupMode,
+    hideInactive: activityState.hideInactive,
+    groupMode: activityState.groupMode,
     expandedEpicIds,
     getGitParentId: activityGitParentId,
     getParentId: workItemParentId,
@@ -8101,32 +7875,32 @@ function activityGitHeatmapTableHtml(data) {
 }
 
 async function renderActivityGitHeatmap(wrap, renderSeq) {
-  if (!activityTabFromDate) activityTabFromDate = commitsTabFromDate || activityFormatYmd(new Date(Date.now() - 6 * 86400000));
-  if (!activityTabToDate) activityTabToDate = commitsTabToDate || activityFormatYmd(new Date());
+  if (!activityState.fromDate) activityState.fromDate = activityState.commits.fromDate || activityFormatYmd(new Date(Date.now() - 6 * 86400000));
+  if (!activityState.toDate) activityState.toDate = activityState.commits.toDate || activityFormatYmd(new Date());
   const { from, to } = activitySelectedDateRange();
-  const grouping = standardHierarchyGroupingToolbarHtml({ groupMode: activityGroupMode, modeVarName: 'activityGroupMode', renderFnName: 'renderActivityTab', className: 'tl-toolbar' });
+  const grouping = standardHierarchyGroupingToolbarHtml({ groupMode: activityState.groupMode, modeVarName: 'activityState.groupMode', renderFnName: 'renderActivityTab', className: 'tl-toolbar' });
   wrap.innerHTML = `<div style="height:100%;min-height:0;display:flex;flex-direction:column;">
     ${grouping}
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--border);">
-      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Från<input type="date" class="col-filter" value="${escHtml(activityTabFromDate)}" onchange="activitySetDate('from',this.value)"></label>
-      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Till<input type="date" class="col-filter" value="${escHtml(activityTabToDate)}" onchange="activitySetDate('to',this.value)"></label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Från<input type="date" class="col-filter" value="${escHtml(activityState.fromDate)}" onchange="activitySetDate('from',this.value)"></label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Till<input type="date" class="col-filter" value="${escHtml(activityState.toDate)}" onchange="activitySetDate('to',this.value)"></label>
       <div class="status-right-tabs" role="group" aria-label="Aktivitetsvy" style="flex-wrap:wrap;max-width:100%;">
         <button type="button" class="status-right-tab-btn" id="activityViewTabTickets" aria-pressed="false" onclick="activitySetView('tickets')">Tickets</button>
       </div>
-      <label style="display:flex;align-items:center;gap:5px;font-size:.76rem;"><input type="checkbox" ${activityHideInactive ? 'checked' : ''} onchange="activityHideInactive=this.checked;renderActivityTab()">Dölj inaktiva</label>
+      <label style="display:flex;align-items:center;gap:5px;font-size:.76rem;"><input type="checkbox" ${activityState.hideInactive ? 'checked' : ''} onchange="activityState.hideInactive=this.checked;renderActivityTab()">Dölj inaktiva</label>
       <div style="display:inline-flex;align-items:center;gap:14px;max-width:100%;">
         <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:.72rem;white-space:nowrap;" onclick="activityDownloadActiveCsv()" title="Exportera aktiva tickets i valt datumintervall">Aktiva -&gt; .csv</button>
         <span aria-hidden="true" style="padding:0 6px;color:var(--border);">|</span>
         <div class="status-right-tabs"><button type="button" class="status-right-tab-btn active" id="activityViewTabCommits" aria-pressed="true" onclick="activitySetView('commits')">GIT</button></div>
       </div>
-      <button type="button" class="activity-mode-switch" role="switch" aria-label="Visa PRs" aria-checked="${activityGitMetric === 'prs'}" onclick="activitySetGitMetric(activityGitMetric === 'commits' ? 'prs' : 'commits')"><span>Commits</span><span class="toggle-track" aria-hidden="true"></span><span>PRs</span></button>
-      <button class="btn btn-outline" style="width:auto;padding:5px 8px;" title="Uppdatera Git-data" aria-label="Uppdatera Git-data" onclick="commitsTabCache.clear();renderActivityTab()">↻</button>
+      <button type="button" class="activity-mode-switch" role="switch" aria-label="Visa PRs" aria-checked="${activityState.gitMetric === 'prs'}" onclick="activitySetGitMetric(activityState.gitMetric === 'commits' ? 'prs' : 'commits')"><span>Commits</span><span class="toggle-track" aria-hidden="true"></span><span>PRs</span></button>
+      <button class="btn btn-outline" style="width:auto;padding:5px 8px;" title="Uppdatera Git-data" aria-label="Uppdatera Git-data" onclick="activityState.commits.cache.clear();renderActivityTab()">↻</button>
       <span id="activityCommitsStatus" style="font-size:.72rem;color:var(--muted);overflow-wrap:anywhere;min-width:0;max-width:100%;" role="status">Läser Git-data…</span>
     </div><div id="activityGitHeatmap" style="display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;"></div>
   </div>`;
   try {
     const data = await activityBuildGitHeatmap(from, to);
-    if (renderSeq !== activityRenderSeq || activeTab !== 'aktivitet' || activityView !== 'commits') return;
+    if (renderSeq !== activityState.renderSeq || activeTab !== 'aktivitet' || activityState.view !== 'commits') return;
     const status = document.getElementById('activityCommitsStatus');
     const summary = `${data.entryCount} ${data.metricLabel}${data.metric === 'commits' ? ` efter brusfilter (${data.noiseCount} dolda)` : ''} · ${data.mapped} featurekopplade · ${data.withoutTicket} utan Ticket · ${data.unmapped} utan feature · ${data.features.length} features${data.hidden ? ` · ${data.hidden} dolda av epic-filtret` : ''}`;
     status.textContent = data.errors.length ? `${summary} · ${data.errors.join(' · ')}` : summary;
@@ -8134,130 +7908,47 @@ async function renderActivityGitHeatmap(wrap, renderSeq) {
     status.style.color = data.errors.length ? 'var(--danger)' : 'var(--muted)';
     document.getElementById('activityGitHeatmap').innerHTML = activityGitHeatmapTableHtml(data);
   } catch (error) {
-    if (renderSeq !== activityRenderSeq || activeTab !== 'aktivitet' || activityView !== 'commits') return;
+    if (renderSeq !== activityState.renderSeq || activeTab !== 'aktivitet' || activityState.view !== 'commits') return;
     document.getElementById('activityCommitsStatus').textContent = 'Kunde inte läsa Git-data.';
     document.getElementById('activityGitHeatmap').innerHTML = `<div style="padding:20px;color:var(--danger);" role="alert">${escHtml(String(error?.message || error))}</div>`;
   }
 }
 
 async function renderActivityTab() {
-  const wrap = document.getElementById('tableWrap');
-  if (!wrap) return;
-  const renderSeq = ++activityRenderSeq;
-  if (activityView === 'commits') {
-    await renderActivityGitHeatmap(wrap, renderSeq);
-    return;
-  }
-  if (!activityTabFromDate) {
-    const defaultFrom = new Date();
-    defaultFrom.setDate(defaultFrom.getDate() - 6);
-    activityTabFromDate = activityFormatYmd(defaultFrom);
-  }
-  if (!activityTabToDate) activityTabToDate = activityFormatYmd(new Date());
-  const { from, to } = activitySelectedDateRange();
-  const weeks = activityBuildWeeks(from, to);
-  const epics = activityVisibleEpics();
-  const epicIds = new Set(epics.map(item => Number(item.id)));
-  const itemById = new Map(allItems.map(item => [Number(item?.id || 0), item]));
-  const belongsToEpic = item => DevOpsActivityHierarchy.belongsToEpic(item, epicIds, itemById, workItemParentId);
-  const features = getFeatureItems(allItems).filter(belongsToEpic);
-  const stories = getStoryItems(allItems).filter(belongsToEpic);
-  const rows = standardBuildGroupedHierarchyRows(epics, features, stories, { groupMode: activityGroupMode, includeStories: true });
-  const trackedItems = [...new Map([...epics, ...features, ...allItems.filter(statusEpicFilterTypeAllowed)].map(item => [Number(item.id), item])).values()];
-  const LIST_W = 700;
-  const TITLE_W = 330;
-  const STATE_W = 110;
-  const ROADMAP_W = 105;
-  const SPRINT_W = LIST_W - TITLE_W - STATE_W - ROADMAP_W;
-  const ROW_H = 38;
-  const GROUP_H = 30;
-  const chartWidth = weeks.length * 86 + 160 + 210 + 150 + 150;
-  const nowTs = Date.now();
-  const allExpanded = epics.length > 0 && epics.every(item => expandedEpicIds.has(item.id));
-  const listActions = standardHierarchyListActionsHtml({
-    allExpanded,
-    showCreate: false,
-    showRefresh: true,
-    refreshHandler: 'renderActivityTab()',
-  });
-  const groupingToolbar = standardHierarchyGroupingToolbarHtml({
-    groupMode: activityGroupMode,
-    modeVarName: 'activityGroupMode',
-    renderFnName: 'renderActivityTab',
-    className: 'tl-toolbar',
-    labelClass: 'timeline-toolbar-label',
-    styleExtra: 'flex-wrap:wrap;',
-  });
-  const listHeaderHtml = standardHierarchyListMainHeaderHtml({ listActions, label: 'Ticket', padding: '0 8px', gap: '5px', labelStyle: 'flex:1;min-width:0;' });
-  const listRows = activityListRowsHtml(rows, features, stories);
-  wrap.innerHTML = DevOpsActivityTabView.renderShell({
-    groupingToolbar,
-    fromDate: activityTabFromDate,
-    toDate: activityTabToDate,
-    ticketMode: activityTicketMode,
-    hideInactive: activityHideInactive,
+  return DevOpsActivityTabView.renderTab(activityState, {
+    document,
+    activeTab,
+    allItems,
+    expandedEpicIds,
+    showCompletedEpics,
+  }, {
+    renderGitHeatmap: renderActivityGitHeatmap,
+    formatYmd: activityFormatYmd,
+    selectedDateRange: activitySelectedDateRange,
+    buildWeeks: activityBuildWeeks,
+    getVisibleEpics: (items, includeCompleted) => activityVisibleEpics(items, includeCompleted),
+    getFeatureItems,
+    getStoryItems,
+    hierarchy: DevOpsActivityHierarchy,
+    workItemParentId,
+    statusEpicFilterTypeAllowed,
+    buildGroupedHierarchyRows: standardBuildGroupedHierarchyRows,
+    listActionsHtml: standardHierarchyListActionsHtml,
+    groupingToolbarHtml: standardHierarchyGroupingToolbarHtml,
+    listMainHeaderHtml: standardHierarchyListMainHeaderHtml,
+    listRowsHtml: activityListRowsHtml,
+    fetchRevisions: activityFetchRevisions,
+    debugWarn,
+    workItemProject,
+    aggregateEvents: activityAggregateEvents,
+    hasRecentActivity: activityHasRecentActivity,
+    buildCompletionByItemId: activityBuildCompletionByItemId,
+    buildStoryCompletionByEpicId: activityBuildStoryCompletionByEpicId,
+    ticketsTableHtml: activityTicketsTableHtml,
     featureHeatColor: ACTIVITY_FEATURE_HEAT_COLOR,
     epicHeatColor: ACTIVITY_EPIC_HEAT_COLOR,
-    listWidth: LIST_W,
-    titleWidth: TITLE_W,
-    stateWidth: STATE_W,
-    roadmapWidth: ROADMAP_W,
-    sprintWidth: SPRINT_W,
-    chartWidth,
-    rowHeight: ROW_H,
-    groupHeight: GROUP_H,
-    listActions,
-    listHeaderHtml,
-    listRowsHtml: listRows,
-    rows,
     escHtml,
   });
-
-  let nextIndex = 0;
-  const revisionResults = new Array(trackedItems.length);
-  const workerCount = Math.min(8, trackedItems.length);
-  await Promise.all(Array.from({ length: workerCount }, async () => {
-    while (nextIndex < trackedItems.length) {
-      const index = nextIndex++;
-      const item = trackedItems[index];
-      try {
-        revisionResults[index] = { item, revisions: await activityFetchRevisions(item) };
-      } catch (error) {
-        debugWarn('renderActivityTab.revisions', error, { itemId: item.id, project: workItemProject(item, '') });
-        revisionResults[index] = { item, revisions: [] };
-      }
-    }
-  }));
-  if (renderSeq !== activityRenderSeq || activeTab !== 'aktivitet') return;
-  const results = revisionResults.filter(Boolean);
-  const eventsByItemId = activityAggregateEvents(results);
-  const visibleHierarchy = DevOpsActivityHierarchy.visibleEpicHierarchy({
-    epics,
-    features,
-    stories,
-    itemById,
-    eventsByItemId,
-    hideInactive: activityHideInactive,
-    nowTs,
-    rows,
-    groupMode: activityGroupMode,
-  }, {
-    hasRecentActivity: activityHasRecentActivity,
-    getParentId: workItemParentId,
-    buildGroupedRows: standardBuildGroupedHierarchyRows,
-  });
-  const { visibleEpics, visibleFeatures, visibleRows } = visibleHierarchy;
-  if (activityHideInactive) {
-    const listContainer = document.getElementById('activityListRows');
-    if (listContainer) listContainer.innerHTML = activityListRowsHtml(visibleRows, visibleFeatures, stories);
-  }
-  const completionByItemId = activityBuildCompletionByItemId([...visibleEpics, ...visibleFeatures], weeks, results, allItems, to.getTime());
-  const ticketRows = visibleRows.filter(row => row.item).map(row => row.item);
-  const tickets = activityTicketsTableHtml(visibleRows, eventsByItemId, activityBuildStoryCompletionByEpicId(ticketRows), weeks, nowTs, completionByItemId);
-  const header = document.getElementById('activityTicketsHeader');
-  if (header) header.innerHTML = tickets.header;
-  const chartRows = document.getElementById('activityChartRows');
-  if (chartRows) chartRows.innerHTML = tickets.rows;
 }
 
 function tlCreateBar(itemId) {
@@ -8338,9 +8029,8 @@ function attachTimelineDrag(rangeStart, totalMs, totalW, SF, TF) {
 // Kostnader view
 // ──────────────────────────────────────────
 const LS_KOSTNAD_DB = 'devops_kostnad_db';
-let kostnadSelectedMonth = '__summa__';
-let kostnadMappMode = false;
-let kostnadMappGrouping = 'projekt'; // 'projekt' | 'ao' | 'roadmap'
+const kostnadMappingState = DevOpsKostnadMappingView.createState();
+const kostnadReportState = DevOpsKostnadReport.createState();
 
 function loadKostnadDB() {
   try { return JSON.parse(localStorage.getItem(LS_KOSTNAD_DB)) || null; }
@@ -8394,7 +8084,7 @@ async function importKostnadExcel(file) {
       }
     }
     localStorage.setItem(LS_KOSTNAD_DB, JSON.stringify(db));
-    kostnadSelectedMonth = '__summa__';
+    kostnadReportState.selectedMonth = '__summa__';
     statusEl.style.color = '#6bdb78';
     statusEl.textContent = `✓ ${db.rows.length} rader importerade, ${db.months.length} månader`;
     renderKostnader();
@@ -8408,10 +8098,10 @@ function renderKostnader() {
   const wrap = document.getElementById('tableWrap');
   const db = loadKostnadDB();
 
-  const importSection = DevOpsKostnadImportView.renderImportSection({ db, mappingMode: kostnadMappMode, storageKey: LS_KOSTNAD_DB });
+  const importSection = DevOpsKostnadImportView.renderImportSection({ db, mappingMode: kostnadMappingState.mappingMode, storageKey: LS_KOSTNAD_DB });
 
   // Mappningsläge – visa en annan vy (kräver inte kostnadsfil)
-  if (kostnadMappMode) {
+  if (kostnadMappingState.mappingMode) {
     wrap.innerHTML = `<div class="kost-wrap">${importSection}</div>`;
     renderKostnadMapping();
     return;
@@ -8423,7 +8113,7 @@ function renderKostnader() {
   }
   const reportHtml = window.DevOpsKostnadReport.render({
     db,
-    selectedMonth: kostnadSelectedMonth,
+    selectedMonth: kostnadReportState.selectedMonth,
     epics: getEpicItems(allItems),
     helpers: { getMaconomyName, normalizeRoadmapValue },
   });
@@ -8435,7 +8125,7 @@ function renderKostnader() {
 // ──────────────────────────────────────────
 
 function setKostnadMappGrouping(mode) {
-  kostnadMappGrouping = mode;
+  kostnadMappingState.grouping = mode;
   renderKostnadMapping();
 }
 
@@ -8482,7 +8172,7 @@ function renderKostnadMapping() {
   container.innerHTML = window.DevOpsKostnadMappingView.render({
     epics: getEpicItems(allItems),
     maconomy: loadMaconomyDB(),
-    grouping: kostnadMappGrouping,
+    grouping: kostnadMappingState.grouping,
     helpers: {
       workItemProject,
       getWorkItemUrl,
@@ -8498,10 +8188,10 @@ function renderKostnadMapping() {
 
 // Analys view
 // ──────────────────────────────────────────
-let analysMissingFieldKey = '';
+const analysisViewState = DevOpsAnalysisView.createState();
 
 function analysShowMissingField(fieldKey) {
-  analysMissingFieldKey = analysMissingFieldKey === fieldKey ? '' : fieldKey;
+  DevOpsAnalysisView.toggleMissingField(analysisViewState, fieldKey);
   renderAnalys('quality');
 }
 
@@ -8548,7 +8238,7 @@ function renderAnalys(view = activeTab === 'portfolio-analys' ? 'portfolio' : 'q
     { key:'Microsoft.VSTS.Scheduling.TargetDate', label:'Target' },
     { key:'Custom.Maconomy',   label:'Maconomy' },
   ];
-  const completenessHtml = DevOpsAnalysisView.renderCompleteness(epics, COMPLETE_FIELDS, analysMissingFieldKey, {
+  const completenessHtml = DevOpsAnalysisView.renderCompleteness(epics, COMPLETE_FIELDS, analysisViewState.missingFieldKey, {
     escHtml,
     workItemProject,
   });
@@ -8738,7 +8428,7 @@ function boardMapSpikeToAdoType(type) {
 }
 
 function boardActiveTicketProject() {
-  const ticket = boardTickets.find(t => t.id === activeBoardTicketId);
+  const ticket = boardTickets.find(t => t.id === boardUiState.activeTicketId);
   if (ticket) {
     const fromTicket = boardProjectForTicket(ticket);
     if (fromTicket) return fromTicket;
@@ -9161,7 +8851,7 @@ function boardNativeRenderSprintChips(runtime) {
     <button type="button" class="board-sprint-trigger" onclick="boardToggleSprintPanel()" title="Visa sprintar per projekt">
       Sprintar per projekt (${rows.length})
     </button>
-    <div class="board-sprint-popover ${boardSprintPanelOpen ? 'open' : ''}">
+    <div class="board-sprint-popover ${boardUiState.sprintPanelOpen ? 'open' : ''}">
       <div class="board-sprint-popover-head">
         <span style="font-size:.7rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;">Projekt x Sprintar</span>
         <button type="button" class="board-sprint-popover-close" onclick="boardToggleSprintPanel(false)" title="Stäng">x</button>
@@ -9180,8 +8870,8 @@ function boardNativeRenderSprintChips(runtime) {
 }
 
 function boardToggleSprintPanel(forceOpen) {
-  if (typeof forceOpen === 'boolean') boardSprintPanelOpen = forceOpen;
-  else boardSprintPanelOpen = !boardSprintPanelOpen;
+  if (typeof forceOpen === 'boolean') boardUiState.sprintPanelOpen = forceOpen;
+  else boardUiState.sprintPanelOpen = !boardUiState.sprintPanelOpen;
   if (activeTab === 'board' && boardNativeRuntime) boardNativeRenderSprintChips(boardNativeRuntime);
 }
 
@@ -9828,7 +9518,7 @@ function boardNativeMount() {
       const middlePressed = (e.buttons & 4) === 4;
 
       // Failsafe: if button state is lost, cancel active drags to avoid ghost moves.
-      if (rt.panDrag && !middlePressed && !boardPanMode && !boardSpacebarPressed) {
+      if (rt.panDrag && !middlePressed && !boardUiState.panMode && !boardSpacebarPressed) {
         rt.panDrag = null;
       }
       if (!leftPressed && (rt.drag || rt.markerDrag || rt.timeAxisDrag || rt.nodeTimeDrag || rt.linkDrag || rt.selecting)) {
@@ -10168,7 +9858,7 @@ function boardNativeMount() {
     }
     if (interactiveTarget) return;
 
-    if (boardPanMode || boardSpacebarPressed) {
+    if (boardUiState.panMode || boardSpacebarPressed) {
       runtime.panDrag = {
         startX: e.clientX,
         startY: e.clientY,
@@ -10239,12 +9929,12 @@ function boardToggleAxis(axis, checked) {
 }
 
 function boardTogglePanMode(forceOn) {
-  boardPanMode = typeof forceOn === 'boolean' ? forceOn : !boardPanMode;
+  boardUiState.panMode = typeof forceOn === 'boolean' ? forceOn : !boardUiState.panMode;
   const btn = document.getElementById('boardPanModeBtn');
-  if (btn) btn.classList.toggle('active', boardPanMode);
+  if (btn) btn.classList.toggle('active', boardUiState.panMode);
   const viewport = document.getElementById('boardNativeViewport');
-  if (viewport) viewport.classList.toggle('pan-mode', boardPanMode);
-  showToast(boardPanMode ? 'Pan-läge aktivt. Dra i tom yta för att flytta runt.' : 'Pan-läge avstängt.');
+  if (viewport) viewport.classList.toggle('pan-mode', boardUiState.panMode);
+  showToast(boardUiState.panMode ? 'Pan-läge aktivt. Dra i tom yta för att flytta runt.' : 'Pan-läge avstängt.');
 }
 
 function boardToggleTimeAxis(checked) {
@@ -10470,7 +10160,7 @@ async function boardLoadTickets(options = {}) {
     boardTickets = [];
     boardTicketsLoaded = true;
     boardTicketsScopeKey = '';
-    if (!preserveActiveTicket) activeBoardTicketId = null;
+    if (!preserveActiveTicket) boardUiState.activeTicketId = null;
     boardStatusText = 'Välj minst ett projekt för att ladda Visual board.';
     return;
   }
@@ -10501,7 +10191,7 @@ async function boardLoadTickets(options = {}) {
     boardTickets = [];
     boardTicketsLoaded = true;
     boardTicketsScopeKey = scopeKey;
-    if (!preserveActiveTicket) activeBoardTicketId = null;
+    if (!preserveActiveTicket) boardUiState.activeTicketId = null;
     boardStatusText = 'Inga Visual board hittades.';
     return;
   }
@@ -10535,16 +10225,16 @@ async function boardLoadTickets(options = {}) {
   boardTicketsLoaded = true;
   boardTicketsScopeKey = scopeKey;
 
-  if (!activeBoardTicketId || !boardTickets.some(t => t.id === activeBoardTicketId)) {
+  if (!boardUiState.activeTicketId || !boardTickets.some(t => t.id === boardUiState.activeTicketId)) {
     if (!preserveActiveTicket) {
-      activeBoardTicketId = boardTickets[0]?.id || null;
+      boardUiState.activeTicketId = boardTickets[0]?.id || null;
       if (loadActiveState) boardLoadActiveTicketState();
     }
   }
 }
 
 function boardTicketRowsHtml(options = {}) {
-  return DevOpsBoardData.ticketRowsHtml(boardTickets, { activeId: activeBoardTicketId, ...options }, escHtml);
+  return DevOpsBoardData.ticketRowsHtml(boardTickets, { activeId: boardUiState.activeTicketId, ...options }, escHtml);
 }
 
 async function infoRefreshTickets() {
@@ -10553,128 +10243,13 @@ async function infoRefreshTickets() {
 }
 
 function infoSyncProcessmallarTheme(iframeEl) {
-  try {
-    const frame = iframeEl && iframeEl.contentWindow;
-    const doc = frame && frame.document;
-    if (!doc || !doc.body) return;
-
-    const bodyClasses = document.body.classList;
-    const rootStyle = getComputedStyle(document.documentElement);
-    const accent = rootStyle.getPropertyValue('--accent').trim() || '#e81838';
-    const accent2 = rootStyle.getPropertyValue('--accent2').trim() || '#2e5fa3';
-    const surface = rootStyle.getPropertyValue('--surface').trim() || '#161b22';
-    const surface2 = rootStyle.getPropertyValue('--surface2').trim() || '#1c2230';
-    const bdoRed = '#e81838';
-
-    // Keep process template readable in all app themes: always light workspace,
-    // while accents adapt to current app theme.
-    const isBdo = bodyClasses.contains('bdo-mode');
-    const palette = isBdo
-      ? {
-          blueDark: '#30465f',
-          blueMid: '#5f7387',
-          blueLight: '#d9e3f0',
-          blueXLight: '#f5f8fc',
-          accent: bdoRed,
-          text: '#1a1a1a',
-          muted: '#5f7387',
-          border: '#cfd7e3',
-          bg: '#f4f7fb',
-          white: '#ffffff',
-          inputBg: '#ffffff',
-        }
-      : {
-          blueDark: '#33475f',
-          blueMid: '#6b7a99',
-          blueLight: '#d6e4f5',
-          blueXLight: '#f0f6ff',
-          accent: bdoRed,
-          text: '#1a1a2e',
-          muted: '#6b7a99',
-          border: '#d0daea',
-          bg: '#f7f9fc',
-          white: '#ffffff',
-          inputBg: '#fafbfd',
-        };
-
-    doc.documentElement.style.setProperty('--blue-dark', palette.blueDark);
-    doc.documentElement.style.setProperty('--blue-mid', palette.blueMid);
-    doc.documentElement.style.setProperty('--blue-light', palette.blueLight);
-    doc.documentElement.style.setProperty('--blue-xlight', palette.blueXLight);
-    doc.documentElement.style.setProperty('--accent', palette.accent);
-    doc.documentElement.style.setProperty('--text', palette.text);
-    doc.documentElement.style.setProperty('--text-muted', palette.muted);
-    doc.documentElement.style.setProperty('--border', palette.border);
-    doc.documentElement.style.setProperty('--bg', palette.bg);
-    doc.documentElement.style.setProperty('--white', palette.white);
-    doc.documentElement.style.setProperty('--input-bg', palette.inputBg);
-    doc.documentElement.style.setProperty('--host-surface', surface);
-    doc.documentElement.style.setProperty('--host-surface2', surface2);
-
-    doc.body.style.background = palette.bg;
-    doc.body.style.color = palette.text;
-    doc.documentElement.style.colorScheme = 'light';
-
-    let overrideStyle = doc.getElementById('info-theme-override');
-    if (!overrideStyle) {
-      overrideStyle = doc.createElement('style');
-      overrideStyle.id = 'info-theme-override';
-      doc.head.appendChild(overrideStyle);
-    }
-    overrideStyle.textContent = `
-      /* Keep top header neutral */
-      .topbar {
-        background: var(--white) !important;
-        border-bottom: 1px solid var(--border) !important;
-        box-shadow: none !important;
-      }
-      .brand {
-        color: var(--text) !important;
-        border-right: 1px solid var(--border) !important;
-      }
-      .tab-btn { color: var(--text-muted) !important; }
-      .tab-btn.active { color: var(--text) !important; }
-      .tab-btn:hover:not(.active) { color: var(--text) !important; }
-      .btn-export {
-        background: var(--white) !important;
-        color: var(--text) !important;
-        border: 1px solid var(--border) !important;
-      }
-      .btn-export:hover { opacity: 1 !important; background: var(--input-bg) !important; }
-
-      /* Use app accent red for content headings */
-      .page-title h1,
-      .section-label h3,
-      .meta-field label,
-      .step-badge {
-        color: ${bdoRed} !important;
-      }
-      .step-badge {
-        background: color-mix(in oklab, ${bdoRed} 86%, white 14%) !important;
-      }
-    `;
-
-    const topbar = doc.querySelector('.topbar');
-    const exportBtn = topbar && topbar.querySelector('.btn-export');
-    if (topbar && exportBtn && !topbar.querySelector('.btn-info-save')) {
-      const saveBtn = doc.createElement('button');
-      saveBtn.type = 'button';
-      saveBtn.className = 'btn-export btn-info-save';
-      saveBtn.textContent = 'Spara';
-      saveBtn.style.marginRight = '8px';
-      saveBtn.addEventListener('click', (ev) => {
-        ev.preventDefault();
-        try {
-          if (window.parent && typeof window.parent.infoSaveTemplate === 'function') {
-            window.parent.infoSaveTemplate();
-          }
-        } catch (_) {}
-      });
-      exportBtn.parentNode.insertBefore(saveBtn, exportBtn);
-    }
-  } catch (_) {
-    // Ignore iframe theme sync errors (cross-origin or early load state).
-  }
+  DevOpsProcessmallarTheme.syncTheme(iframeEl, {
+    document,
+    getComputedStyle,
+    saveTemplate: () => {
+      if (window.parent && typeof window.parent.infoSaveTemplate === 'function') window.parent.infoSaveTemplate();
+    },
+  });
 }
 
 function infoOpenTemplatePage() {
@@ -10723,8 +10298,8 @@ function infoRebuildParentInfoMap() {
     getInfoType: item => item?.fields?.['Custom.InfoType'],
     changedTime: item => new Date(item?.fields?.['System.ChangedDate'] || 0).getTime() || 0,
   });
-  infoParentInfoMap = maps.byParent;
-  infoParentInfoTypeMap = maps.byParentType;
+  infoState.parentInfoMap = maps.byParent;
+  infoState.parentInfoTypeMap = maps.byParentType;
 }
 
 function infoFindInfoChildByParentId(parentId, infoType = '') {
@@ -10735,21 +10310,21 @@ function infoFindInfoChildByParentId(parentId, infoType = '') {
     getInfoType: item => item?.fields?.['Custom.InfoType'],
   };
   return DevOpsInfoTemplateData.findChildByParent(pid, infoType, {
-    byParent: infoParentInfoMap,
-    byParentType: infoParentInfoTypeMap,
+    byParent: infoState.parentInfoMap,
+    byParentType: infoState.parentInfoTypeMap,
   }, getInfoItems(allItems), helpers);
 }
 
 function infoGetSelectedParentItem() {
-  if (!infoSelectedParentId) return null;
-  return allItems.find(i => Number(i.id) === Number(infoSelectedParentId)) || null;
+  if (!infoState.selectedParentId) return null;
+  return allItems.find(i => Number(i.id) === Number(infoState.selectedParentId)) || null;
 }
 
 function infoRefreshViewButtonStates() {
   document.querySelectorAll('.info-view-btn[data-parent-id]').forEach(btn => {
     const parentId = Number(btn.getAttribute('data-parent-id') || 0);
-    const hasStored = infoParentInfoMap.has(parentId);
-    const isActive = Number(infoSelectedParentId || 0) === parentId;
+    const hasStored = infoState.parentInfoMap.has(parentId);
+    const isActive = Number(infoState.selectedParentId || 0) === parentId;
     btn.classList.toggle('has-stored', hasStored);
     btn.classList.toggle('is-active', isActive);
   });
@@ -10810,7 +10385,7 @@ function infoPopulateTemplateFromHtml(templateHtml, infoType = 'Debrief') {
   const sourceDoc = parser.parseFromString(raw, 'text/html');
   if (!sourceDoc || !sourceDoc.documentElement) return false;
 
-  infoIsApplyingTemplate = true;
+  infoState.isApplyingTemplate = true;
   try {
     infoEnsureTemplateRows(frameWin, frameDoc, sourceDoc);
 
@@ -10854,7 +10429,7 @@ function infoPopulateTemplateFromHtml(templateHtml, infoType = 'Debrief') {
       frameWin.switchTab(idx);
     }
   } finally {
-    infoIsApplyingTemplate = false;
+    infoState.isApplyingTemplate = false;
   }
 
   return true;
@@ -10871,14 +10446,14 @@ async function infoLoadSelectedTemplate(forceResetIfMissing = true) {
 
   if (html) {
     const applied = infoPopulateTemplateFromHtml(html, infoType);
-    infoFrameResetForParentId = null;
+    infoState.frameResetForParentId = null;
     if (!applied) showToast('Kunde inte läsa sparad Info-mall, använder tom mall.');
     return;
   }
 
   if (!forceResetIfMissing) return;
-  if (Number(infoFrameResetForParentId || 0) === Number(parentItem.id)) return;
-  infoFrameResetForParentId = Number(parentItem.id);
+  if (Number(infoState.frameResetForParentId || 0) === Number(parentItem.id)) return;
+  infoState.frameResetForParentId = Number(parentItem.id);
   iframe.src = `processmallar.html?v=${Date.now()}`;
 }
 
@@ -10901,9 +10476,9 @@ function infoBindTemplateSwitchHook(iframeEl) {
 }
 
 function infoOnTemplateTabChanged() {
-  if (infoIsApplyingTemplate) return;
+  if (infoState.isApplyingTemplate) return;
   infoRenderTemplateContext();
-  if (!infoSelectedParentId) return;
+  if (!infoState.selectedParentId) return;
   infoLoadSelectedTemplate(false).catch(() => {});
 }
 
@@ -10920,8 +10495,8 @@ function infoSelectParentForTemplate(parentId) {
   const type = workItemType(parentItem);
   if (type !== WI_TYPE_EPIC && type !== WI_TYPE_FEATURE) return;
 
-  infoSelectedParentId = Number(parentItem.id);
-  infoFrameResetForParentId = null;
+  infoState.selectedParentId = Number(parentItem.id);
+  infoState.frameResetForParentId = null;
   infoRefreshViewButtonStates();
   infoRenderTemplateContext();
   infoLoadSelectedTemplate(true).catch(() => {
@@ -11045,8 +10620,8 @@ async function renderInfoTab() {
   const visibleEpics = getEpicItems(allItems).filter(i => showCompletedEpics || !isCompletedItem(i));
   const allExpanded = visibleEpics.length > 0 && visibleEpics.every(ep => expandedEpicIds.has(ep.id));
   const groupingToolbar = standardHierarchyGroupingToolbarHtml({
-    groupMode: infoGroupMode,
-    modeVarName: 'infoGroupMode',
+    groupMode: infoState.groupMode,
+    modeVarName: 'infoState.groupMode',
     renderFnName: 'renderInfoTab'
   });
   const listActions = standardHierarchyListActionsHtml({
@@ -11061,7 +10636,7 @@ async function renderInfoTab() {
   });
 
   const issueRows = allItems.length
-    ? (boardIssueTreeRowsHtml({ groupMode: infoGroupMode, showAddButton: false, showViewButton: true, infoViewMode: true }) || `<div style="color:var(--muted);font-size:0.8rem;padding:8px;">Inga Epic/Feature/Story hittades.</div>`)
+    ? (boardIssueTreeRowsHtml({ groupMode: infoState.groupMode, showAddButton: false, showViewButton: true, infoViewMode: true }) || `<div style="color:var(--muted);font-size:0.8rem;padding:8px;">Inga Epic/Feature/Story hittades.</div>`)
     : `<div style="color:var(--muted);font-size:0.8rem;padding:8px;">Hämta data för att visa Epic/Feature/Story.</div>`;
   const wrap = document.getElementById('tableWrap');
   const infoLeftColW = HIERARCHY_LIST_WIDTH + 40;
@@ -11090,7 +10665,7 @@ async function renderInfoTab() {
 }
 
 function boardLoadActiveTicketState() {
-  const ticket = boardTickets.find(t => t.id === activeBoardTicketId);
+  const ticket = boardTickets.find(t => t.id === boardUiState.activeTicketId);
   if (!ticket) {
     boardStateModel = { version: 1, nodes: [], panX: 0, panY: 0, zoom: 1 };
     boardLastSavedSignature = boardStateSignature(boardStateModel);
@@ -11145,7 +10720,7 @@ function boardToggleAutoSave(enabled) {
 
 async function boardAutoSaveTick() {
   if (!boardAutoSaveEnabled) return;
-  if (!activeBoardTicketId) return;
+  if (!boardUiState.activeTicketId) return;
   if (boardAutoSaveInFlight) return;
 
   const currentSig = boardCurrentStateSignature();
@@ -11169,7 +10744,7 @@ function boardEnsureAutoSaveTimer() {
 async function boardSaveActiveState(options = {}) {
   const source = String(options?.source || 'manual');
   const isAuto = source === 'auto';
-  const ticket = boardTickets.find(t => t.id === activeBoardTicketId);
+  const ticket = boardTickets.find(t => t.id === boardUiState.activeTicketId);
   if (!ticket) {
     if (!isAuto) showToast('Välj en Visual board först.');
     else boardSetStatus('Autospara hoppades över: ingen aktiv board.');
@@ -11308,20 +10883,20 @@ async function boardCreateTicket() {
 
   boardTicketsLoaded = false;
   await boardLoadTickets();
-  activeBoardTicketId = created.id;
+  boardUiState.activeTicketId = created.id;
   boardStateModel = boardNativeDefaultState();
   renderBoardTab();
   await boardSaveActiveState();
 }
 
 function boardSelectTicket(id) {
-  activeBoardTicketId = Number(id);
+  boardUiState.activeTicketId = Number(id);
   boardLoadActiveTicketState();
   renderBoardTab();
 }
 
 async function boardRenameActiveTicket() {
-  const ticket = boardTickets.find(t => t.id === activeBoardTicketId);
+  const ticket = boardTickets.find(t => t.id === boardUiState.activeTicketId);
   if (!ticket) {
     showToast('Valj en Visual board forst.');
     return;
@@ -11399,9 +10974,9 @@ async function boardDeleteBoardTicket(ticketId) {
     }
 
     boardTickets = boardTickets.filter(t => t.id !== id);
-    if (activeBoardTicketId === id) {
-      activeBoardTicketId = boardTickets[0]?.id || null;
-      if (activeBoardTicketId) {
+    if (boardUiState.activeTicketId === id) {
+      boardUiState.activeTicketId = boardTickets[0]?.id || null;
+      if (boardUiState.activeTicketId) {
         boardLoadActiveTicketState();
       } else {
         boardStateModel = boardNativeDefaultState();
@@ -11416,7 +10991,7 @@ async function boardDeleteBoardTicket(ticketId) {
 }
 
 async function boardRefreshTickets() {
-  const previousActive = activeBoardTicketId;
+  const previousActive = boardUiState.activeTicketId;
   try {
     boardSetStatus('Uppdaterar listor...');
     boardTicketsLoaded = false;
@@ -11548,7 +11123,7 @@ function boardIssueTreeRowsHtml(options = {}) {
     const canShowInfoView = infoViewMode && (type === 'epic' || type === 'feature');
     const viewBtn = showViewButton
       ? (canShowInfoView
-        ? `<button class="btn btn-outline info-view-btn${infoParentInfoMap.has(item.id) ? ' has-stored' : ''}${infoSelectedParentId === item.id ? ' is-active' : ''}" data-parent-id="${item.id}" style="width:auto;padding:1px 6px;line-height:1;font-size:0.72rem;flex-shrink:0;" onclick="event.stopPropagation();infoSelectParentForTemplate(${item.id})" title="Visa Info-mall för ${type === 'epic' ? 'Epic' : 'Feature'}">Visa</button>`
+        ? `<button class="btn btn-outline info-view-btn${infoState.parentInfoMap.has(item.id) ? ' has-stored' : ''}${infoState.selectedParentId === item.id ? ' is-active' : ''}" data-parent-id="${item.id}" style="width:auto;padding:1px 6px;line-height:1;font-size:0.72rem;flex-shrink:0;" onclick="event.stopPropagation();infoSelectParentForTemplate(${item.id})" title="Visa Info-mall för ${type === 'epic' ? 'Epic' : 'Feature'}">Visa</button>`
         : (!infoViewMode
           ? `<button class="btn btn-outline" style="width:auto;padding:1px 6px;line-height:1;font-size:0.72rem;flex-shrink:0;" onclick="event.stopPropagation();openWorkItemModal(${item.id})" title="Visa ticket">Visa</button>`
           : ''))
@@ -12554,7 +12129,7 @@ async function renderBoardTab() {
   }
 
   const wrap = document.getElementById('tableWrap');
-  const selectedTicket = boardTickets.find(t => t.id === activeBoardTicketId) || null;
+  const selectedTicket = boardTickets.find(t => t.id === boardUiState.activeTicketId) || null;
   const boardTitle = selectedTicket ? (selectedTicket.fields?.['System.Title'] || `#${selectedTicket.id}`) : 'Ingen board vald';
   const stateText = JSON.stringify(boardStateModel || { version: 1 }, null, 2);
   const boardHeaderStatusText = boardStatusText === 'Inga Visual board hittades.' ? '' : (boardStatusText || '');
@@ -12621,7 +12196,7 @@ async function renderBoardTab() {
               <span>Trädlayout</span>
             </label>
             <button class="btn btn-outline" style="width:auto;padding:6px 10px;" onclick="boardRunSpikeCommand('fit')">Fit</button>
-            <button class="btn btn-outline${boardPanMode ? ' active' : ''}" id="boardPanModeBtn" style="width:auto;padding:6px 10px;" onclick="boardTogglePanMode()" title="Växla pan-läge för tom yta">Pan</button>
+            <button class="btn btn-outline${boardUiState.panMode ? ' active' : ''}" id="boardPanModeBtn" style="width:auto;padding:6px 10px;" onclick="boardTogglePanMode()" title="Växla pan-läge för tom yta">Pan</button>
             <button class="btn btn-outline" id="boardFullscreenBtn" style="width:auto;padding:6px 10px;" onclick="boardToggleFullscreen()">⛶ Fullskärm</button>
             <button class="btn btn-outline" style="width:auto;padding:6px 10px;" onclick="boardRunSpikeCommand('clear')">Clear</button>
             <button class="btn btn-outline" style="width:auto;padding:6px 10px;" onclick="boardRunSpikeCommand('save_view')">Behåll denna vy</button>
@@ -12629,7 +12204,7 @@ async function renderBoardTab() {
           <div id="boardSprintChips" class="board-sprint-chips"></div>
         </div>
         <div id="boardRightBody" class="board-right-body">
-          <div id="boardNativeViewport" class="board-native-viewport${boardPanMode ? ' pan-mode' : ''}">
+          <div id="boardNativeViewport" class="board-native-viewport${boardUiState.panMode ? ' pan-mode' : ''}">
             <div id="boardNativeStage" class="board-native-stage"></div>
             <div id="boardNativeOverlay" class="board-native-overlay">
               <div id="boardNativeGuides"></div>
@@ -13117,7 +12692,7 @@ setTopSection('backlog');
   if (saved) {
     patEl.value = saved;
     // On reload: team metadata is needed for Project mode; favorites data is loaded on demand.
-    loadProjects({ loadTeams: projectPanelMode === 'favorites' });
+    loadProjects({ loadTeams: projectPanelState.mode === 'favorites' });
   }
   patEl.addEventListener('change', () => {
     localStorage.setItem(LS_PAT, patEl.value);

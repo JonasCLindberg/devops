@@ -4,9 +4,12 @@
 
   function createState() {
     let effortMode = false;
+    let active = false;
     return Object.freeze({
       getEffortMode: () => effortMode,
       setEffortMode: value => { effortMode = !!value; },
+      isActive: () => active,
+      setActive: value => { active = !!value; },
     });
   }
 

@@ -147,7 +147,7 @@
       <div style="font-size:0.64rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:5px;">Teman &amp; Projekt</div>
       <table style="border-collapse:collapse;font-size:0.7rem;white-space:nowrap;">
         <thead><tr style="border-bottom:1px solid var(--border);">
-          <th style="text-align:lefttmily:'IBM Plex Mono',monospace;font-size:0.55rem;color:var(--muted);padding:2px 16px 2px 0;text-transform:uppercase;min-width:120px;">Tema / Projekt</th>
+          <th style="text-align:left;font-family:'IBM Plex Mono',monospace;font-size:0.55rem;color:var(--muted);padding:2px 16px 2px 0;text-transform:uppercase;min-width:120px;">Tema / Projekt</th>
           ${headerColumns}
           <th style="text-align:left;font-family:'IBM Plex Mono',monospace;font-size:0.55rem;color:var(--muted);padding:2px 6px;text-transform:uppercase;">Apps</th>
           <th style="text-align:left;font-family:'IBM Plex Mono',monospace;font-size:0.55rem;color:var(--muted);padding:2px 6px;text-transform:uppercase;">Affärsområden</th>

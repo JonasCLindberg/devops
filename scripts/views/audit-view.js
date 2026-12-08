@@ -2,8 +2,15 @@
   function createState() {
     let data = [];
     let viewMode = 'project';
+    let active = false;
 
     return Object.freeze({
+      setActive(value) {
+        active = !!value;
+      },
+      isActive() {
+        return active;
+      },
       setData(rows) {
         data = Array.isArray(rows) ? rows : [];
       },

@@ -29,19 +29,19 @@
   const TEAM_LABEL_STYLE = 'font-size:0.84rem;padding-left:8px;color:var(--accent2)';
   const TEAM_HEADER_STYLE = 'padding:5px 2px 2px 2px;font-size:0.84rem;color:var(--muted);font-family:"IBM Plex Mono",monospace;letter-spacing:.04em;';
 
-  function renderFavoriteList({ favorites, activeFavoriteId, favoriteSettingsId }, escHtml) {
+  function renderFavoriteList({ favorites, selectedFavoriteId, settingsFavoriteId }, escHtml) {
     if (!favorites.length) return emptyNote('Inga Team. Klicka + för att skapa ett team.');
     return favorites.map(fav => {
       const id = jsArg(fav.id);
       const row = `<div class="favorite-list-row">
           <span class="favorite-list-meta" onclick="setActiveFavorite('${id}', true)">
-            <span class="favorite-list-name ${fav.id === activeFavoriteId ? 'active' : ''}">${escHtml(fav.name)}</span>
+            <span class="favorite-list-name ${fav.id === selectedFavoriteId ? 'active' : ''}">${escHtml(fav.name)}</span>
             <span class="favorite-source">Projekt: ${escHtml(fav.wiProject || 'Okant')}</span>
           </span>
           <span class="favorite-row-actions">
             <button class="btn btn-outline favorite-row-btn" onclick="toggleFavoriteSettings('${id}')" title="Inställningar för team" aria-label="Inställningar för team">⚙</button>
           </span></div>`;
-      if (favoriteSettingsId !== fav.id) return row;
+      if (settingsFavoriteId !== fav.id) return row;
       return `${row}<div class="favorite-settings-menu">
             <button class="btn btn-outline favorite-settings-btn" onclick="startManageFavorite('${id}')" title="Välj projekt" aria-label="Välj projekt">📋</button>
             <button class="btn btn-outline favorite-settings-btn" onclick="chooseFavoritesStorageProject('${id}')" title="Lagringsprojekt" aria-label="Lagringsprojekt">🗂</button>
@@ -86,11 +86,11 @@
         </button></div>`;
   }
 
-  function renderProjectList({ visible, manageMode, hiddenProjects, selectedProjects, expandedGroups }) {
+  function renderProjectList({ visible, manageMode, hiddenProjectNames, selectedProjects, expandedGroups }) {
     if (!visible.length) return emptyNote(manageMode ? 'Inga projekt.' : 'Alla projekt är dolda. Klicka ⚙ Hantera.');
     const toggle = key => `toggleProject('${jsArg(key)}')`;
     return visible.map(({ proj: p, teams }) => {
-      if (manageMode) return renderManageRow(p, hiddenProjects.has(p));
+      if (manageMode) return renderManageRow(p, hiddenProjectNames.has(p));
       if ((teams || []).length <= 1) {
         return checkboxRow({ key: p, checked: selectedProjects.has(p), handler: toggle(p), label: p, labelStyle: PROJECT_LABEL_STYLE });
       }
