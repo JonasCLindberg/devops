@@ -8,7 +8,7 @@
       return `<div style="border-top:1px dashed rgba(125,133,144,.25);padding:6px 0;">
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
           <span style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text);min-width:72px;">${row.dayKey.slice(5)}</span>
-          <span style="font-family:var(--font-mono);font-size:0.78rem;color:var(--accent2);">bar/netto ${row.delta}</span>
+          <span style="font-family:var(--font-mono);font-size:0.78rem;color:var(--accent);">bar/netto ${row.delta}</span>
           <span style="font-family:var(--font-mono);font-size:0.78rem;color:#16a34a;">gross burn ${row.grossBurn}</span>
         </div>${itemsHtml}
       </div>`;
@@ -82,8 +82,8 @@
       <line x1="${padLeft}" y1="${(height - padBottom).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
       <line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
       <line x1="${(width - padRight).toFixed(2)}" y1="${padTop}" x2="${(width - padRight).toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(22,163,74,.2)"></line>
-      <path d="${actualPath}" fill="none" stroke="var(--accent2)" stroke-width="2.2"></path>
-      <circle cx="${xFor(series.length - 1).toFixed(2)}" cy="${yFor(values[values.length - 1] || 0).toFixed(2)}" r="3.2" fill="var(--accent2)"></circle>
+      <path d="${actualPath}" fill="none" stroke="var(--accent)" stroke-width="2.2"></path>
+      <circle cx="${xFor(series.length - 1).toFixed(2)}" cy="${yFor(values[values.length - 1] || 0).toFixed(2)}" r="3.2" fill="var(--accent)"></circle>
     </svg>`;
   }
 

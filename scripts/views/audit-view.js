@@ -89,7 +89,7 @@
           <tr>
             ${index === 0 ? `<td style="font-size:0.88rem;padding:8px 14px;font-weight:700;vertical-align:top;" rowspan="${user.projects.length}">${escape(user.name)}</td>` : ''}
             <td style="font-size:0.88rem;padding:8px 14px;">${escape(project.proj)}</td>
-            <td style="font-size:0.84rem;padding:8px 14px;font-family:var(--font-ui);color:${project.role === 'Admin' ? 'var(--accent2)' : 'var(--text)'};">${escape(project.role || 'User')}</td>
+            <td style="font-size:0.84rem;padding:8px 14px;font-family:var(--font-ui);color:${project.role === 'Admin' ? 'var(--accent)' : 'var(--text)'};">${escape(project.role || 'User')}</td>
             <td style="font-size:0.88rem;font-family:var(--font-ui);color:var(--muted);padding:8px 14px;">${escape(project.teams.join(', '))}</td>
           </tr>`).join('');
       }).join('');
@@ -110,12 +110,12 @@
       const memberRows = projectMembers.map(member => `
         <tr>
           <td style="font-size:0.88rem;padding:8px 14px;">${escape(member?.name)}</td>
-          <td style="font-size:0.84rem;padding:8px 14px;font-family:var(--font-ui);color:${member?.role === 'Admin' ? 'var(--accent2)' : 'var(--text)'};">${escape(member?.role || 'User')}</td>
+          <td style="font-size:0.84rem;padding:8px 14px;font-family:var(--font-ui);color:${member?.role === 'Admin' ? 'var(--accent)' : 'var(--text)'};">${escape(member?.role || 'User')}</td>
           <td style="font-size:0.88rem;font-family:var(--font-ui);color:var(--muted);padding:8px 14px;">${escape((member?.teams || []).join(', '))}</td>
         </tr>`).join('');
       return `
         <tr class="project-row">
-          <td class="title-cell" colspan="3"><a style="color:var(--accent2);text-decoration:none;font-weight:700;">▸ ${escape(proj)}</a>
+          <td class="title-cell" colspan="3"><a style="color:var(--accent);text-decoration:none;font-weight:700;">▸ ${escape(proj)}</a>
             <span style="color:var(--muted);font-size:0.84rem;margin-left:8px;">${projectMembers.length} användare</span>
           </td>
         </tr>

@@ -72,7 +72,7 @@ märken, dialoger, och sist en vy i taget.
   per vy. Lägg gärna in räknare i `run_tests.py` som får sjunka men aldrig öka, på samma sätt som
   storleksgränserna.
 
-## Steg 4 – Teman: bara variabler
+## Steg 4 – Teman: bara variabler — KLART
 
 - **Fil:** `bdo-devops-gui.css`, `scripts/ui-preferences.js`
 - **Gör:**
@@ -90,7 +90,7 @@ märken, dialoger, och sist en vy i taget.
 - **Klart när:** inga selektorer som `body.<tema> .något` finns kvar, och båda temana ser ut som mockupen.
   Kontrollera kontrasten för text i `--muted` mot `--surface` (minst 4.5:1).
 
-## Steg 5 – Komponenter
+## Steg 5 – Komponenter — KLART
 
 - **Fil:** `bdo-devops-gui.css` (`.btn` cirka rad 709, fält cirka 425, `table`/`th`/`td` cirka 3018 och 3494,
   `.badge` cirka 3516)
@@ -113,7 +113,7 @@ märken, dialoger, och sist en vy i taget.
 - **Klart när:** alla knappar och fält i Inställningar, Backlog och Status ser ut som i "Designvärden", och
   Tab ger en synlig fokusring överallt.
 
-## Steg 6 – Ikoner i stället för emoji
+## Steg 6 – Ikoner i stället för emoji — VISUELLT ÅTERSTÄLLT
 
 - **Ny fil:** `scripts/icons.js`, som exponerar `DevOpsIcons.svg(name, size)`. Den returnerar inline-SVG med
   `stroke="currentColor"` och `aria-hidden="true"`. Ta sökvägarna från mockupen (Lucide-liknande, 24×24).

@@ -70,7 +70,7 @@
       const risky = percent >= 40;
       return `<tr>
         <td style="padding-right:12px;">${key}</td>
-        <td style="text-align:right;font-family:var(--font-mono);color:var(--accent2);padding-right:12px;">${effort.toFixed(1)}</td>
+        <td style="text-align:right;font-family:var(--font-mono);color:var(--accent);padding-right:12px;">${effort.toFixed(1)}</td>
         <td style="text-align:right;font-family:var(--font-mono);color:${risky ? '#ff8a80' : 'var(--muted)'};font-weight:${risky ? 700 : 400};padding-right:12px;">${percent}%${risky ? ' ⚠' : ''}</td>
         <td style="min-width:100px;"><div class="analys-score-bar" style="width:100px;"><div class="analys-score-fill" style="width:${percent}%;background:${risky ? '#ff8a80' : '#79c0ff'};opacity:0.7;"></div></div></td>
       </tr>`;
@@ -88,7 +88,7 @@
       <div class="analys-grid" style="margin-bottom:12px;">
         <div class="analys-card">
           <div class="analys-card-label">Behov (Now+Next)</div>
-          <div class="analys-card-val" style="color:var(--accent2);">${nowNextEffort.toFixed(1)}</div>
+          <div class="analys-card-val" style="color:var(--accent);">${nowNextEffort.toFixed(1)}</div>
           <div style="font-size:0.86rem;color:var(--muted);">Manmånader</div>
         </div>
         <div class="analys-card">
@@ -96,7 +96,7 @@
           <div class="analys-card-val" style="color:var(--muted);">${capacityTarget}</div>
           <div style="font-size:0.86rem;color:var(--muted);">
             <input type="number" min="1" step="1" value="${capacityTarget}"
-              style="width:55px;background:var(--surface2);border:1px solid var(--border);border-radius:3px;color:var(--accent2);font-family:var(--font-mono);font-size:0.88rem;padding:2px 5px;outline:none;text-align:right;"
+              style="width:55px;background:var(--surface2);border:1px solid var(--border);border-radius:3px;color:var(--accent);font-family:var(--font-mono);font-size:0.88rem;padding:2px 5px;outline:none;text-align:right;"
               onchange="localStorage.setItem('devops_analys_capacity',this.value);renderAnalys()"> Manmån
           </div>
         </div>
@@ -135,7 +135,7 @@
       </div>`;
     }).join('');
     const targetInputs = categories.map((key, index) => `<label class="analys-target-input-label">${shortLabels[index]}<input type="number" min="0" max="100" step="5" value="${target[key]}"
-      style="width:48px;background:var(--surface2);border:1px solid var(--border);border-radius:3px;color:var(--accent2);font-family:var(--font-mono);font-size:0.88rem;padding:2px 5px;outline:none;text-align:right;"
+      style="width:48px;background:var(--surface2);border:1px solid var(--border);border-radius:3px;color:var(--accent);font-family:var(--font-mono);font-size:0.88rem;padding:2px 5px;outline:none;text-align:right;"
       onchange="saveAnalysRgtTarget('${key}',this.value)">%</label>`).join('');
 
     return `<div class="analys-section">

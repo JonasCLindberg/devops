@@ -12,13 +12,13 @@
       const branches = `${String(pullRequest.sourceRefName || '').replace(/^refs\/heads\//, '')} → ${String(pullRequest.targetRefName || '').replace(/^refs\/heads\//, '')}`;
       const workItems = (entry.workItemIds || []).map(itemId => {
         const url = `https://dev.azure.com/${helpers.organization}/${encodeURIComponent(entry.project)}/_workitems/edit/${itemId}`;
-        return `<a href="${helpers.escHtml(url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent2);text-decoration:none;margin-right:6px;">#${Number(itemId)}</a>`;
+        return `<a href="${helpers.escHtml(url)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;margin-right:6px;">#${Number(itemId)}</a>`;
       }).join('') || '–';
       const cells = [
         displayDate,
         entry.project,
         entry.repository?.name || '–',
-        `<a href="${helpers.escHtml(pullRequestUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent2);text-decoration:none;">#${pullRequestId || '–'}</a>`,
+        `<a href="${helpers.escHtml(pullRequestUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;">#${pullRequestId || '–'}</a>`,
         pullRequest.title || '–',
         String(pullRequest.status || '–'),
         pullRequest.createdBy?.displayName || pullRequest.createdBy?.uniqueName || '–',

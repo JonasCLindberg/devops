@@ -12,7 +12,7 @@
     const iterTrunc = currentIter.length > 20 ? currentIter.slice(0, 20) + '…' : currentIter;
     const iterDisplay = isInFocusIteration ? iterTrunc : `<span style="opacity:0.72;">${iterTrunc}</span>`;
     const linkMarker = hasGoalLink
-      ? '<span style="position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:999px;background:var(--accent2);border:1px solid var(--surface2);" title="Länkad till sprintmål"></span>'
+      ? '<span style="position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:999px;background:var(--accent);border:1px solid var(--surface2);" title="Länkad till sprintmål"></span>'
       : '';
     const iterStyle = isInFocusIteration
       ? 'flex-shrink:0;font-size:0.74rem;color:#7a5800;cursor:pointer;padding:2px 7px;border-radius:999px;border:1px solid #c8960a;background:rgba(255,193,7,.18);font-weight:600;'
@@ -66,8 +66,8 @@
         <span style="font-family:var(--font-ui);font-size:0.65rem;letter-spacing:0;color:var(--muted);">Epics & Features</span>
         <div style="display:flex;gap:4px;">
           <button class="btn btn-outline sprint-focus-collapse-btn" data-all-expanded="${allExpanded ? '1' : '0'}" style="width:auto;min-width:28px;padding:2px 6px;font-size:0.8rem;line-height:1.2;" title="${allExpanded ? 'Kollapsa allt' : 'Expandera allt'}" aria-label="${allExpanded ? 'Kollapsa allt' : 'Expandera allt'}">${allExpanded ? '▾' : '▸'}</button>
-          <button class="btn btn-outline sprint-focus-group-btn ${groupByGoal ? 'active' : ''}" style="width:auto;padding:2px 8px;font-size:0.72rem;line-height:1.2;${groupByGoal ? 'border-color:var(--accent2);color:var(--accent2);' : ''}" title="Gruppera per sprintmål">${groupByGoal ? 'Grupperat: mål' : 'Gruppera: mål'}</button>
-          <button class="btn btn-outline sprint-focus-list-filter-btn ${onlyCurrent ? 'active' : ''}" style="width:auto;padding:2px 8px;font-size:0.72rem;line-height:1.2;${onlyCurrent ? 'border-color:var(--accent2);color:var(--accent2);' : ''}">${onlyCurrent ? 'Visar: endast i sprint' : 'Filtrera: endast i sprint'}</button>
+          <button class="btn btn-outline sprint-focus-group-btn ${groupByGoal ? 'active' : ''}" style="width:auto;padding:2px 8px;font-size:0.72rem;line-height:1.2;${groupByGoal ? 'border-color:var(--accent);color:var(--accent);' : ''}" title="Gruppera per sprintmål">${groupByGoal ? 'Grupperat: mål' : 'Gruppera: mål'}</button>
+          <button class="btn btn-outline sprint-focus-list-filter-btn ${onlyCurrent ? 'active' : ''}" style="width:auto;padding:2px 8px;font-size:0.72rem;line-height:1.2;${onlyCurrent ? 'border-color:var(--accent);color:var(--accent);' : ''}">${onlyCurrent ? 'Visar: endast i sprint' : 'Filtrera: endast i sprint'}</button>
           <button class="btn btn-outline sprint-focus-refresh-btn" style="width:auto;padding:2px 8px;font-size:0.72rem;line-height:1.2;" title="Uppdatera alla data">🔄</button>
         </div>
       </div>
@@ -349,7 +349,7 @@
             <div class="sprint-col-actions">
               ${(hasFocusMode && isFocused) ? `<button class="btn btn-outline sprint-goal-group-inline-btn btn-sm-icon${showGoalTicketGroups ? ' active' : ''}${showGoalTicketGroups ? ' text-accent2-sm' : ''}" title="Visa eller dölj länkade issues i sprintmål">Visa issues</button>` : ''}
               <span class="sprint-col-count">${(cardsByPath[pathKey] || []).length}</span>
-              ${!isBacklog ? `<button class="btn btn-outline sprint-edit-btn btn-sm-icon text-sm" data-edit-path="${escHtml(pathKey)}" title="Redigera sprint">${'✎'}</button>` : ''}
+              ${!isBacklog ? `<button class="btn btn-outline sprint-edit-btn btn-sm-icon text-sm" data-edit-path="${escHtml(pathKey)}" title="Redigera sprint" aria-label="Redigera sprint">✎</button>` : ''}
             </div>
           </div>
           ${dateText ? `<div class="sprint-col-date">${dateText}</div>` : ''}

@@ -31,10 +31,10 @@
       </div>
       <div class="settings-theme-options">
         <label class="settings-theme-option">
-          <input type="radio" name="themeRadio" value="bdo" ${m.theme === 'bdo' ? 'checked' : ''} onchange="setTheme('bdo')" /> ☀️ Ljust läge
+          <input type="radio" name="themeRadio" value="bdo" ${m.theme === 'bdo' ? 'checked' : ''} onchange="setTheme('bdo')" /><span aria-hidden="true">☀️</span> Ljust läge
         </label>
         <label class="settings-theme-option">
-          <input type="radio" name="themeRadio" value="dark" ${m.theme === 'dark' ? 'checked' : ''} onchange="setTheme('dark')" /> 🌙 Mörkt
+          <input type="radio" name="themeRadio" value="dark" ${m.theme === 'dark' ? 'checked' : ''} onchange="setTheme('dark')" /><span aria-hidden="true">🌙</span> Mörkt
         </label>
       </div>
     </div>
@@ -122,9 +122,9 @@
           <input type="number" min="0" max="200" step="1"
             value="${m.qaPadding}"
             ${m.editMode ? `onchange="saveQaPadding(this.value);renderTshirtCalc()"` : 'disabled'}
-            style="background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--accent2);font-family:var(--font-mono);font-size:0.90rem;font-weight:700;padding:3px 6px;width:60px;outline:none;text-align:right;${m.editMode ? '' : 'opacity:0.5;cursor:default;'}" />
+            style="background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--accent);font-family:var(--font-mono);font-size:0.90rem;font-weight:700;padding:3px 6px;width:60px;outline:none;text-align:right;${m.editMode ? '' : 'opacity:0.5;cursor:default;'}" />
           <span style="font-size:0.84rem;color:var(--muted);">%</span>
-          <span style="font-size:0.84rem;color:var(--muted);margin-left:4px;">→ multiplicerar Manmånader med <strong style="color:var(--accent2);">${(1 + m.qaPadding/100).toFixed(2)}x</strong> i Kalkyl</span>
+          <span style="font-size:0.84rem;color:var(--muted);margin-left:4px;">→ multiplicerar Manmånader med <strong style="color:var(--accent);">${(1 + m.qaPadding/100).toFixed(2)}x</strong> i Kalkyl</span>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(125,133,144,.15);">
@@ -133,9 +133,9 @@
           <input type="number" min="1" max="12" step="1"
             value="${m.monthsPerYear}"
             ${m.editMode ? `onchange="saveMonthsPerYear(this.value);renderTshirtCalc()"` : 'disabled'}
-            style="background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--accent2);font-family:var(--font-mono);font-size:0.90rem;font-weight:700;padding:3px 6px;width:60px;outline:none;text-align:right;${m.editMode ? '' : 'opacity:0.5;cursor:default;'}" />
+            style="background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--accent);font-family:var(--font-mono);font-size:0.90rem;font-weight:700;padding:3px 6px;width:60px;outline:none;text-align:right;${m.editMode ? '' : 'opacity:0.5;cursor:default;'}" />
           <span style="font-size:0.84rem;color:var(--muted);">mån</span>
-          <span style="font-size:0.84rem;color:var(--muted);margin-left:4px;">→ Årspers = Manmånader / <strong style="color:var(--accent2);">${m.monthsPerYear}</strong> i Kalkyl</span>
+          <span style="font-size:0.84rem;color:var(--muted);margin-left:4px;">→ Årspers = Manmånader / <strong style="color:var(--accent);">${m.monthsPerYear}</strong> i Kalkyl</span>
         </div>
       </div>
     </div>
@@ -158,14 +158,14 @@
       ${(()=>{ const db = m.maconomyDb; const entries = Object.entries(db).slice(0,5); return entries.length
         ? `<div style="margin-top:10px;"><table style="border-collapse:collapse;font-size:0.7rem;font-family:var(--font-ui);">
             <tr><th style="text-align:left;color:var(--muted);padding:2px 12px 2px 0;">Kod</th><th style="text-align:left;color:var(--muted);">Namn</th></tr>
-            ${entries.map(([k,v])=>`<tr><td style="padding:2px 12px 2px 0;color:var(--accent2);font-family:var(--font-mono);">${k}</td><td style="color:var(--text);">${v}</td></tr>`).join('')}
+            ${entries.map(([k,v])=>`<tr><td style="padding:2px 12px 2px 0;color:var(--accent);font-family:var(--font-mono);">${k}</td><td style="color:var(--text);">${v}</td></tr>`).join('')}
             ${Object.keys(db).length > 5 ? `<tr><td colspan="2" style="color:var(--muted);padding-top:4px;">… och ${Object.keys(db).length-5} till</td></tr>` : ''}
           </table></div>`
         : ''; })()}
     </div>
     <div style="margin-top:32px;padding-top:24px;border-top:1px solid var(--border);">
       <div class="tsc-section-title">WSJF-uträkning</div>
-      <div style="font-size:0.88rem;color:var(--text);line-height:1.6;background:rgba(88,166,255,.08);border-radius:6px;padding:12px;border-left:3px solid var(--accent2);">
+      <div style="font-size:0.88rem;color:var(--text);line-height:1.6;background:rgba(88,166,255,.08);border-radius:6px;padding:12px;border-left:3px solid var(--accent);">
         <div style="margin-bottom:8px;"><strong>Formel:</strong> WSJF = (BV + TC + RR) / Effort</div>
         <div style="margin-bottom:12px;"><strong>Skalor:</strong></div>
         <ul style="margin:0;padding-left:16px;font-family:var(--font-ui);">

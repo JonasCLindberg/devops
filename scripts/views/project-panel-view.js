@@ -26,7 +26,7 @@
   }
 
   const PROJECT_LABEL_STYLE = 'font-size:0.8rem';
-  const TEAM_LABEL_STYLE = 'font-size:0.84rem;padding-left:8px;color:var(--accent2)';
+  const TEAM_LABEL_STYLE = 'font-size:0.84rem;padding-left:8px;color:var(--accent)';
   const TEAM_HEADER_STYLE = 'padding:5px 2px 2px 2px;font-size:0.84rem;color:var(--muted);font-family:var(--font-ui);letter-spacing:0;';
 
   function renderFavoriteList({ favorites, selectedFavoriteId, settingsFavoriteId }, escHtml) {
@@ -52,7 +52,7 @@
   }
 
   function renderFavoriteEditor({ favorite, favoriteKeys, visible, hasProjects, expandedGroups }, escHtml) {
-    const header = `<div class="project-empty-note" style="padding:0 0 8px 0;">Redigerar team: <strong style="color:var(--accent2)">${escHtml(favorite.name)}</strong> <button class="btn btn-outline favorite-row-btn" style="margin-left:8px;" onclick="stopManageFavorite()" title="Klar" aria-label="Klar">✓</button></div>`;
+    const header = `<div class="project-empty-note" style="padding:0 0 8px 0;">Redigerar team: <strong style="color:var(--accent)">${escHtml(favorite.name)}</strong> <button class="btn btn-outline favorite-row-btn" style="margin-left:8px;" onclick="stopManageFavorite()" title="Klar" aria-label="Klar">✓</button></div>`;
     if (!hasProjects) return header + emptyNote('Ladda projekt först för att välja innehåll i teamet.');
 
     const favId = jsArg(favorite.id);
@@ -87,7 +87,7 @@
   }
 
   function renderProjectList({ visible, manageMode, hiddenProjectNames, selectedProjects, expandedGroups }) {
-    if (!visible.length) return emptyNote(manageMode ? 'Inga projekt.' : 'Alla projekt är dolda. Klicka ⚙ Hantera.');
+    if (!visible.length) return emptyNote(manageMode ? 'Inga projekt.' : 'Alla projekt är dolda. Klicka Hantera i verktygsfältet.');
     const toggle = key => `toggleProject('${jsArg(key)}')`;
     return visible.map(({ proj: p, teams }) => {
       if (manageMode) return renderManageRow(p, hiddenProjectNames.has(p));

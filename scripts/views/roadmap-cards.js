@@ -45,8 +45,8 @@
     const superEpic = fields['Custom.SuperEpic'] || '';
     const milestone = fields['Custom.Milestone'] || '';
     const relationRow = (superEpic || milestone) ? `<div style="display:flex;gap:4px;width:100%;flex-wrap:wrap;">
-      ${superEpic ? `<span class="rm-meta-chip" style="color:var(--accent2);">⬡ ${superEpic}</span>` : ''}
-      ${milestone ? `<span class="rm-meta-chip" style="color:var(--accent2);">🏁 ${milestone}</span>` : ''}
+      ${superEpic ? `<span class="rm-meta-chip" style="color:var(--accent);">⬡ ${superEpic}</span>` : ''}
+      ${milestone ? `<span class="rm-meta-chip" style="color:var(--accent);">🏁 ${milestone}</span>` : ''}
     </div>` : '';
     const meta = `${effortRow}${measureRow}${relationRow}`;
 

@@ -112,6 +112,7 @@
         const settingsView = runSettingsViewTests(appWindow.DevOpsSettingsView);
         const navigation = runNavigationTests(appWindow.DevOpsNavigation);
         const uiPreferences = runUiPreferencesTests(appWindow.DevOpsUiPreferences);
+        const icons = runIconsTests(appWindow.DevOpsIcons);
         const backlogFilter = runBacklogFilterTests(appWindow.DevOpsBacklogFilter);
         const statusPdfExport = runStatusPdfExportTests(appWindow.DevOpsStatusPdfExport);
         const statusLanesView = runStatusLanesViewTests(appWindow.DevOpsStatusLanesView, appWindow.DevOpsStatusFlowData, appWindow.escHtml);
@@ -226,6 +227,7 @@
           settingsView,
           navigation,
           uiPreferences,
+          icons,
           backlogFilter,
           statusPdfExport,
           statusLanesView,
@@ -2440,7 +2442,7 @@
         html.includes('Totalt') && html.includes('>2</strong>') && html.includes('PRs') && html.includes('>1</strong>'),
         html.includes('Aktiva perioder') && html.includes('1/1'),
         html.includes('2 commits · 1 PRs') && html.includes('v2: 2 commits, 1 PRs'),
-        html.includes('stroke="var(--accent2)"') && html.includes('stroke="var(--success)"'),
+        html.includes('stroke="var(--accent)"') && html.includes('stroke="var(--success)"'),
         html.includes('<path d="M ') && html.includes('<polyline points='),
       ];
       const passed = checks.filter(Boolean).length;
@@ -3982,7 +3984,7 @@
         targetAppsOptionsHtml.includes('value="gamma" selected') && !targetAppsOptionsHtml.includes('Ignored'),
         dateScale.months.map(month => `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`).join(',') === '2026-02,2026-03,2026-04,2026-05,2026-06,2026-07',
         dateScale.totalWidth === 600 && dateScale.dateToX(dateScale.rangeStart) === 0 && dateScale.dateToX(dateScale.rangeEnd) === 600 && dateScale.dateToX('') === null,
-        (dateAxis.monthHeaders.match(/width:100px;flex-shrink:0/g) || []).length === 6 && dateAxis.gridLines.includes('left:500px;') && dateAxis.todayLine.includes(`left:${dateScale.dateToX(new Date(2026, 5, 2))}px`) && dateAxis.monthHeaders.includes('color:var(--accent2);font-weight:700;'),
+        (dateAxis.monthHeaders.match(/width:100px;flex-shrink:0/g) || []).length === 6 && dateAxis.gridLines.includes('left:500px;') && dateAxis.todayLine.includes(`left:${dateScale.dateToX(new Date(2026, 5, 2))}px`) && dateAxis.monthHeaders.includes('color:var(--accent);font-weight:700;'),
         viewHtml.includes('height:30px;background:var(--surface)') && viewHtml.includes('border-bottom:1px solid var(--border)'),
         viewHtml.includes('left:10px;width:40px') && viewHtml.includes('background:#123456'),
         viewHtml.includes('2026-01-01 → idag ⚠'),
@@ -4582,7 +4584,7 @@
         favList.includes('Mitt &lt;team&gt;') && favList.includes('Projekt: Okant') && favList.includes('favorite-list-name active">Andra'),
         favList.includes("renameFavorite('f\\'1')") && (favList.match(/favorite-settings-menu/g) || []).length === 1,
         view.renderFavoriteList({ favorites: [] }, escHtml).includes('Inga Team.'),
-        editor.includes('Redigerar team: <strong style="color:var(--accent2)">Andra</strong>') && editor.includes('Team i Alfa'),
+        editor.includes('Redigerar team: <strong style="color:var(--accent)">Andra</strong>') && editor.includes('Team i Alfa'),
         editor.includes("toggleFavoriteEntry('Alfa::Team 1', 'f2')") && editor.includes('class="cb-item checked" id="pcb-wrap-Alfa_3A_3ATeam_201"'),
         editor.includes('class="cb-item" id="pcb-wrap-Solo"'),
         editorEmpty.includes('Ladda projekt först'),
@@ -4685,7 +4687,7 @@
         html.includes('Filtreras alltid bort:</span> closed, done'),
         html.includes('<tbody><tr><td>FEATURE-ROWS</td></tr></tbody>') && html.includes('<tbody><tr><td>EPIC-ROWS</td></tr></tbody>'),
         !html.includes('resetTshirtData()') && edit.includes('resetTshirtData()') && edit.includes('resetTshirt2Data()'),
-        html.includes('1.25x') && html.includes('value="25"') && html.includes('Manmånader / <strong style="color:var(--accent2);">10</strong>'),
+        html.includes('1.25x') && html.includes('value="25"') && html.includes('Manmånader / <strong style="color:var(--accent);">10</strong>'),
         html.includes('disabled\n            style=') && edit.includes('onchange="saveQaPadding(this.value);renderTshirtCalc()"'),
         !html.includes('koder lagrade') && edit.includes('7 koder lagrade') && edit.includes("localStorage.removeItem('devops_maconomy_db')"),
         edit.includes('… och 2 till') && edit.includes('Projekt 5') && !edit.includes('Projekt 6'),
@@ -4717,6 +4719,16 @@
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
     }
 
+    function runIconsTests(icons) {
+      const names = ['edit','settings','refresh','search','chevronLeft','chevronRight','chevronDown','list','backlog','estimate','priority','calendar','kanban','activity','gitBranch','roadmap','sprint','sun','moon','warning','chart','board','info','dashboard','calculator','folder','cost','plus','close','trash','check','download','filter'];
+      const checks = names.map(name => {
+        const svg = icons.svg(name, 18);
+        return [name, !!svg && svg.includes('viewBox="0 0 24 24"') && svg.includes('aria-hidden="true"') && svg.includes('width="18"')];
+      });
+      const failures = checks.filter(([, ok]) => !ok).map(([name]) => name);
+      return { ok: failures.length === 0, passed: checks.length - failures.length, failed: failures.length, failures };
+    }
+
     function runUiPreferencesTests(prefs) {
       const classList = () => {
         const set = new Set(['other']);
@@ -4730,7 +4742,7 @@
       const throwing = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
       const checks = [
         prefs.themeFromClassList(themed('bdo')) === 'bdo' && themed('bdo').set.has('bdo-mode') && themed('bdo').set.has('other'),
-        prefs.themeFromClassList(themed('light')) === 'light' && prefs.themeFromClassList(themed('dark')) === 'dark',
+        prefs.themeFromClassList(themed('light')) === 'dark' && prefs.themeFromClassList(themed('dark')) === 'dark',
         !themed('dark').set.has('bdo-mode') && !themed('dark').set.has('light-mode'),
         prefs.themeFromStorage('dark') === 'dark' && prefs.themeFromStorage('light') === 'bdo' && prefs.themeFromStorage(null) === 'bdo',
         prefs.sidebarButtonState(true).text === '›' && prefs.sidebarButtonState(false).title === 'Kollapsa vänsterpanelen',

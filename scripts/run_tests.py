@@ -141,10 +141,32 @@ def count_inline_styles() -> bool:
     return True
 
 
+def check_theme_variables() -> bool:
+    css = (ROOT / "bdo-devops-gui.css").read_text(encoding="utf-8")
+    forbidden = ("--accent2", "--select-color", "--select-fill", "light-mode")
+    found = [name for name in forbidden if name in css]
+    component_theme_selectors = re.findall(r"body\.bdo-mode\s+\.[^\s,{]+|body\.light-mode\s+\.[^\s,{]+", css)
+    if found or component_theme_selectors:
+        if found:
+            print("Legacy theme tokens found:", ", ".join(found), file=sys.stderr)
+        if component_theme_selectors:
+            print("Body component theme selectors found:", len(component_theme_selectors), file=sys.stderr)
+        return False
+    required = ("#0d1015", "#141920", "#252c36", "#f5f6f8", "#ffffff", "#e2e5ea", "#0b5cad", "#d4122f")
+    missing = [value for value in required if value not in css]
+    if missing:
+        print("Missing theme palette values:", ", ".join(missing), file=sys.stderr)
+        return False
+    print("Theme variables: no legacy tokens or component selectors")
+    return True
+
+
 def main() -> int:
     if not check_master_size():
         return 1
     if not count_inline_styles():
+        return 1
+    if not check_theme_variables():
         return 1
     if not check_removed_functions():
         return 1

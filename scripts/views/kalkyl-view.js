@@ -90,13 +90,13 @@
 
       return `<tr style="background:rgba(0,0,0,0);">
         <td colspan="${3 + ROADMAP_VALUES.length}" style="padding:14px 10px 6px;border-bottom:2px solid var(--border);">
-          <span style="font-size:0.88rem;font-family:var(--font-ui);font-weight:700;color:var(--accent2);">${segment}</span>
+          <span style="font-size:0.88rem;font-family:var(--font-ui);font-weight:700;color:var(--accent);">${segment}</span>
           <span style="font-size:0.84rem;color:var(--muted);margin-left:8px;">Σ ${grandTotal.toFixed(1)} Manmånader</span>
         </td>
       </tr>
       ${dataRows}
       <tr style="border-top:1px solid var(--border);background:rgba(88,166,255,.04);">
-        <td style="font-family:var(--font-ui);font-size:0.86rem;font-weight:700;color:var(--accent2);padding:4px 10px;">Σ Manmånader</td>
+        <td style="font-family:var(--font-ui);font-size:0.86rem;font-weight:700;color:var(--accent);padding:4px 10px;">Σ Manmånader</td>
         <td></td><td></td>
         ${columnTotals}
       </tr>
@@ -169,7 +169,7 @@
               : (isLight ? '#1b5e20' : '#6bdb78');
         return `<tr style="border-bottom:1px solid rgba(125,133,144,.07);">
           <td style="font-size:0.76rem;color:var(--text);padding:3px 12px 3px 0;white-space:nowrap;">${key}</td>
-          <td style="text-align:right;font-family:var(--font-mono);color:var(--accent2);padding:3px 8px;">${manMonths.toFixed(1)}</td>
+          <td style="text-align:right;font-family:var(--font-mono);color:var(--accent);padding:3px 8px;">${manMonths.toFixed(1)}</td>
           <td style="text-align:right;font-family:var(--font-mono);color:var(--muted);padding:3px 8px;">${annualPeople}</td>
           <td style="text-align:right;font-family:var(--font-mono);color:var(--muted);padding:3px 8px;">${share}%</td>
           <td style="text-align:right;font-family:var(--font-mono);color:${percentColor};font-weight:700;padding:3px 8px;">${managementPercent != null ? managementPercent+'%' : '–'}</td>

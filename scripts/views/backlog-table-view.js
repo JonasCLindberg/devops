@@ -180,7 +180,7 @@
       if (!key) return;
       th.style.cursor = globalEditMode ? 'pointer' : '';
       th.title = globalEditMode ? (isolatedCol === key ? 'Klicka för att återställa' : 'Klicka för att isolera kolumnen') : '';
-      th.style.color = (isolatedCol && key === isolatedCol) ? 'var(--accent2)' : '';
+      th.style.color = (isolatedCol && key === isolatedCol) ? 'var(--accent)' : '';
       th.style.background = (isolatedCol && key === isolatedCol) ? 'rgba(88,166,255,.08)' : '';
       th.onclick = globalEditMode ? (() => { const selectedKey = key; return () => toggleColIsolate(selectedKey); })() : null;
     });

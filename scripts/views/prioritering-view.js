@@ -132,10 +132,10 @@
             <span style="font-family:var(--font-mono);font-size:0.86rem;color:var(--text);width:18px;flex-shrink:0;text-align:right;">${value != null ? value : '–'}</span>
           </div>`;
         };
-        const trashButton = globalEditMode ? `<button onclick="prioResetWsjfFields(${item.id})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:0.90rem;flex-shrink:0;padding:0 6px;opacity:0.6;" title="Nollställ BV, TC, RR">🗑</button>` : '';
+        const trashButton = globalEditMode ? `<button onclick="prioResetWsjfFields(${item.id})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:0.90rem;flex-shrink:0;padding:0 6px;opacity:0.6;" title="Nollställ BV, TC, RR" aria-label="Nollställ BV, TC, RR">🗑</button>` : '';
         return `<div style="display:flex;height:${rowHeight}px;border-bottom:1px solid rgba(125,133,144,.08);box-sizing:border-box;flex-shrink:0;align-items:center;">
           ${listSide}<div style="flex:1;display:flex;align-items:center;height:100%;box-sizing:border-box;min-width:fit-content;">
-            <span class="wsjf-score-big" style="color:var(--accent2);min-width:48px;text-align:center;flex-shrink:0;" title="WSJF=(BV+TC+RR)/Effort">${score != null ? score : '–'}</span>
+            <span class="wsjf-score-big" style="color:var(--accent);min-width:48px;text-align:center;flex-shrink:0;" title="WSJF=(BV+TC+RR)/Effort">${score != null ? score : '–'}</span>
             ${barCell(businessValue, '#79c0ff', 'Microsoft.VSTS.Common.BusinessValue')}
             ${barCell(timeCriticality, '#d2a8ff', 'Microsoft.VSTS.Common.TimeCriticality')}
             ${barCell(risk, '#ff8a80', 'Custom.RiskreductionOpportunityEnablement')}
@@ -155,7 +155,7 @@
         const reachButtons = globalEditMode
           ? [1, 2, 3, 4, 5].map(value => {
               const active = reach === value;
-              return `<button onclick="prioSetReach(${item.id},${value})" style="padding:2px 7px;font-size:0.86rem;font-family:var(--font-mono);border-radius:4px;cursor:pointer;border:2px solid ${active ? 'var(--accent2)' : 'var(--border)'};background:${active ? 'rgba(88,166,255,.2)' : 'var(--surface2)'};color:${active ? 'var(--accent2)' : 'var(--muted)'};font-weight:${active ? '700' : '400'};">${value}</button>`;
+              return `<button onclick="prioSetReach(${item.id},${value})" style="padding:2px 7px;font-size:0.86rem;font-family:var(--font-mono);border-radius:4px;cursor:pointer;border:2px solid ${active ? 'var(--accent)' : 'var(--border)'};background:${active ? 'rgba(88,166,255,.2)' : 'var(--surface2)'};color:${active ? 'var(--accent)' : 'var(--muted)'};font-weight:${active ? '700' : '400'};">${value}</button>`;
             }).join('')
           : `<span style="font-family:var(--font-mono);font-size:0.84rem;color:var(--text);">${reach != null ? reach : '–'}</span>`;
         const confidenceButtons = globalEditMode
@@ -164,14 +164,14 @@
               return `<button onclick="prioSetConfidence(${item.id},${option.value})" style="padding:2px 8px;font-size:0.86rem;font-family:var(--font-mono);border-radius:4px;cursor:pointer;border:2px solid ${active ? '#d2a8ff' : 'var(--border)'};background:${active ? 'rgba(167,105,218,.2)' : 'var(--surface2)'};color:${active ? '#d2a8ff' : 'var(--muted)'};font-weight:${active ? '700' : '400'};">${option.label}</button>`;
             }).join('')
           : `<span style="font-family:var(--font-mono);font-size:0.84rem;color:var(--text);">${confidence != null ? (confidence * 100) + '%' : '–'}</span>`;
-        const trashButton = globalEditMode ? `<button onclick="prioResetRiceFields(${item.id})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:0.90rem;padding:0 4px;opacity:0.6;" title="Rensa Reach & Confidence">🗑</button>` : '';
+        const trashButton = globalEditMode ? `<button onclick="prioResetRiceFields(${item.id})" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:0.90rem;padding:0 4px;opacity:0.6;" title="Rensa Reach & Confidence" aria-label="Rensa Reach & Confidence">🗑</button>` : '';
         const scoreWidth = 52;
         const reachWidth = barWidth;
         const impactWidth = barWidth;
         const confidenceWidth = 160;
         const reachPercent = reach != null ? Math.round(reach / 5 * 100) : 0;
         const reachCell = globalEditMode
-          ? `<div style="width:${reachWidth}px;flex-shrink:0;display:flex;align-items:center;gap:3px;padding:0 8px;border-left:1px solid var(--border);box-sizing:border-box;height:100%;">${[1, 2, 3, 4, 5].map(value => `<button onclick="prioSetReach(${item.id},${value})" style="flex:1;padding:2px 0;font-size:0.86rem;font-family:var(--font-mono);border-radius:3px;cursor:pointer;border:1px solid ${reach === value ? 'var(--accent2)' : 'var(--border)'};background:${reach === value ? 'rgba(88,166,255,.25)' : 'var(--surface2)'};color:${reach === value ? 'var(--accent2)' : 'var(--muted)'};">${value}</button>`).join('')}</div>`
+          ? `<div style="width:${reachWidth}px;flex-shrink:0;display:flex;align-items:center;gap:3px;padding:0 8px;border-left:1px solid var(--border);box-sizing:border-box;height:100%;">${[1, 2, 3, 4, 5].map(value => `<button onclick="prioSetReach(${item.id},${value})" style="flex:1;padding:2px 0;font-size:0.86rem;font-family:var(--font-mono);border-radius:3px;cursor:pointer;border:1px solid ${reach === value ? 'var(--accent)' : 'var(--border)'};background:${reach === value ? 'rgba(88,166,255,.25)' : 'var(--surface2)'};color:${reach === value ? 'var(--accent)' : 'var(--muted)'};">${value}</button>`).join('')}</div>`
           : `<div style="width:${reachWidth}px;flex-shrink:0;display:flex;align-items:center;gap:6px;padding:0 10px;border-left:1px solid var(--border);box-sizing:border-box;height:100%;"><div class="wsjf-bar-track" style="flex:1;"><div class="wsjf-bar-fill" style="width:${reachPercent}%;background:#6bdb78;"></div></div><span style="font-family:var(--font-mono);font-size:0.86rem;color:var(--text);width:12px;text-align:right;">${reach != null ? reach : '–'}</span></div>`;
         const impactPercent = impact != null ? Math.round(impact / 13 * 100) : 0;
         const impactDrag = globalEditMode ? `onmousedown="wsjfBarDrag(event,${item.id},'Microsoft.VSTS.Common.BusinessValue',13)"` : '';
@@ -180,7 +180,7 @@
           ? `<div style="width:${confidenceWidth}px;flex-shrink:0;display:flex;align-items:center;gap:4px;padding:0 8px;border-left:1px solid var(--border);box-sizing:border-box;height:100%;">${confidenceOptions.map(option => `<button onclick="prioSetConfidence(${item.id},${option.value})" style="flex:1;padding:2px 0;font-size:0.86rem;font-family:var(--font-mono);border-radius:3px;cursor:pointer;border:1px solid ${confidence === option.value ? '#d2a8ff' : 'var(--border)'};background:${confidence === option.value ? 'rgba(167,105,218,.2)' : 'var(--surface2)'};color:${confidence === option.value ? '#d2a8ff' : 'var(--muted)'};">${option.label}</button>`).join('')}</div>`
           : `<div style="width:${confidenceWidth}px;flex-shrink:0;display:flex;align-items:center;justify-content:center;padding:0 10px;border-left:1px solid var(--border);box-sizing:border-box;height:100%;"><span style="font-family:var(--font-mono);font-size:0.84rem;color:#d2a8ff;">${confidence != null ? (confidence * 100) + '%' : '–'}</span></div>`;
         return `<div style="display:flex;height:${rowHeight}px;border-bottom:1px solid rgba(125,133,144,.08);box-sizing:border-box;flex-shrink:0;align-items:center;">
-          ${listSide}<span style="font-family:var(--font-mono);font-size:0.9rem;font-weight:700;color:var(--accent2);width:${scoreWidth}px;flex-shrink:0;text-align:center;" title="RICE=(Reach×Impact×Confidence)/Effort">${score != null ? score : '–'}</span>
+          ${listSide}<span style="font-family:var(--font-mono);font-size:0.9rem;font-weight:700;color:var(--accent);width:${scoreWidth}px;flex-shrink:0;text-align:center;" title="RICE=(Reach×Impact×Confidence)/Effort">${score != null ? score : '–'}</span>
           ${reachCell}${impactCell}${confidenceCell}<div style="width:${effortWidth}px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-left:1px solid var(--border);font-family:var(--font-mono);font-size:0.84rem;color:var(--muted);height:100%;box-sizing:border-box;">${effort != null ? effort : '–'}</div>${trashButton}
         </div>`;
       }
@@ -206,7 +206,7 @@
               const active = priority === value;
               const color = value <= 2 ? '#ff8a80' : value === 3 ? '#f0c040' : '#6bdb78';
               return `<button onclick="prioSetMsPriority(${item.id},${value})" style="padding:3px 10px;font-size:0.86rem;font-family:var(--font-mono);border-radius:4px;cursor:pointer;border:2px solid ${active ? color : 'var(--border)'};background:${active ? color + '22' : 'var(--surface2)'};color:${active ? color : 'var(--muted)'};font-weight:${active ? '700' : '400'};transition:all .1s;">${value}</button>`;
-            }).join('')}<button onclick="saveField(${item.id},'Microsoft.VSTS.Common.Priority','')" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:0.90rem;padding:0 4px;opacity:0.6;" title="Rensa">🗑</button></div>`
+            }).join('')}<button onclick="saveField(${item.id},'Microsoft.VSTS.Common.Priority','')" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:0.90rem;padding:0 4px;opacity:0.6;" title="Rensa" aria-label="Rensa">🗑</button></div>`
           : `<div style="padding:0 14px;">${priority != null ? `<span style="font-family:var(--font-mono);font-size:0.88rem;font-weight:700;color:${priority <= 2 ? '#ff8a80' : priority === 3 ? '#f0c040' : '#6bdb78'};">Prio ${priority}</span>` : '<span style="color:var(--muted);font-size:0.84rem;">–</span>'}</div>`;
         return `<div style="display:flex;height:${rowHeight}px;border-bottom:1px solid rgba(125,133,144,.08);box-sizing:border-box;flex-shrink:0;align-items:center;">${listSide}${priorityPanel}</div>`;
       }
@@ -218,28 +218,28 @@
         ? `<div style="display:flex;align-items:center;gap:5px;padding:0 14px;">${moscowOptions.map(value => {
             const active = currentPriority === value;
             return `<button onclick="(()=>{const item=allItems.find(i=>i.id===${item.id});if(!item)return;const val=item.fields['${priorityField}']==='${value}' ? '' : '${value}';item.fields['${priorityField}']=val||null;savePriorityLevel(${item.id},val);})()" style="padding:3px 9px;font-size:0.86rem;font-family:var(--font-mono);border-radius:4px;cursor:pointer;border:2px solid ${active ? moscowColors[value] : 'var(--border)'};background:${active ? moscowColors[value] + '22' : 'var(--surface2)'};color:${active ? moscowColors[value] : 'var(--muted)'};font-weight:${active ? '700' : '400'};transition:all .1s;">${value}</button>`;
-          }).join('')}<button onclick="(async()=>{const item=allItems.find(i=>i.id===${item.id});if(!item)return;item.fields['${priorityField}']=null;await savePriorityLevel(${item.id},'');})()" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:0.90rem;padding:0 4px;opacity:0.6;" title="Rensa">🗑</button></div>`
+          }).join('')}<button onclick="(async()=>{const item=allItems.find(i=>i.id===${item.id});if(!item)return;item.fields['${priorityField}']=null;await savePriorityLevel(${item.id},'');})()" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:0.90rem;padding:0 4px;opacity:0.6;" title="Rensa" aria-label="Rensa">🗑</button></div>`
         : `<div style="padding:0 14px;">${currentPriority ? `<span class="prio-badge ${priorityBadgeClass(currentPriority)}" style="font-size:0.84rem;">${currentPriority}</span>` : '<span style="color:var(--muted);font-size:0.84rem;">–</span>'}</div>`;
       return `<div style="display:flex;height:${rowHeight}px;border-bottom:1px solid rgba(125,133,144,.08);box-sizing:border-box;flex-shrink:0;align-items:center;">${listSide}${moscowPanel}</div>`;
     }).join('');
   }
 
   function renderModelHeader(model) {
-    if (model === 'ranking') return `<span style="padding:0 14px;font-family:var(--font-ui);font-size:.86rem;color:var(--accent2);font-weight:700;">Ranking</span>`;
+    if (model === 'ranking') return `<span style="padding:0 14px;font-family:var(--font-ui);font-size:.86rem;color:var(--accent);font-weight:700;">Ranking</span>`;
     if (model === 'moscow') return `<span style="display:flex;align-items:center;padding:0 14px;font-family:var(--font-ui);font-size:0.86rem;color:var(--muted);white-space:nowrap;gap:6px;">
-      <span style="color:var(--accent2);font-weight:700;">MoSCoW</span><span>·</span><span style="color:#ff8a80;">Must</span><span>·</span><span style="color:#f0c040;">Should</span><span>·</span><span style="color:#6bdb78;">Could</span><span>·</span><span style="color:#b0bcc8;">Won't</span>
+      <span style="color:var(--accent);font-weight:700;">MoSCoW</span><span>·</span><span style="color:#ff8a80;">Must</span><span>·</span><span style="color:#f0c040;">Should</span><span>·</span><span style="color:#6bdb78;">Could</span><span>·</span><span style="color:#b0bcc8;">Won't</span>
     </span>`;
     if (model === 'prio15') return `<span style="display:flex;align-items:center;padding:0 14px;font-family:var(--font-ui);font-size:0.86rem;color:var(--muted);white-space:nowrap;gap:6px;">
-      <span style="color:var(--accent2);font-weight:700;">Prio 1-5</span><span>·</span><span>1 = högst prioritet</span><span>·</span><span>5 = lägst prioritet</span>
+      <span style="color:var(--accent);font-weight:700;">Prio 1-5</span><span>·</span><span>1 = högst prioritet</span><span>·</span><span>5 = lägst prioritet</span>
     </span>`;
     if (model === 'timesave') return `<span style="display:flex;align-items:center;padding:0 14px;font-family:var(--font-ui);font-size:0.86rem;color:var(--muted);white-space:nowrap;gap:6px;">
-      <span style="color:var(--accent2);font-weight:700;">Tidsbesparing</span><span>·</span><span>Bedömd besparing och motivering</span>
+      <span style="color:var(--accent);font-weight:700;">Tidsbesparing</span><span>·</span><span>Bedömd besparing och motivering</span>
     </span>`;
     if (model === 'rice') return `<span style="display:flex;align-items:center;padding:0 14px;font-family:var(--font-ui);font-size:0.86rem;color:var(--muted);white-space:nowrap;gap:4px;">
-      <span style="color:var(--accent2);font-weight:700;">RICE</span><span>=</span><span style="color:#6bdb78;">(Reach</span><span>×</span><span style="color:#79c0ff;">Impact</span><span>×</span><span style="color:#d2a8ff;">Confidence)</span><span>/</span><span style="color:var(--text);font-weight:600;">Effort</span>
+      <span style="color:var(--accent);font-weight:700;">RICE</span><span>=</span><span style="color:#6bdb78;">(Reach</span><span>×</span><span style="color:#79c0ff;">Impact</span><span>×</span><span style="color:#d2a8ff;">Confidence)</span><span>/</span><span style="color:var(--text);font-weight:600;">Effort</span>
     </span>`;
     return `<div style="display:flex;align-items:center;padding:0 10px;background:var(--surface2);border-bottom:2px solid var(--border);font-family:var(--font-ui);font-size:0.86rem;color:var(--muted);white-space:nowrap;gap:4px;height:100%;box-sizing:border-box;">
-      <span style="color:var(--accent2);font-weight:700;">WSJF</span><span>=</span><span style="color:#79c0ff;">(BV</span><span>+</span><span style="color:#d2a8ff;">TC</span><span>+</span><span style="color:#ff8a80;">RR)</span><span>/</span><span style="color:var(--text);font-weight:600;">Effort</span>
+      <span style="color:var(--accent);font-weight:700;">WSJF</span><span>=</span><span style="color:#79c0ff;">(BV</span><span>+</span><span style="color:#d2a8ff;">TC</span><span>+</span><span style="color:#ff8a80;">RR)</span><span>/</span><span style="color:var(--text);font-weight:600;">Effort</span>
     </div>`;
   }
 

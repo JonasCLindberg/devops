@@ -114,6 +114,7 @@
 <script src="scripts/views/kostnad-report.js"></script>
 <script src="scripts/views/kostnad-import.js"></script>
 <script src="scripts/views/portfolio-active-epics.js"></script>
+<script src="scripts/icons.js"></script>
 <link rel="stylesheet" href="bdo-devops-gui.css">
 </head>
 <body>
@@ -402,7 +403,7 @@ function toggleColIsolate(colKey) {
   // Update header highlights
   document.querySelectorAll('th[data-col]').forEach(th => {
     const k = th.dataset.col;
-    th.style.color = isolatedCol && k === isolatedCol ? 'var(--accent2)' : '';
+    th.style.color = isolatedCol && k === isolatedCol ? 'var(--accent)' : '';
     th.style.background = isolatedCol && k === isolatedCol ? 'rgba(88,166,255,.08)' : '';
   });
 }
@@ -1270,7 +1271,7 @@ function statusTreeRowHtml(row, features, stories, listWidth) {
     return `<div style="display:flex;height:30px;background:var(--surface);border-bottom:1px solid var(--border);box-sizing:border-box;flex-shrink:0;">
       ${hierarchyGroupRowLeadHtml(row.label, { width: `${listWidth}px`, height: 30, borderRight: 'none' })}
       <div style="flex-shrink:0;width:28px;display:flex;align-items:center;justify-content:center;">
-        <input type="checkbox" data-indeterminate="${isPartiallySelected}" ${isSelected ? 'checked' : ''} data-project="${escHtml(row.label)}" aria-label="Välj alla epics i ${escHtml(row.label)}" title="Välj alla epics i projektet" onchange="statusToggleProjectEpicFilter(this.dataset.project, this.checked)" style="width:14px;height:14px;margin:0;accent-color:var(--accent2);cursor:pointer;">
+        <input type="checkbox" data-indeterminate="${isPartiallySelected}" ${isSelected ? 'checked' : ''} data-project="${escHtml(row.label)}" aria-label="Välj alla epics i ${escHtml(row.label)}" title="Välj alla epics i projektet" onchange="statusToggleProjectEpicFilter(this.dataset.project, this.checked)" style="width:14px;height:14px;margin:0;accent-color:var(--accent);cursor:pointer;">
       </div>
     </div>`;
   }
@@ -1284,7 +1285,7 @@ function statusTreeRowHtml(row, features, stories, listWidth) {
   if (type === 'epic') {
     const isSelected = statusState.selectedEpicIds.has(item.id);
     const epicTitle = String(item?.fields?.['System.Title'] || `#${item.id}`).trim();
-    buttonHtml = `<div style="flex-shrink:0;width:28px;height:100%;display:flex;align-items:center;justify-content:center;"><input type="checkbox" ${isSelected ? 'checked' : ''} aria-label="Filtrera på epic ${escHtml(epicTitle)}" title="Filtrera på epic" onclick="event.stopPropagation()" onchange="statusToggleEpicFilter(${item.id})" style="width:14px;height:14px;margin:0;accent-color:var(--accent2);cursor:pointer;"></div>`;
+    buttonHtml = `<div style="flex-shrink:0;width:28px;height:100%;display:flex;align-items:center;justify-content:center;"><input type="checkbox" ${isSelected ? 'checked' : ''} aria-label="Filtrera på epic ${escHtml(epicTitle)}" title="Filtrera på epic" onclick="event.stopPropagation()" onchange="statusToggleEpicFilter(${item.id})" style="width:14px;height:14px;margin:0;accent-color:var(--accent);cursor:pointer;"></div>`;
   } else {
     buttonHtml = `<div style="flex-shrink:0;width:28px;height:100%;"></div>`;
   }
@@ -2226,9 +2227,9 @@ function updateEditButtonStyle() {
   const btn = document.getElementById('globalEditBtn');
   if (!btn) return;
   if (globalEditMode) {
-    btn.style.background = 'var(--accent2)';
+    btn.style.background = 'var(--accent)';
     btn.style.color = 'var(--bg)';
-    btn.style.borderColor = 'var(--accent2)';
+    btn.style.borderColor = 'var(--accent)';
     btn.style.fontWeight = '700';
   } else {
     btn.style.background = 'none';
@@ -2729,7 +2730,7 @@ function hierarchyGroupRowLeadHtml(label, options = {}) {
     borderRight = '2px solid var(--border)',
     prefix = '',
   } = options;
-  return `<div style="width:${width};flex-shrink:0;display:flex;align-items:center;padding:0 12px;font-size:0.7rem;font-family:var(--font-ui);font-weight:700;color:var(--accent2);border-right:${borderRight};box-sizing:border-box;">${prefix}${label}</div>`;
+  return `<div style="width:${width};flex-shrink:0;display:flex;align-items:center;padding:0 12px;font-size:0.7rem;font-family:var(--font-ui);font-weight:700;color:var(--accent);border-right:${borderRight};box-sizing:border-box;">${prefix}${label}</div>`;
 }
 
 function renderActiveView() {
@@ -3525,9 +3526,9 @@ function updateProjectModeUI() {
   const btn = document.getElementById('manageProjBtn');
   const activeManage = projectPanelState.manageMode;
   if (btn) {
-    btn.textContent = activeManage ? '✓ Klar' : '⚙ Hantera';
-    btn.style.color = activeManage ? 'var(--accent2)' : 'var(--muted)';
-    btn.style.borderColor = activeManage ? 'var(--accent2)' : 'var(--border)';
+    btn.innerHTML = activeManage ? '✓ Klar' : '⚙ Hantera';
+    btn.style.color = activeManage ? 'var(--accent)' : 'var(--muted)';
+    btn.style.borderColor = activeManage ? 'var(--accent)' : 'var(--border)';
   }
 }
 
@@ -6560,7 +6561,7 @@ function renderKalkyl() {
     qaPadding: loadQaPadding(),
     monthsPerYear: loadMonthsPerYear(),
     swimBy: kalkylViewState.getSwimBy(),
-    isLight: document.body.classList.contains('light-mode'),
+    isLight: document.body.classList.contains('bdo-mode'),
     helpers: { workItemEffort, workItemProject, roadmapValue, tshirtClass, roadmapClass },
   });
   wrap.innerHTML = html;
@@ -6800,7 +6801,7 @@ function renderRoadmapView() {
   const tshirtFteLookup = DevOpsTshirtSettingsData.fteLookup(loadTshirt2Data());
   const seSummaryHtml = DevOpsRoadmapView.renderSuperEpicSummary(epics, {
     roadmapValues: ['Now', 'Next', 'Later', 'Finishing', 'Continous'],
-    lightMode: document.body.classList.contains('light-mode'),
+    lightMode: document.body.classList.contains('bdo-mode'),
     affarsomField: AFFARSOM_FIELD_RM,
   }, {
     getFte: epic => {
@@ -9058,7 +9059,7 @@ function boardNativeRenderAxes(runtime) {
         if (!labelSpan) return;
         const oldText = milestone.label;
         labelSpan.contentEditable = 'true';
-        labelSpan.style.outline = '2px solid var(--accent2)';
+        labelSpan.style.outline = '2px solid var(--accent)';
         labelSpan.style.outlineOffset = '-1px';
         labelSpan.style.padding = '1px 3px';
         labelSpan.focus();
@@ -12170,7 +12171,7 @@ async function renderBoardTab() {
         <div class="board-right-head">
           <div class="board-header-title-wrap">
             <div class="board-header-title" title="${escHtml(boardTitle)}">🧩 ${escHtml(boardTitle)}</div>
-            <button class="btn btn-outline board-tool-button board-tool-button-small" onclick="boardRenameActiveTicket()" title="Byt namn pa board">✎</button>
+            <button class="btn btn-outline board-tool-button board-tool-button-small" onclick="boardRenameActiveTicket()" title="Byt namn på board" aria-label="Byt namn på board">✎</button>
           </div>
           <div class="board-header-tools">
             <span id="boardStatusText" class="board-header-status">${escHtml(boardHeaderStatusText)}</span>
@@ -12646,7 +12647,7 @@ function applySidebarCollapsed(collapsed) {
   const btn = document.getElementById('sidebarCollapseBtn');
   if (!btn) return;
   const state = DevOpsUiPreferences.sidebarButtonState(collapsed);
-  btn.textContent = state.text;
+  btn.textContent = collapsed ? '›' : '‹';
   btn.title = state.title;
   btn.setAttribute('aria-label', state.title);
 }

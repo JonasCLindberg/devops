@@ -329,12 +329,12 @@
   function renderDateAxis(months, today, columnWidth, totalWidth, dateToX) {
     const todayX = dateToX(today);
     const todayLine = todayX >= 0 && todayX <= totalWidth
-      ? `<div style="position:absolute;left:${todayX}px;top:0;bottom:0;width:2px;background:var(--accent2);opacity:0.45;z-index:3;pointer-events:none;"></div>`
+      ? `<div style="position:absolute;left:${todayX}px;top:0;bottom:0;width:2px;background:var(--accent);opacity:0.45;z-index:3;pointer-events:none;"></div>`
       : '';
     const gridLines = months.map((_, index) => `<div style="position:absolute;left:${index * columnWidth}px;top:0;bottom:0;width:1px;background:var(--border);opacity:0.4;pointer-events:none;"></div>`).join('');
     const monthHeaders = months.map(month => {
       const isCurrent = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth();
-      return `<div style="width:${columnWidth}px;flex-shrink:0;border-right:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:0.64rem;${isCurrent ? 'color:var(--accent2);font-weight:700;' : 'color:var(--muted);'}">${month.toLocaleDateString('sv-SE', { month: 'short', year: '2-digit' })}</div>`;
+      return `<div style="width:${columnWidth}px;flex-shrink:0;border-right:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:0.64rem;${isCurrent ? 'color:var(--accent);font-weight:700;' : 'color:var(--muted);'}">${month.toLocaleDateString('sv-SE', { month: 'short', year: '2-digit' })}</div>`;
     }).join('');
     return { todayLine, gridLines, monthHeaders };
   }
@@ -368,7 +368,7 @@
       if (globalEditMode) {
         return `<div style="height:${rowHeight}px;${borderBottom}box-sizing:border-box;display:flex;align-items:center;padding:0 4px;gap:2px;">
           <input class="tl-date-input" type="date" value="${value}" style="flex:1;min-width:0;" onchange="allItems.find(i=>i.id===${item.id}).fields['${field}']=this.value;saveField(${item.id},'${field}',this.value)">
-          <button onclick="(()=>{const item=allItems.find(i=>i.id===${item.id});if(!item)return;item.fields['${field}']=null;saveField(${item.id},'${field}','');setTimeout(()=>renderTimeline(),400);})()" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:0.8rem;padding:0 2px;flex-shrink:0;opacity:0.6;" title="Rensa datum">🗑</button>
+          <button onclick="(()=>{const item=allItems.find(i=>i.id===${item.id});if(!item)return;item.fields['${field}']=null;saveField(${item.id},'${field}','');setTimeout(()=>renderTimeline(),400);})()" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:0.8rem;padding:0 2px;flex-shrink:0;opacity:0.6;" title="Rensa datum" aria-label="Rensa datum">🗑</button>
         </div>`;
       }
       return `<div style="height:${rowHeight}px;${borderBottom}box-sizing:border-box;display:flex;align-items:center;justify-content:center;">
@@ -399,9 +399,9 @@
         ? +((reach * impact * confidence) / effort).toFixed(1)
         : null;
       return `<div style="height:${rowHeight}px;${borderBottom}box-sizing:border-box;display:flex;align-items:center;">
-        <span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${wsjf != null ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;" title="WSJF">${wsjf != null ? wsjf : '–'}</span>
+        <span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${wsjf != null ? 'var(--accent)' : 'var(--muted)'};flex-shrink:0;" title="WSJF">${wsjf != null ? wsjf : '–'}</span>
         <span style="width:${scoreWidth}px;text-align:center;font-size:0.74rem;flex-shrink:0;border-left:1px solid var(--border);" title="MoSCoW">${moscow ? `<span style="color:${moscowColor};font-weight:700;font-size:0.66rem;">${moscow}</span>` : '–'}</span>
-        <span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${rice != null ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;border-left:1px solid var(--border);" title="RICE">${rice != null ? rice : '–'}</span>
+        <span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${rice != null ? 'var(--accent)' : 'var(--muted)'};flex-shrink:0;border-left:1px solid var(--border);" title="RICE">${rice != null ? rice : '–'}</span>
       </div>`;
     }).join('');
   }
@@ -449,10 +449,10 @@
         ? +((reach * impact * confidence) / effort).toFixed(1)
         : null;
       const timeSave = fields[timeSaveField] != null && fields[timeSaveField] !== '' ? Number(fields[timeSaveField]) : null;
-      const scores = `<span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${wsjf != null ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;" title="WSJF">${wsjf != null ? wsjf : '–'}</span>`
+      const scores = `<span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${wsjf != null ? 'var(--accent)' : 'var(--muted)'};flex-shrink:0;" title="WSJF">${wsjf != null ? wsjf : '–'}</span>`
         + `<span style="width:${scoreWidth}px;text-align:center;font-size:0.74rem;flex-shrink:0;border-left:1px solid var(--border);" title="MoSCoW">${moscow ? `<span style="color:${moscowColor};font-weight:700;font-size:0.66rem;">${moscow}</span>` : '–'}</span>`
-        + `<span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${rice != null ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;border-left:1px solid var(--border);" title="RICE">${rice != null ? rice : '–'}</span>`
-        + `<span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${timeSave != null && Number.isFinite(timeSave) ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;border-left:1px solid var(--border);" title="Tidsbesparing">${timeSave != null && Number.isFinite(timeSave) ? Math.round(timeSave) : '–'}</span>`;
+        + `<span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${rice != null ? 'var(--accent)' : 'var(--muted)'};flex-shrink:0;border-left:1px solid var(--border);" title="RICE">${rice != null ? rice : '–'}</span>`
+        + `<span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${timeSave != null && Number.isFinite(timeSave) ? 'var(--accent)' : 'var(--muted)'};flex-shrink:0;border-left:1px solid var(--border);" title="Tidsbesparing">${timeSave != null && Number.isFinite(timeSave) ? Math.round(timeSave) : '–'}</span>`;
       return `<div style="display:flex;align-items:center;">${label}${scores}</div>`;
     }).join('');
   }

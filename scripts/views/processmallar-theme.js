@@ -8,7 +8,7 @@
       const bodyClasses = host.document.body.classList;
       const rootStyle = host.getComputedStyle(host.document.documentElement);
       const accent = rootStyle.getPropertyValue('--accent').trim() || '#e81838';
-      const accent2 = rootStyle.getPropertyValue('--accent2').trim() || '#2e5fa3';
+      const accent2 = rootStyle.getPropertyValue('--accent').trim() || '#2e5fa3';
       const surface = rootStyle.getPropertyValue('--surface').trim() || '#161b22';
       const surface2 = rootStyle.getPropertyValue('--surface2').trim() || '#1c2230';
       const bdoRed = '#e81838';

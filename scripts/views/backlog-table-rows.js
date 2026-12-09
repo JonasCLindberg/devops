@@ -43,13 +43,13 @@
         const projectEffort = effortByProject[lookupKey];
         const projectRemaining = remainingByProject[lookupKey];
         const effortCell = projectEffort != null
-          ? `<span style="font-family:var(--font-mono);font-size:0.8rem;color:var(--accent2);font-weight:700;">${projectEffort} <span style="color:var(--muted);font-size:0.71rem">Σ</span></span>`
+          ? `<span style="font-family:var(--font-mono);font-size:0.8rem;color:var(--accent);font-weight:700;">${projectEffort} <span style="color:var(--muted);font-size:0.71rem">Σ</span></span>`
           : '';
         const remainingCell = projectRemaining != null
           ? `<span style="font-family:var(--font-mono);font-size:0.8rem;color:var(--muted);font-weight:700;">${projectRemaining} <span style="color:var(--muted);font-size:0.71rem">Σ</span></span>`
           : '';
         const roadmapColors = { Now: '#6bdb78', Next: '#79c0ff', Later: '#ff8a80', Finishing: '#f0c040', Continous: '#d2a8ff' };
-        const color = roadmapMode && roadmapKey && roadmapKey !== '–' ? (roadmapColors[roadmapKey] || 'var(--accent2)') : 'var(--accent2)';
+        const color = roadmapMode && roadmapKey && roadmapKey !== '–' ? (roadmapColors[roadmapKey] || 'var(--accent)') : 'var(--accent)';
         return `<tr class="project-row">
           <td class="title-cell"><a style="color:${color};text-decoration:none;font-weight:700;" class="ao-badge ${isAoMode ? aoClass(projectName) : ''}">${projectName}</a></td>
           <td data-col="id" class="id-cell">–</td>
@@ -89,7 +89,7 @@
       const affarsomField = 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14';
       const affarsomValue = fields[affarsomField] || '';
       const valueAreaCell = globalEditMode
-        ? `<div style="display:flex;align-items:center;gap:3px;"><select class="prio-select" onchange="saveField(${item.id},'${affarsomField}',this.value)"><option value="" ${!affarsomValue ? 'selected' : ''}>–</option>${affarsomOptions.map(option => `<option value="${option}" ${affarsomValue === option ? 'selected' : ''}>${option}</option>`).join('')}</select>${affarsomValue ? `<button class="prio-trash" onclick="saveField(${item.id},'${affarsomField}','')" title="Rensa">🗑</button>` : ''}</div>`
+        ? `<div style="display:flex;align-items:center;gap:3px;"><select class="prio-select" onchange="saveField(${item.id},'${affarsomField}',this.value)"><option value="" ${!affarsomValue ? 'selected' : ''}>–</option>${affarsomOptions.map(option => `<option value="${option}" ${affarsomValue === option ? 'selected' : ''}>${option}</option>`).join('')}</select>${affarsomValue ? `<button class="prio-trash" onclick="saveField(${item.id},'${affarsomField}','')" title="Rensa" aria-label="Rensa">🗑</button>` : ''}</div>`
         : affarsomValue ? `<span class="ao-badge ${aoClass(affarsomValue)}">${affarsomValue}</span>` : '<span style="color:var(--muted)">–</span>';
       const project = workItemProject(item, '');
       const ownEffort = workItemEffort(item);
@@ -146,7 +146,7 @@
         <td data-col="tshirt" style="text-align:center;">${globalEditMode ? `<div style="display:flex;align-items:center;gap:2px;flex-wrap:nowrap;">${['XS', 'S', 'M', 'L', 'XL', 'XXL'].map(size => { const active = fields['Custom.Tshirt'] === size; return `<button onclick="saveField(${item.id},'Custom.Tshirt','${active ? '' : size}')" style="padding:1px 4px;font-size:0.64rem;font-family:var(--font-mono);border-radius:3px;cursor:pointer;border:1px solid ${active ? 'transparent' : 'var(--border)'};background:${active ? 'rgba(88,166,255,.2)' : 'var(--surface2)'};color:${active ? 'var(--accent)' : 'var(--muted)'};transition:all .1s;flex-shrink:0;" title="${active ? 'Klicka för att rensa' : size}">${size}</button>`; }).join('')}</div>` : fields['Custom.Tshirt'] ? `<span class="tshirt-badge ${tshirtClass(fields['Custom.Tshirt'])}">${fields['Custom.Tshirt']}</span>` : '<span style="color:var(--muted)">–</span>'}</td>
         <td data-col="remaining" style="text-align:center; font-family:var(--font-mono); font-size:0.88rem; color:var(--muted)">${remainingDisplay}</td>
         <td data-col="roadmap" style="text-align:center;">${globalEditMode ? `<select class="prio-select" onchange="saveField(${item.id},'Custom.Roadmap',this.value)"><option value="" ${!fields['Custom.Roadmap'] ? 'selected' : ''}>–</option>${roadmapValues.map(value => `<option value="${value}" ${normalizeRoadmapValue(fields['Custom.Roadmap'], '') === value ? 'selected' : ''}>${value}</option>`).join('')}</select>` : roadmapValue(item, '') ? `<span class="roadmap-badge ${roadmapClass(roadmapValue(item, ''))}">${roadmapValue(item, '')}</span>` : '<span style="color:var(--muted)">–</span>'}</td>
-        <td data-col="milestone" style="font-family:var(--font-ui);font-size:0.84rem;color:var(--accent2)">${fields['Custom.Milestone'] || '<span style="color:var(--muted)">–</span>'}</td>
+        <td data-col="milestone" style="font-family:var(--font-ui);font-size:0.84rem;color:var(--accent)">${fields['Custom.Milestone'] || '<span style="color:var(--muted)">–</span>'}</td>
         <td data-col="superepic" style="font-family:var(--font-ui);font-size:0.84rem;color:var(--muted)">${globalEditMode ? `<input type="text" class="prio-select" value="${fields['Custom.SuperEpic'] || ''}" placeholder="–" onchange="saveField(${item.id},'Custom.SuperEpic',this.value)" style="width:110px;font-family:var(--font-ui);font-size:0.84rem;" />` : fields['Custom.SuperEpic'] || '<span style="color:var(--muted)">–</span>'}</td>
         <td data-col="maconomy" style="font-family:var(--font-mono);font-size:0.84rem;color:var(--muted)">${globalEditMode ? `<input type="text" class="prio-select" value="${fields['Custom.Maconomy'] || ''}" placeholder="–" onchange="saveField(${item.id},'Custom.Maconomy',this.value)" style="width:90px;font-family:var(--font-mono);font-size:0.84rem;" />` : fields['Custom.Maconomy'] || '<span style="color:var(--muted)">–</span>'}</td>
         <td data-col="targetapps" style="font-size:0.86rem;color:var(--text)">${globalEditMode ? `<input type="text" class="prio-select" value="${fields['Custom.Targetapps'] || ''}" placeholder="–" onchange="saveField(${item.id},'Custom.Targetapps',this.value)" style="width:110px;font-family:var(--font-ui);font-size:0.84rem;" />` : fields['Custom.Targetapps'] || '<span style="color:var(--muted)">–</span>'}</td>

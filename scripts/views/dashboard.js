@@ -167,7 +167,7 @@
     const makeEffortList = (map, colorFn) => Object.entries(map)
       .sort((a, b) => b[1] - a[1])
       .map(([label, effort]) => {
-        const color = colorFn ? colorFn(label) : 'var(--accent2)';
+        const color = colorFn ? colorFn(label) : 'var(--accent)';
         return `<div class="dash-bar-row">
           <div class="dash-bar-label dash-bar-label-medium">${label}</div>
           <div class="dash-bar-track"><div class="dash-bar-fill" style="width:${Math.round(effort/Math.max(...Object.values(map))*100)}%;background:${color};opacity:0.6;"></div></div>
@@ -205,7 +205,7 @@
       ${makeSegmented('Status-fördelning', statusKey, label => statusColors[label] || 'var(--muted)')}
       ${makeSegmented('Fördelning per Typ', typeKey, label => typeColors[label] || 'var(--muted)')}
       ${makeSegmented('Fördelning per Affärsområde', aoKey, label => aoColors[label] || 'var(--muted)')}
-      ${makeSegmented('Fördelning per App', item => workItemProject(item, '–') || '–', () => 'var(--accent2)')}
+      ${makeSegmented('Fördelning per App', item => workItemProject(item, '–') || '–', () => 'var(--accent)')}
       ${makeSegmented('Fördelning per Roadmap', roadmapKey, label => roadmapColors[label] || 'var(--muted)')}
     </div>`;
   }

@@ -79,9 +79,9 @@
       const rowSpan = codeEpics.length > 1 ? ` rowspan="${codeEpics.length}"` : '';
       const spacerRow = '<tr class="kost-report-spacer"><td colspan="8"></td></tr>';
       return `<tr style="background:rgba(88,166,255,.07);border-top:3px solid var(--border);">
-        <td${rowSpan} style="font-family:var(--font-mono);font-weight:700;color:var(--accent2);vertical-align:top;padding:8px 10px 8px 0;white-space:nowrap;font-size:0.84rem;">${code}</td>
-        <td${rowSpan} style="font-weight:700;color:var(--accent2);font-size:0.84rem;vertical-align:top;padding:8px 12px 8px 0;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</td>
-        <td${rowSpan} class="num" style="font-family:var(--font-mono);font-weight:700;color:var(--accent2);vertical-align:top;padding:8px 16px 8px 0;white-space:nowrap;">${value > 0 ? formatValue(value) : ''}</td>
+        <td${rowSpan} style="font-family:var(--font-mono);font-weight:700;color:var(--accent);vertical-align:top;padding:8px 10px 8px 0;white-space:nowrap;font-size:0.84rem;">${code}</td>
+        <td${rowSpan} style="font-weight:700;color:var(--accent);font-size:0.84rem;vertical-align:top;padding:8px 12px 8px 0;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</td>
+        <td${rowSpan} class="num" style="font-family:var(--font-mono);font-weight:700;color:var(--accent);vertical-align:top;padding:8px 16px 8px 0;white-space:nowrap;">${value > 0 ? formatValue(value) : ''}</td>
         ${epicRows}
       </tr>${spacerRow}`;
     }).join('');

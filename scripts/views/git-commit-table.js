@@ -16,14 +16,14 @@
         const workItemId = Number(reference?.id || String(reference?.url || '').match(/workItems\/(\d+)/i)?.[1] || 0);
         if (!workItemId) return '';
         const workItemUrl = `https://dev.azure.com/${helpers.organization}/${encodeURIComponent(entry.project)}/_workitems/edit/${workItemId}`;
-        return `<a href="${helpers.escHtml(workItemUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent2);text-decoration:none;margin-right:6px;">#${workItemId}</a>`;
+        return `<a href="${helpers.escHtml(workItemUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;margin-right:6px;">#${workItemId}</a>`;
       }).join('') || '–';
       const ticketInfo = helpers.getTicketInfo(commit);
       const rowValues = [
         displayDate,
         entry.project,
         entry.repository?.name || '–',
-        `<a href="${helpers.escHtml(commitUrl)}" target="_blank" rel="noopener noreferrer" title="${helpers.escHtml(commitId)}" style="font-family:var(--font-mono);color:var(--accent2);text-decoration:none;">${helpers.escHtml(shortId)}</a>`,
+        `<a href="${helpers.escHtml(commitUrl)}" target="_blank" rel="noopener noreferrer" title="${helpers.escHtml(commitId)}" style="font-family:var(--font-mono);color:var(--accent);text-decoration:none;">${helpers.escHtml(shortId)}</a>`,
         author.name || '–',
         workItemsHtml,
         ticketInfo.ids.join(';') || '–',

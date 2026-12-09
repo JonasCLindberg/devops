@@ -108,8 +108,8 @@
       const stateEsc = String(columnState).replace(/'/g, "\\'");
       const editControls = globalEditMode
         ? `<span class="kanban-col-edit-controls">
-            <button class="kanban-col-move-btn" onclick="kanbanMoveStateColumn('${stateEsc}', -1)" title="Flytta kolumn åt vänster" ${index === 0 ? 'disabled' : ''}>←</button>
-            <button class="kanban-col-move-btn" onclick="kanbanMoveStateColumn('${stateEsc}', 1)" title="Flytta kolumn åt höger" ${index === (visibleStates.length - 1) ? 'disabled' : ''}>→</button>
+            <button class="kanban-col-move-btn" onclick="kanbanMoveStateColumn('${stateEsc}', -1)" title="Flytta kolumn åt vänster" aria-label="Flytta kolumn åt vänster" ${index === 0 ? 'disabled' : ''}>←</button>
+            <button class="kanban-col-move-btn" onclick="kanbanMoveStateColumn('${stateEsc}', 1)" title="Flytta kolumn åt höger" aria-label="Flytta kolumn åt höger" ${index === (visibleStates.length - 1) ? 'disabled' : ''}>→</button>
           </span>`
         : '';
 
@@ -186,11 +186,11 @@
               <button class="btn btn-outline kanban-action-button" onclick="kanbanApplyDatePreset(1)">1 dag</button>
               <button class="btn btn-outline kanban-action-button" onclick="kanbanApplyDatePreset(7)">1 vecka</button>
               <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:var(--font-ui);letter-spacing:0;user-select:none;cursor:pointer;">
-                <input type="checkbox" ${state.showEmptyColumns ? 'checked' : ''} onchange="kanbanToggleShowEmptyColumns(this.checked)" style="margin:0;accent-color:var(--accent2);" />
+                <input type="checkbox" ${state.showEmptyColumns ? 'checked' : ''} onchange="kanbanToggleShowEmptyColumns(this.checked)" style="margin:0;accent-color:var(--accent);" />
                 Visa tomma kolumner
               </label>
               <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:var(--font-ui);letter-spacing:0;user-select:none;cursor:pointer;">
-                <input type="checkbox" ${state.showDaysInState ? 'checked' : ''} onchange="kanbanToggleShowDaysInState(this.checked)" style="margin:0;accent-color:var(--accent2);" />
+                <input type="checkbox" ${state.showDaysInState ? 'checked' : ''} onchange="kanbanToggleShowDaysInState(this.checked)" style="margin:0;accent-color:var(--accent);" />
                 Dagar i state
               </label>
               <span class="kanban-type-filters">

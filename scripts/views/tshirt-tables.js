@@ -23,7 +23,7 @@
         <td style="text-align:right;font-family:var(--font-mono);color:var(--muted);">${row.fibonacci}</td>
         <td style="text-align:right;">${weeksCell}</td>
         <td style="text-align:right;">${peopleCell}</td>
-        <td style="text-align:right;font-family:var(--font-mono);color:var(--accent2);">${fte}</td>
+        <td style="text-align:right;font-family:var(--font-mono);color:var(--accent);">${fte}</td>
         <td style="font-family:var(--font-ui);font-size:0.84rem;color:var(--muted);">${row.ticketSize}</td>
         <td style="font-size:0.84rem;color:var(--text);">${row.kommentar}</td>
       </tr>`;

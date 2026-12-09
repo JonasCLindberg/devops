@@ -1,15 +1,13 @@
 (function initializeDevOpsUiPreferences(global) {
-  const THEME_CLASSES = Object.freeze({ light: 'light-mode', bdo: 'bdo-mode' });
+  const THEME_CLASSES = Object.freeze({ bdo: 'bdo-mode' });
 
-  // Theme from body classes: "bdo" (light BDO theme), "light" (legacy) or "dark".
+  // Theme from body classes: "bdo" (light BDO theme) or "dark".
   function themeFromClassList(classList) {
-    if (classList.contains(THEME_CLASSES.bdo)) return 'bdo';
-    if (classList.contains(THEME_CLASSES.light)) return 'light';
-    return 'dark';
+    return classList.contains(THEME_CLASSES.bdo) ? 'bdo' : 'dark';
   }
 
   function applyThemeClasses(classList, theme) {
-    classList.remove(THEME_CLASSES.light, THEME_CLASSES.bdo);
+    classList.remove(THEME_CLASSES.bdo);
     if (THEME_CLASSES[theme]) classList.add(THEME_CLASSES[theme]);
   }
 
