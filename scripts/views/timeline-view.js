@@ -80,23 +80,23 @@
         </select>
       </div>` : ''}
       <div class="tl-body">
-        <div style="flex-shrink:0;width:${listWidth}px;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;">
-          <div style="height:${headerHeight}px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);display:flex;align-items:center;padding:0 12px;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);">
+        <div class="timeline-list-shell" style="width:${listWidth}px;">
+          <div class="timeline-list-header" style="height:${headerHeight}px;">
             ${listHeaderHtml}
           </div>
           ${listRowsHtml}
         </div>
-        <div style="flex:1;overflow-x:auto;display:flex;flex-direction:column;">
-          <div style="height:${headerHeight}px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);display:flex;width:${totalWidth}px;">${monthHeaders}</div>
+        <div class="timeline-chart-shell">
+          <div class="timeline-chart-header" style="height:${headerHeight}px;width:${totalWidth}px;">${monthHeaders}</div>
           <div id="tl-chart-rows" style="position:relative;width:${totalWidth}px;">${gridLines}${todayLine}${chartRowsHtml}</div>
         </div>
         ${globalEditMode ? `
-        <div style="flex-shrink:0;width:${dateColumnWidth}px;border-left:2px solid var(--border);display:flex;flex-direction:column;">
-          <div style="height:${headerHeight}px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);">Start</div>
+        <div class="timeline-date-shell timeline-start-shell" style="width:${dateColumnWidth}px;">
+          <div class="timeline-date-header" style="height:${headerHeight}px;">Start</div>
           ${startHtml}
         </div>
-        <div style="flex-shrink:0;width:${dateColumnWidth}px;border-left:1px solid var(--border);display:flex;flex-direction:column;">
-          <div style="height:${headerHeight}px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);">Target</div>
+        <div class="timeline-date-shell timeline-target-shell" style="width:${dateColumnWidth}px;">
+          <div class="timeline-date-header" style="height:${headerHeight}px;">Target</div>
           ${targetHtml}
         </div>` : ''}
       </div>
@@ -334,7 +334,7 @@
     const gridLines = months.map((_, index) => `<div style="position:absolute;left:${index * columnWidth}px;top:0;bottom:0;width:1px;background:var(--border);opacity:0.4;pointer-events:none;"></div>`).join('');
     const monthHeaders = months.map(month => {
       const isCurrent = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth();
-      return `<div style="width:${columnWidth}px;flex-shrink:0;border-right:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;${isCurrent ? 'color:var(--accent2);font-weight:700;' : 'color:var(--muted);'}">${month.toLocaleDateString('sv-SE', { month: 'short', year: '2-digit' })}</div>`;
+      return `<div style="width:${columnWidth}px;flex-shrink:0;border-right:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:0.64rem;${isCurrent ? 'color:var(--accent2);font-weight:700;' : 'color:var(--muted);'}">${month.toLocaleDateString('sv-SE', { month: 'short', year: '2-digit' })}</div>`;
     }).join('');
     return { todayLine, gridLines, monthHeaders };
   }
@@ -372,7 +372,7 @@
         </div>`;
       }
       return `<div style="height:${rowHeight}px;${borderBottom}box-sizing:border-box;display:flex;align-items:center;justify-content:center;">
-        <span style="font-family:'IBM Plex Mono',monospace;font-size:0.71rem;color:${value ? 'var(--text)' : 'var(--muted)'};">${value || '–'}</span>
+        <span style="font-family:var(--font-mono);font-size:0.71rem;color:${value ? 'var(--text)' : 'var(--muted)'};">${value || '–'}</span>
       </div>`;
     }).join('');
   }
@@ -399,9 +399,9 @@
         ? +((reach * impact * confidence) / effort).toFixed(1)
         : null;
       return `<div style="height:${rowHeight}px;${borderBottom}box-sizing:border-box;display:flex;align-items:center;">
-        <span style="width:${scoreWidth}px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.74rem;font-weight:700;color:${wsjf != null ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;" title="WSJF">${wsjf != null ? wsjf : '–'}</span>
+        <span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${wsjf != null ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;" title="WSJF">${wsjf != null ? wsjf : '–'}</span>
         <span style="width:${scoreWidth}px;text-align:center;font-size:0.74rem;flex-shrink:0;border-left:1px solid var(--border);" title="MoSCoW">${moscow ? `<span style="color:${moscowColor};font-weight:700;font-size:0.66rem;">${moscow}</span>` : '–'}</span>
-        <span style="width:${scoreWidth}px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.74rem;font-weight:700;color:${rice != null ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;border-left:1px solid var(--border);" title="RICE">${rice != null ? rice : '–'}</span>
+        <span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${rice != null ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;border-left:1px solid var(--border);" title="RICE">${rice != null ? rice : '–'}</span>
       </div>`;
     }).join('');
   }
@@ -449,10 +449,10 @@
         ? +((reach * impact * confidence) / effort).toFixed(1)
         : null;
       const timeSave = fields[timeSaveField] != null && fields[timeSaveField] !== '' ? Number(fields[timeSaveField]) : null;
-      const scores = `<span style="width:${scoreWidth}px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.74rem;font-weight:700;color:${wsjf != null ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;" title="WSJF">${wsjf != null ? wsjf : '–'}</span>`
+      const scores = `<span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${wsjf != null ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;" title="WSJF">${wsjf != null ? wsjf : '–'}</span>`
         + `<span style="width:${scoreWidth}px;text-align:center;font-size:0.74rem;flex-shrink:0;border-left:1px solid var(--border);" title="MoSCoW">${moscow ? `<span style="color:${moscowColor};font-weight:700;font-size:0.66rem;">${moscow}</span>` : '–'}</span>`
-        + `<span style="width:${scoreWidth}px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.74rem;font-weight:700;color:${rice != null ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;border-left:1px solid var(--border);" title="RICE">${rice != null ? rice : '–'}</span>`
-        + `<span style="width:${scoreWidth}px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.74rem;font-weight:700;color:${timeSave != null && Number.isFinite(timeSave) ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;border-left:1px solid var(--border);" title="Tidsbesparing">${timeSave != null && Number.isFinite(timeSave) ? Math.round(timeSave) : '–'}</span>`;
+        + `<span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${rice != null ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;border-left:1px solid var(--border);" title="RICE">${rice != null ? rice : '–'}</span>`
+        + `<span style="width:${scoreWidth}px;text-align:center;font-family:var(--font-mono);font-size:0.74rem;font-weight:700;color:${timeSave != null && Number.isFinite(timeSave) ? 'var(--accent2)' : 'var(--muted)'};flex-shrink:0;border-left:1px solid var(--border);" title="Tidsbesparing">${timeSave != null && Number.isFinite(timeSave) ? Math.round(timeSave) : '–'}</span>`;
       return `<div style="display:flex;align-items:center;">${label}${scores}</div>`;
     }).join('');
   }
@@ -494,9 +494,9 @@
         const width = endX - startX;
         const dimmed = !target ? ';opacity:0.65' : '';
         if (globalEditMode) {
-          bar = `<div class="tl-draggable" data-id="${item.id}" data-sf="${startField}" data-tf="${targetField}" style="position:absolute;left:${startX}px;width:${width}px;height:16px;top:${(rowHeight - 16) / 2}px;border-radius:8px;background:${color}${dimmed};display:flex;align-items:center;padding:0 4px;overflow:hidden;font-size:0.86rem;font-family:'IBM Plex Mono',monospace;color:#fff;font-weight:700;white-space:nowrap;cursor:grab;" title="${formatDate(start)} → ${target ? formatDate(target) : 'idag'}${!target ? ' ⚠' : ''}"><div class="tl-drag-left tl-drag-handle"></div><span style="flex:1;overflow:hidden;text-overflow:ellipsis;pointer-events:none;">${tshirt}</span><div class="tl-drag-right tl-drag-handle"></div></div>`;
+          bar = `<div class="tl-draggable" data-id="${item.id}" data-sf="${startField}" data-tf="${targetField}" style="position:absolute;left:${startX}px;width:${width}px;height:16px;top:${(rowHeight - 16) / 2}px;border-radius:8px;background:${color}${dimmed};display:flex;align-items:center;padding:0 4px;overflow:hidden;font-size:0.86rem;font-family:var(--font-mono);color:#fff;font-weight:700;white-space:nowrap;cursor:grab;" title="${formatDate(start)} → ${target ? formatDate(target) : 'idag'}${!target ? ' ⚠' : ''}"><div class="tl-drag-left tl-drag-handle"></div><span style="flex:1;overflow:hidden;text-overflow:ellipsis;pointer-events:none;">${tshirt}</span><div class="tl-drag-right tl-drag-handle"></div></div>`;
         } else {
-          bar = `<div style="position:absolute;left:${startX}px;width:${width}px;height:16px;top:${(rowHeight - 16) / 2}px;border-radius:8px;background:${color}${dimmed};display:flex;align-items:center;padding:0 6px;overflow:hidden;font-size:0.86rem;font-family:'IBM Plex Mono',monospace;color:#fff;font-weight:700;white-space:nowrap;" title="${formatDate(start)} → ${target ? formatDate(target) : 'idag'}${!target ? ' ⚠' : ''}">${tshirt}</div>`;
+          bar = `<div style="position:absolute;left:${startX}px;width:${width}px;height:16px;top:${(rowHeight - 16) / 2}px;border-radius:8px;background:${color}${dimmed};display:flex;align-items:center;padding:0 6px;overflow:hidden;font-size:0.86rem;font-family:var(--font-mono);color:#fff;font-weight:700;white-space:nowrap;" title="${formatDate(start)} → ${target ? formatDate(target) : 'idag'}${!target ? ' ⚠' : ''}">${tshirt}</div>`;
         }
       } else if (startX !== null) {
         bar = `<div style="position:absolute;left:${startX}px;width:14px;height:14px;top:${(rowHeight - 14) / 2}px;border-radius:50%;background:${color};opacity:0.7;" title="Start: ${formatDate(start)}"></div>`;

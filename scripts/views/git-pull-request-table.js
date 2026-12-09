@@ -2,7 +2,7 @@
   function render(pullRequests, helpers) {
     const headers = ['Skapad / stängd', 'Projekt', 'Repository', 'PR', 'Titel', 'Status', 'Författare', 'Branches', 'Work items'];
     const gridStyle = 'display:grid;grid-template-columns:160px 140px 170px 90px 260px 110px 180px 260px minmax(160px,1fr);min-width:1530px;';
-    const header = `<div style="${gridStyle}position:sticky;top:0;z-index:1;background:var(--surface2);border-bottom:2px solid var(--border);font-size:.7rem;font-family:'IBM Plex Mono',monospace;color:var(--muted);text-transform:uppercase;">${headers.map(label => `<div style="padding:10px 8px;">${label}</div>`).join('')}</div>`;
+    const header = `<div style="${gridStyle}position:sticky;top:0;z-index:1;background:var(--surface2);border-bottom:2px solid var(--border);font-size:.7rem;font-family:var(--font-ui);color:var(--muted);">${headers.map(label => `<div style="padding:10px 8px;">${label}</div>`).join('')}</div>`;
     const rows = (pullRequests || []).map(entry => {
       const pullRequest = entry.pullRequest || {};
       const pullRequestId = Number(pullRequest.pullRequestId || 0);

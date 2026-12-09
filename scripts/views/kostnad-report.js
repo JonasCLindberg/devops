@@ -60,7 +60,7 @@
         ? months.some(month => isEpicActiveInMonth(epic, month))
         : isEpicActiveInMonth(epic, selectedMonth));
       const epicRows = codeEpics.length === 0
-        ? '<td style="color:var(--muted);font-size:0.84rem;padding:8px 8px;">–</td><td></td><td></td><td></td><td></td>'
+        ? '<td class="kost-report-empty">–</td><td></td><td></td><td></td><td></td>'
         : codeEpics.map((epic, index) => {
           const fields = epic.fields || {};
           const roadmap = normalizeRoadmapValue(fields['Custom.Roadmap'], '–');
@@ -69,19 +69,19 @@
           const state = fields['System.State'] || '–';
           const roadmapColor = ROADMAP_COLORS[roadmap] || 'var(--muted)';
           const tshirtClass = TSHIRT_CLASSES[tshirt] || '';
-          const cells = `<td style="font-size:0.86rem;color:var(--text);padding:5px 12px 5px 8px;border-left:2px solid var(--border);">${fields['System.Title'] || '#'+epic.id}</td>
+          const cells = `<td class="kost-report-epic-title">${fields['System.Title'] || '#'+epic.id}</td>
             <td style="padding:5px 8px;"><span style="font-size:0.86rem;padding:1px 6px;border-radius:3px;border:1px solid ${roadmapColor};color:${roadmapColor};white-space:nowrap;">${roadmap}</span></td>
-            <td style="font-size:0.84rem;color:var(--muted);padding:5px 8px;white-space:nowrap;">${state}</td>
+            <td class="kost-report-state">${state}</td>
             <td style="padding:5px 8px;">${tshirt !== '–' ? `<span class="tshirt-badge ${tshirtClass}" style="font-size:0.6rem;">${tshirt}</span>` : '–'}</td>
-            <td style="font-size:0.84rem;color:var(--muted);padding:5px 8px;">${area}</td>`;
+            <td class="kost-report-area">${area}</td>`;
           return index === 0 ? cells : `</tr><tr style="background:rgba(88,166,255,.04);">${cells}`;
         }).join('');
       const rowSpan = codeEpics.length > 1 ? ` rowspan="${codeEpics.length}"` : '';
-      const spacerRow = '<tr style="background:rgba(0,0,0,0);"><td colspan="8" style="height:16px;border:none;background:rgba(125,133,144,.08);"></td></tr>';
+      const spacerRow = '<tr class="kost-report-spacer"><td colspan="8"></td></tr>';
       return `<tr style="background:rgba(88,166,255,.07);border-top:3px solid var(--border);">
-        <td${rowSpan} style="font-family:'IBM Plex Mono',monospace;font-weight:700;color:var(--accent2);vertical-align:top;padding:8px 10px 8px 0;white-space:nowrap;font-size:0.84rem;">${code}</td>
+        <td${rowSpan} style="font-family:var(--font-mono);font-weight:700;color:var(--accent2);vertical-align:top;padding:8px 10px 8px 0;white-space:nowrap;font-size:0.84rem;">${code}</td>
         <td${rowSpan} style="font-weight:700;color:var(--accent2);font-size:0.84rem;vertical-align:top;padding:8px 12px 8px 0;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</td>
-        <td${rowSpan} class="num" style="font-family:'IBM Plex Mono',monospace;font-weight:700;color:var(--accent2);vertical-align:top;padding:8px 16px 8px 0;white-space:nowrap;">${value > 0 ? formatValue(value) : ''}</td>
+        <td${rowSpan} class="num" style="font-family:var(--font-mono);font-weight:700;color:var(--accent2);vertical-align:top;padding:8px 16px 8px 0;white-space:nowrap;">${value > 0 ? formatValue(value) : ''}</td>
         ${epicRows}
       </tr>${spacerRow}`;
     }).join('');
@@ -98,8 +98,8 @@
         </tr></thead><tbody>${groupRows}</tbody>
       </table>`;
 
-    return `<div><div class="kost-month-bar" style="margin-bottom:14px;">${monthButtons}</div></div>
-      <div style="font-size:0.8rem;font-family:'Manrope',sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent2);margin-bottom:10px;padding-bottom:8px;border-bottom:2px solid var(--border);">Epics per Maconomy</div>
+    return `<div class="kost-report-wrapper"><div class="kost-month-bar kost-report-month-bar">${monthButtons}</div></div>
+      <div class="kost-report-title">Epics per Maconomy</div>
       ${epicTable}`;
   }
 

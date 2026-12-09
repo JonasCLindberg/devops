@@ -1033,7 +1033,7 @@
         modelButtons.includes('class="group-btn active"') && modelButtons.includes("setPrioriteringModel('rice')") && modelButtons.includes('Tidsbesparing'),
         targetAppsFilter.includes('Alpha') && targetAppsFilter.includes('Beta') && targetAppsFilter.includes('selected') && !targetAppsFilter.includes('Ignored') && noTargetAppsFilter === '',
         shell.indexOf('<nav>Grouping</nav>') < shell.indexOf('<div>Filters</div>') && shell.indexOf('<strong>WSJF</strong>') < shell.indexOf('<header>Epic</header>') && shell.indexOf('<header>Epic</header>') < shell.indexOf('<article>Rows</article>'),
-        shell.includes('width:400px') && shell.includes('height:40px') && shell.includes('overflow:auto;'),
+        shell.includes('width:400px') && shell.includes('height:40px') && shell.includes('prio-shell-rows') && shell.includes('prio-model-header'),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
@@ -4670,13 +4670,15 @@
         ...base,
         theme: 'bdo',
         hasSelectedProjects: true,
+        portfolioHeaderVisible: true,
         editMode: true,
         maconomyDb: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(i => [`1020${i}`, `Projekt ${i}`])),
       });
       const checks = [
         state.isActive() && !otherState.isActive(),
         html.includes('value="dark" checked') && !html.includes('value="bdo" checked') && edit.includes('value="bdo" checked'),
-        html.includes('id="settingsAuditBtn" onclick="showTab(\'audit\')" style="width:auto;padding:6px 16px;font-size:0.84rem;" disabled') && !edit.includes('font-size:0.84rem;" disabled>👥'),
+        html.includes('id="settingsAuditBtn"') && html.includes('settings-action-button') && html.includes('onclick="showTab(\'audit\')"') && html.includes(' disabled'),
+        html.includes('id="settingsPortfolioHeaderToggle"') && !html.includes('id="settingsPortfolioHeaderToggle" checked') && edit.includes('id="settingsPortfolioHeaderToggle" checked'),
         html.includes('onchange="toggleColSetting(\'normal\',\'title\',this.checked)"> Titel') && html.includes('<input type="checkbox" checked onchange="toggleColSetting(\'normal\',\'title\''),
         html.includes('<input type="checkbox"  onchange="toggleColSetting(\'focus\',\'title\'') && html.includes('<input type="checkbox" checked onchange="toggleColSetting(\'focus\',\'state\''),
         html.includes("toggleStatusSetting('active',this.checked)\"> Aktiva") && html.includes('(active, in progress)'),
@@ -5023,7 +5025,7 @@
       const create = chrome.renderSprintDialog('create');
       const checks = [
         toolbar({}).includes('<option value="A &amp; B" >') && toolbar({}).includes('<option value="C" selected>') && toolbar({}).includes('Sprint goal: 4'),
-        toolbar({}).includes(' disabled ') && toolbar({}).includes('>Fokus på nuvarande sprint</button>') && !toolbar({ currentSprintFocusPath: 'Alfa\\S1' }).includes(' disabled '),
+        toolbar({}).includes(' disabled>') && toolbar({}).includes('>Fokus på nuvarande sprint</button>') && !toolbar({ currentSprintFocusPath: 'Alfa\\S1' }).includes(' disabled>'),
         toolbar({ focusPhase: 'Nu' }).includes('active text-accent-sm') && toolbar({ focusPhase: 'Nu' }).includes('Avsluta fokus'),
         toolbar({ focusPath: 'Alfa\\S1', focusRestorePhase: 'Nu' }).includes('Visa alla nuvarande sprintar'),
         card.includes('data-last-name="Sprint &quot;2&quot;"') && card.includes('data-last-start="2026-01-19T00:00:00Z"') && card.includes('margin-top:34px'),

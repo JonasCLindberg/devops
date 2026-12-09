@@ -44,11 +44,11 @@
     const rows = Array.isArray(data) ? data : [];
     const escape = value => escapeHtml(String(value ?? ''));
     const modeButtons = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
-        <div style="display:flex;gap:6px;">
-          <button class="btn btn-outline" style="width:auto;padding:5px 10px;font-size:0.76rem;" onclick="showTab('settings')" title="Tillbaka till Inställningar">← Tillbaka</button>
-          <button class="btn btn-outline" style="width:auto;padding:5px 10px;font-size:0.76rem;" onclick="downloadAuditCSV()" title="Exportera Audit till CSV">CSV</button>
-          <button class="btn btn-outline" style="width:auto;padding:5px 10px;font-size:0.76rem;" onclick="downloadAuditExcel()" title="Exportera Audit till Excel">Excel</button>
+      <div class="audit-toolbar">
+        <div class="audit-toolbar-actions">
+          <button class="btn btn-outline audit-toolbar-button" onclick="showTab('settings')" title="Tillbaka till Inställningar">← Tillbaka</button>
+          <button class="btn btn-outline audit-toolbar-button" onclick="downloadAuditCSV()" title="Exportera Audit till CSV">CSV</button>
+          <button class="btn btn-outline audit-toolbar-button" onclick="downloadAuditExcel()" title="Exportera Audit till Excel">Excel</button>
         </div>
         <div class="project-mode-switch" role="group" aria-label="Audit-vy">
           <button class="project-mode-btn ${viewMode === 'project' ? 'active' : ''}" onclick="setAuditViewMode('project')">Per Projekt</button>
@@ -89,8 +89,8 @@
           <tr>
             ${index === 0 ? `<td style="font-size:0.88rem;padding:8px 14px;font-weight:700;vertical-align:top;" rowspan="${user.projects.length}">${escape(user.name)}</td>` : ''}
             <td style="font-size:0.88rem;padding:8px 14px;">${escape(project.proj)}</td>
-            <td style="font-size:0.84rem;padding:8px 14px;font-family:'IBM Plex Mono',monospace;color:${project.role === 'Admin' ? 'var(--accent2)' : 'var(--text)'};">${escape(project.role || 'User')}</td>
-            <td style="font-size:0.88rem;font-family:'IBM Plex Mono',monospace;color:var(--muted);padding:8px 14px;">${escape(project.teams.join(', '))}</td>
+            <td style="font-size:0.84rem;padding:8px 14px;font-family:var(--font-ui);color:${project.role === 'Admin' ? 'var(--accent2)' : 'var(--text)'};">${escape(project.role || 'User')}</td>
+            <td style="font-size:0.88rem;font-family:var(--font-ui);color:var(--muted);padding:8px 14px;">${escape(project.teams.join(', '))}</td>
           </tr>`).join('');
       }).join('');
 
@@ -110,8 +110,8 @@
       const memberRows = projectMembers.map(member => `
         <tr>
           <td style="font-size:0.88rem;padding:8px 14px;">${escape(member?.name)}</td>
-          <td style="font-size:0.84rem;padding:8px 14px;font-family:'IBM Plex Mono',monospace;color:${member?.role === 'Admin' ? 'var(--accent2)' : 'var(--text)'};">${escape(member?.role || 'User')}</td>
-          <td style="font-size:0.88rem;font-family:'IBM Plex Mono',monospace;color:var(--muted);padding:8px 14px;">${escape((member?.teams || []).join(', '))}</td>
+          <td style="font-size:0.84rem;padding:8px 14px;font-family:var(--font-ui);color:${member?.role === 'Admin' ? 'var(--accent2)' : 'var(--text)'};">${escape(member?.role || 'User')}</td>
+          <td style="font-size:0.88rem;font-family:var(--font-ui);color:var(--muted);padding:8px 14px;">${escape((member?.teams || []).join(', '))}</td>
         </tr>`).join('');
       return `
         <tr class="project-row">

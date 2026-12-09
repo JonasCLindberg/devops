@@ -18,6 +18,8 @@ HARNESS_PATH = "/scripts/test_harness.html"
 MASTER_PATH = ROOT / "bdo-devops-gui.html"
 MASTER_MAX_BYTES = 525_000
 MASTER_MAX_LINES = 13_500
+INLINE_STYLE_MAX_MASTER = 78
+INLINE_STYLE_MAX_SCRIPTS = 722
 CHROME_CANDIDATES = (
     os.environ.get("CHROME_BIN"),
     shutil.which("google-chrome"),
@@ -126,8 +128,23 @@ def check_removed_functions() -> bool:
     return True
 
 
+def count_inline_styles() -> bool:
+    master_count = MASTER_PATH.read_text(encoding="utf-8").count('style="')
+    script_count = sum(path.read_text(encoding="utf-8").count('style="') for path in (ROOT / "scripts").rglob("*.js"))
+    print(f"Inline styles: {master_count} in master, {script_count} in scripts")
+    if master_count > INLINE_STYLE_MAX_MASTER:
+        print(f"Master inline style count exceeds limit ({INLINE_STYLE_MAX_MASTER}).", file=sys.stderr)
+        return False
+    if script_count > INLINE_STYLE_MAX_SCRIPTS:
+        print(f"Script inline style count exceeds limit ({INLINE_STYLE_MAX_SCRIPTS}).", file=sys.stderr)
+        return False
+    return True
+
+
 def main() -> int:
     if not check_master_size():
+        return 1
+    if not count_inline_styles():
         return 1
     if not check_removed_functions():
         return 1

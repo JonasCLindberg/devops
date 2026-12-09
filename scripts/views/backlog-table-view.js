@@ -14,8 +14,8 @@
     const field = bulkFields[bulkField];
     const disabled = bulkSaving ? 'disabled' : '';
     const valueInput = field.options
-      ? `<select class="col-filter" style="width:auto;max-width:100%;" aria-label="Gemensamt värde" ${disabled} onchange="backlogState.bulkValue=this.value;renderBacklogControlBar()"><option value="" disabled ${!bulkValue ? 'selected' : ''}>Välj värde</option>${field.options.map(value => `<option value="${escHtml(value)}" ${bulkValue === value ? 'selected' : ''}>${escHtml(value)}</option>`).join('')}</select>`
-      : `<input class="col-filter" style="width:180px;max-width:100%;" aria-label="Gemensamt värde" placeholder="Tags" value="${escHtml(bulkValue)}" ${disabled} oninput="backlogState.bulkValue=this.value;document.getElementById('backlogBulkSave').disabled=backlogState.bulkSaving||!backlogState.selectedEpicIds.size||!this.value.trim()">`;
+      ? `<select class="col-filter backlog-bulk-value" aria-label="Gemensamt värde" ${disabled} onchange="backlogState.bulkValue=this.value;renderBacklogControlBar()"><option value="" disabled ${!bulkValue ? 'selected' : ''}>Välj värde</option>${field.options.map(value => `<option value="${escHtml(value)}" ${bulkValue === value ? 'selected' : ''}>${escHtml(value)}</option>`).join('')}</select>`
+      : `<input class="col-filter backlog-bulk-value backlog-bulk-tags" aria-label="Gemensamt värde" placeholder="Tags" value="${escHtml(bulkValue)}" ${disabled} oninput="backlogState.bulkValue=this.value;document.getElementById('backlogBulkSave').disabled=backlogState.bulkSaving||!backlogState.selectedEpicIds.size||!this.value.trim()">`;
     const groupingToolbar = groupingToolbarHtml({
       groupMode,
       modeVarName: 'backlogState.groupMode',
@@ -25,13 +25,13 @@
     });
     if (!globalEditMode) return groupingToolbar;
 
-    return groupingToolbar + `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
-      <span style="font-size:.76rem;">${selectedEpicIds.size} epics valda</span>
-      <select class="col-filter" style="width:auto;max-width:100%;" aria-label="Fält för massredigering" ${disabled} onchange="backlogState.bulkField=this.value;backlogState.bulkValue='';renderBacklogControlBar()">${Object.entries(bulkFields).map(([key, config]) => `<option value="${key}" ${key === bulkField ? 'selected' : ''}>${escHtml(config.label)}</option>`).join('')}</select>
+    return groupingToolbar + `<div class="backlog-bulk-row">
+      <span class="backlog-bulk-status">${selectedEpicIds.size} epics valda</span>
+      <select class="col-filter backlog-bulk-field" aria-label="Fält för massredigering" ${disabled} onchange="backlogState.bulkField=this.value;backlogState.bulkValue='';renderBacklogControlBar()">${Object.entries(bulkFields).map(([key, config]) => `<option value="${key}" ${key === bulkField ? 'selected' : ''}>${escHtml(config.label)}</option>`).join('')}</select>
       ${valueInput}
-      <button id="backlogBulkSave" class="btn btn-outline" style="width:auto;padding:5px 8px;" ${bulkSaving || !selectedEpicIds.size || !bulkValue.trim() ? 'disabled' : ''} onclick="backlogSaveBulkField()">Spara på valda</button>
-      <button class="btn btn-outline" style="width:auto;padding:5px 8px;" ${disabled} onclick="backlogSelectVisibleEpics(false)">Avmarkera</button>
-      <span role="status" style="font-size:.76rem;overflow-wrap:anywhere;">${escHtml(bulkMessage)}</span>
+      <button id="backlogBulkSave" class="btn btn-outline backlog-bulk-button" ${bulkSaving || !selectedEpicIds.size || !bulkValue.trim() ? 'disabled' : ''} onclick="backlogSaveBulkField()">Spara på valda</button>
+      <button class="btn btn-outline backlog-bulk-button" ${disabled} onclick="backlogSelectVisibleEpics(false)">Avmarkera</button>
+      <span class="backlog-bulk-status backlog-bulk-message" role="status">${escHtml(bulkMessage)}</span>
     </div>`;
   }
 
@@ -53,12 +53,12 @@
       wrapStyle: 'padding-right:8px;',
     });
     const label = globalEditMode
-      ? `<label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" aria-label="Välj alla synliga epics" ${visibleEpics.length && visibleEpics.every(item => selectedEpicIds.has(item.id)) ? 'checked' : ''} ${bulkSaving || !visibleEpics.length ? 'disabled' : ''} onchange="backlogSelectVisibleEpics(this.checked)">Epic</label>`
+      ? `<label class="backlog-select-all"><input type="checkbox" aria-label="Välj alla synliga epics" ${visibleEpics.length && visibleEpics.every(item => selectedEpicIds.has(item.id)) ? 'checked' : ''} ${bulkSaving || !visibleEpics.length ? 'disabled' : ''} onchange="backlogSelectVisibleEpics(this.checked)">Epic</label>`
       : 'Epic';
     const listHeaderHtml = hierarchyListMainHeaderHtml({
       listActions,
       label,
-      labelStyle: "flex:1;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);",
+      labelStyle: "flex:1;font-family:var(--font-ui);font-size:0.64rem;color:var(--muted);",
     });
     const sprintOptions = [...new Set((items || [])
       .map(item => String(item?.fields?.['System.IterationPath'] || '').trim())

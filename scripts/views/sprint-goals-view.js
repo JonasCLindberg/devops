@@ -37,7 +37,7 @@
       return `<div style="border-bottom:1px solid var(--border);">
         <div style="padding:8px 10px;background:rgba(88,166,255,.08);border-bottom:1px solid var(--border);font-size:0.75rem;font-weight:700;color:var(--text);display:flex;justify-content:space-between;gap:8px;">
           <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(goalTitle)}</span>
-          <span style="font-family:'IBM Plex Mono',monospace;color:var(--muted);">${rows.length}</span>
+          <span style="font-family:var(--font-mono);color:var(--muted);">${rows.length}</span>
         </div>
         <div>${rows.length ? rows.map(renderRow).join('') : '<div style="padding:8px 10px;color:var(--muted);font-size:0.78rem;">Inga länkade epics/features/stories</div>'}</div>
       </div>`;
@@ -53,7 +53,7 @@
     if (groupByGoal) return renderFocusSections(groupedSections, unlinkedRows, renderRow, escHtml);
     return (rows || []).map(row => {
       if (row.type === 'group') {
-        return `<div style="padding:4px 10px 2px;font-size:0.68rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-family:'IBM Plex Mono',monospace;border-top:1px solid var(--border);background:var(--surface);">${escHtml(row.label)}</div>`;
+        return `<div style="padding:4px 10px 2px;font-size:0.68rem;font-weight:700;color:var(--muted);letter-spacing:0;font-family:var(--font-ui);border-top:1px solid var(--border);background:var(--surface);">${escHtml(row.label)}</div>`;
       }
       return renderRow(row);
     }).join('');
@@ -63,7 +63,7 @@
     const { rowsHtml, allExpanded, groupByGoal, onlyCurrent, groupMode } = options;
     return `<div style="min-width:562px;max-width:702px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;overflow:hidden;">
       <div style="padding:6px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <span style="font-family:'IBM Plex Mono',monospace;font-size:0.65rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);">Epics & Features</span>
+        <span style="font-family:var(--font-ui);font-size:0.65rem;letter-spacing:0;color:var(--muted);">Epics & Features</span>
         <div style="display:flex;gap:4px;">
           <button class="btn btn-outline sprint-focus-collapse-btn" data-all-expanded="${allExpanded ? '1' : '0'}" style="width:auto;min-width:28px;padding:2px 6px;font-size:0.8rem;line-height:1.2;" title="${allExpanded ? 'Kollapsa allt' : 'Expandera allt'}" aria-label="${allExpanded ? 'Kollapsa allt' : 'Expandera allt'}">${allExpanded ? '▾' : '▸'}</button>
           <button class="btn btn-outline sprint-focus-group-btn ${groupByGoal ? 'active' : ''}" style="width:auto;padding:2px 8px;font-size:0.72rem;line-height:1.2;${groupByGoal ? 'border-color:var(--accent2);color:var(--accent2);' : ''}" title="Gruppera per sprintmål">${groupByGoal ? 'Grupperat: mål' : 'Gruppera: mål'}</button>
@@ -72,7 +72,7 @@
         </div>
       </div>
       <div style="padding:4px 8px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:4px;background:var(--surface);flex-shrink:0;">
-        <span style="font-family:'IBM Plex Mono',monospace;font-size:0.65rem;color:var(--muted);margin-right:2px;">Gruppera:</span>
+        <span style="font-family:var(--font-ui);font-size:0.65rem;color:var(--muted);margin-right:2px;">Gruppera:</span>
         ${['projekt', 'ao', 'roadmap', 'maconomy'].map(key => {
           const label = { projekt: 'Projekt', ao: 'Affärsområde', roadmap: 'Roadmap', maconomy: 'Maconomy' }[key];
           return `<button class="group-btn sprint-focus-listgroup-btn${groupMode === key ? ' active' : ''}" data-sfgmode="${key}" style="font-size:0.7rem;padding:1px 7px;">${label}</button>`;
@@ -422,7 +422,7 @@
 
             return `<section style="display:flex;flex-direction:column;gap:8px;min-width:0;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px;">
-                <div style="font-family:'IBM Plex Mono',monospace;font-size:0.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);">${escHtml(project)}</div>
+                <div style="font-family:var(--font-ui);font-size:0.72rem;letter-spacing:0;color:var(--muted);">${escHtml(project)}</div>
                 <span></span>
               </div>
               <div style="display:flex;gap:12px;align-items:flex-start;overflow-x:auto;padding-bottom:4px;">

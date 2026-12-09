@@ -2,7 +2,7 @@
   function render(commits, helpers) {
     const headers = ['Datum', 'Projekt', 'Repository', 'Commit', 'Författare', 'Work items', 'Ticket', 'Ticket-källa', 'Meddelande'];
     const gridStyle = 'display:grid;grid-template-columns:160px 150px 180px 120px 190px 180px 110px 130px minmax(320px,1fr);min-width:1540px;';
-    const header = `<div style="${gridStyle}position:sticky;top:0;z-index:1;background:var(--surface2);border-bottom:2px solid var(--border);font-size:.7rem;font-family:'IBM Plex Mono',monospace;color:var(--muted);text-transform:uppercase;">${headers.map(label => `<div style="padding:10px 8px;">${label}</div>`).join('')}</div>`;
+    const header = `<div style="${gridStyle}position:sticky;top:0;z-index:1;background:var(--surface2);border-bottom:2px solid var(--border);font-size:.7rem;font-family:var(--font-ui);color:var(--muted);">${headers.map(label => `<div style="padding:10px 8px;">${label}</div>`).join('')}</div>`;
     const rows = (commits || []).map(entry => {
       const commit = entry.commit || {};
       const author = commit.author || commit.committer || {};
@@ -23,7 +23,7 @@
         displayDate,
         entry.project,
         entry.repository?.name || '–',
-        `<a href="${helpers.escHtml(commitUrl)}" target="_blank" rel="noopener noreferrer" title="${helpers.escHtml(commitId)}" style="font-family:'IBM Plex Mono',monospace;color:var(--accent2);text-decoration:none;">${helpers.escHtml(shortId)}</a>`,
+        `<a href="${helpers.escHtml(commitUrl)}" target="_blank" rel="noopener noreferrer" title="${helpers.escHtml(commitId)}" style="font-family:var(--font-mono);color:var(--accent2);text-decoration:none;">${helpers.escHtml(shortId)}</a>`,
         author.name || '–',
         workItemsHtml,
         ticketInfo.ids.join(';') || '–',

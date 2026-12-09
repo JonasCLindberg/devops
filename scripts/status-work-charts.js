@@ -3,17 +3,17 @@
     if (!Array.isArray(debugRows) || !debugRows.length) return '';
     const rowsHtml = debugRows.map(row => {
       const itemsHtml = row.contributors.length
-        ? row.contributors.map(item => `<div style="font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:var(--muted);margin-top:2px;">#${item.itemId} ${escHtml(item.title)} | burn ${item.burn} | prev ${item.prev} -> now ${item.curr}</div>`).join('')
-        : '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:0.72rem;color:var(--muted);margin-top:2px;">-</div>';
+        ? row.contributors.map(item => `<div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--muted);margin-top:2px;">#${item.itemId} ${escHtml(item.title)} | burn ${item.burn} | prev ${item.prev} -> now ${item.curr}</div>`).join('')
+        : '<div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--muted);margin-top:2px;">-</div>';
       return `<div style="border-top:1px dashed rgba(125,133,144,.25);padding:6px 0;">
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-          <span style="font-family:'IBM Plex Mono',monospace;font-size:0.78rem;color:var(--text);min-width:72px;">${row.dayKey.slice(5)}</span>
-          <span style="font-family:'IBM Plex Mono',monospace;font-size:0.78rem;color:var(--accent2);">bar/netto ${row.delta}</span>
-          <span style="font-family:'IBM Plex Mono',monospace;font-size:0.78rem;color:#16a34a;">gross burn ${row.grossBurn}</span>
+          <span style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text);min-width:72px;">${row.dayKey.slice(5)}</span>
+          <span style="font-family:var(--font-mono);font-size:0.78rem;color:var(--accent2);">bar/netto ${row.delta}</span>
+          <span style="font-family:var(--font-mono);font-size:0.78rem;color:#16a34a;">gross burn ${row.grossBurn}</span>
         </div>${itemsHtml}
       </div>`;
     }).join('');
-    return `<div class="status-burndown-debug"><details><summary style="cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:0.78rem;color:var(--muted);">Burndown per dag (netto vs gross burn)</summary><div class="status-burndown-debug-body">${rowsHtml}</div></details></div>`;
+    return `<div class="status-burndown-debug"><details><summary style="cursor:pointer;font-family:var(--font-ui);font-size:0.78rem;color:var(--muted);">Burndown per dag (netto vs gross burn)</summary><div class="status-burndown-debug-body">${rowsHtml}</div></details></div>`;
   }
 
   function burndownSvg(series, options, escHtml, dateKey) {
@@ -61,19 +61,19 @@
       const fill = delta > 0 ? 'rgb(22,163,74)' : 'rgba(125,133,144,.18)';
       const showLabel = index === 0 || index === series.length - 1 || (index % labelStep) === 0;
       barsHtml += `<rect x="${barX.toFixed(2)}" y="${y.toFixed(2)}" width="${barWidth.toFixed(2)}" height="${barHeight.toFixed(2)}" fill="${fill}" rx="2"></rect>`;
-      barValueLabelsHtml += `<text x="${centerX.toFixed(2)}" y="${deltaLabelY.toFixed(2)}" text-anchor="middle" fill="${delta > 0 ? 'rgb(22,163,74)' : 'var(--muted)'}" font-size="9" font-family="IBM Plex Mono,monospace">${escHtml(deltaLabel)}</text>`;
-      if (showLabel) barLabelsHtml += `<text x="${centerX.toFixed(2)}" y="${(height - 8).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">${escHtml(label)}</text>`;
+      barValueLabelsHtml += `<text x="${centerX.toFixed(2)}" y="${deltaLabelY.toFixed(2)}" text-anchor="middle" fill="${delta > 0 ? 'rgb(22,163,74)' : 'var(--muted)'}" font-size="9" font-family="var(--font-mono)">${escHtml(deltaLabel)}</text>`;
+      if (showLabel) barLabelsHtml += `<text x="${centerX.toFixed(2)}" y="${(height - 8).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">${escHtml(label)}</text>`;
     });
     const actualPath = series.map((point, index) => `${index === 0 ? 'M' : 'L'}${xFor(index).toFixed(2)} ${yFor(point.remaining).toFixed(2)}`).join(' ');
     const yTicks = [0, 0.5, 1].map(fraction => {
       const value = maxY * fraction;
       const y = yFor(value);
-      return `<line x1="${padLeft}" y1="${y.toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${y.toFixed(2)}" stroke="rgba(125,133,144,.22)" stroke-dasharray="3 3"></line><text x="${(padLeft - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="IBM Plex Mono,monospace">${(Math.round(value * 100) / 100).toString()}</text>`;
+      return `<line x1="${padLeft}" y1="${y.toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${y.toFixed(2)}" stroke="rgba(125,133,144,.22)" stroke-dasharray="3 3"></line><text x="${(padLeft - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="var(--font-mono)">${(Math.round(value * 100) / 100).toString()}</text>`;
     }).join('');
     const deltaAxisTicks = [0, 0.5, 1].map(fraction => {
       const value = Math.round(maxDelta * fraction * 100) / 100;
       const y = baselineY - ((value / maxDelta) * barMaxHeight);
-      return `<text x="${(width - padRight + 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="start" fill="rgba(22,163,74,.8)" font-size="9" font-family="IBM Plex Mono,monospace">${value.toString()}</text>`;
+      return `<text x="${(width - padRight + 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="start" fill="rgba(22,163,74,.8)" font-size="9" font-family="var(--font-mono)">${value.toString()}</text>`;
     }).join('');
     return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Burndown chart">
       <defs><clipPath id="burndownClip"><rect x="${padLeft}" y="${padTop}" width="${innerWidth}" height="${innerHeight + padBottom - padTop}"></rect></clipPath></defs>

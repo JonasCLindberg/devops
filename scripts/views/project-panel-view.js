@@ -27,7 +27,7 @@
 
   const PROJECT_LABEL_STYLE = 'font-size:0.8rem';
   const TEAM_LABEL_STYLE = 'font-size:0.84rem;padding-left:8px;color:var(--accent2)';
-  const TEAM_HEADER_STYLE = 'padding:5px 2px 2px 2px;font-size:0.84rem;color:var(--muted);font-family:"IBM Plex Mono",monospace;letter-spacing:.04em;';
+  const TEAM_HEADER_STYLE = 'padding:5px 2px 2px 2px;font-size:0.84rem;color:var(--muted);font-family:var(--font-ui);letter-spacing:0;';
 
   function renderFavoriteList({ favorites, selectedFavoriteId, settingsFavoriteId }, escHtml) {
     if (!favorites.length) return emptyNote('Inga Team. Klicka + för att skapa ett team.');
@@ -81,7 +81,7 @@
     return `<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 2px;gap:6px;">
         <span style="font-size:0.84rem;color:${isHidden ? 'var(--muted)' : 'var(--text)'};text-decoration:${isHidden ? 'line-through' : 'none'};flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${project}</span>
         <button onclick="toggleProjectHidden('${jsArg(project)}') " title="${isHidden ? 'Visa projekt' : 'Dölj projekt'}"
-          style="background:none;border:1px solid ${isHidden ? 'rgba(248,81,73,.4)' : 'var(--border)'};border-radius:4px;color:${isHidden ? '#ff8a80' : 'var(--muted)'};font-size:0.71rem;padding:1px 6px;cursor:pointer;white-space:nowrap;font-family:'IBM Plex Mono',monospace;">
+          style="background:none;border:1px solid ${isHidden ? 'rgba(248,81,73,.4)' : 'var(--border)'};border-radius:4px;color:${isHidden ? '#ff8a80' : 'var(--muted)'};font-size:0.71rem;padding:1px 6px;cursor:pointer;white-space:nowrap;font-family:var(--font-ui);">
           ${isHidden ? '👁 Visa' : '✕ Dölj'}
         </button></div>`;
   }

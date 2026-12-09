@@ -52,11 +52,11 @@
 
   function renderList(rows, helpers) {
     const { organization, escHtml, workItemProject, workItemState } = helpers;
-    return `<h3 class="portfolio-epic-list-heading">Aktiva epics · lista</h3><div style="overflow-x:auto;"><table style="width:100%;min-width:760px;border-collapse:collapse;font-size:.82rem;"><thead><tr>${['ID', 'Projekt', 'Epic', 'State', 'Aktiva tickets', 'Senast aktivitet'].map(label => `<th scope="col" style="padding:10px 12px;text-align:left;">${label}</th>`).join('')}</tr></thead><tbody>${(rows || []).map(row => {
+    return `<h3 class="portfolio-epic-list-heading">Aktiva epics · lista</h3><div class="portfolio-epic-list-wrap"><table class="portfolio-epic-list-table"><thead><tr>${['ID', 'Projekt', 'Epic', 'State', 'Aktiva tickets', 'Senast aktivitet'].map(label => `<th scope="col" class="portfolio-epic-list-cell portfolio-epic-list-header">${label}</th>`).join('')}</tr></thead><tbody>${(rows || []).map(row => {
       const item = row.item;
       const project = workItemProject(item, '');
       const url = `https://dev.azure.com/${organization}/${encodeURIComponent(project)}/_workitems/edit/${Number(item.id)}`;
-      return `<tr data-portfolio-epic-id="${Number(item.id)}"><td style="padding:10px 12px;">#${Number(item.id)}</td><td style="padding:10px 12px;">${escHtml(project)}</td><td style="padding:10px 12px;overflow-wrap:anywhere;"><a href="${escHtml(url)}" target="_blank" rel="noopener">${escHtml(item.fields?.['System.Title'] || '')}</a></td><td style="padding:10px 12px;">${escHtml(workItemState(item))}</td><td style="padding:10px 12px;">${row.tickets.size}</td><td style="padding:10px 12px;white-space:nowrap;">${new Date(row.latest).toLocaleDateString('sv-SE')}</td></tr>`;
+      return `<tr data-portfolio-epic-id="${Number(item.id)}"><td class="portfolio-epic-list-cell">#${Number(item.id)}</td><td class="portfolio-epic-list-cell">${escHtml(project)}</td><td class="portfolio-epic-list-cell portfolio-epic-list-title"><a href="${escHtml(url)}" target="_blank" rel="noopener">${escHtml(item.fields?.['System.Title'] || '')}</a></td><td class="portfolio-epic-list-cell">${escHtml(workItemState(item))}</td><td class="portfolio-epic-list-cell">${row.tickets.size}</td><td class="portfolio-epic-list-cell portfolio-epic-list-date">${new Date(row.latest).toLocaleDateString('sv-SE')}</td></tr>`;
     }).join('')}</tbody></table></div>`;
   }
 

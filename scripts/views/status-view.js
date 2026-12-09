@@ -52,8 +52,8 @@
         <section class="board-pane" style="flex:1;min-height:0;">
           <div class="board-pane-head">
             <span>Välj epics för att se status</span>
-            <div style="display:flex;gap:6px;">
-              <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:.72rem;line-height:1.1;" onclick="statusRefresh()" title="Uppdatera listan">↻</button>
+            <div class="status-pane-actions">
+              <button class="btn btn-outline status-action-button" onclick="statusRefresh()" title="Uppdatera listan">↻</button>
             </div>
           </div>
           <div class="board-pane-list" style="gap:0;overflow-x:hidden;" id="statusLeftBody">
@@ -64,7 +64,7 @@
       <div class="status-right">
         <div class="status-menu-bar">
           <div class="status-sprint-filter-group">
-            <label style="display:flex;align-items:center;gap:4px;color:var(--muted);font-size:0.78rem;font-family:'IBM Plex Mono',monospace;white-space:nowrap;">
+            <label class="status-sprint-toggle-label">
               <input type="checkbox" id="statusFilterBySprintToggle" ${filterBySprint ? 'checked' : ''} onchange="statusToggleSprintFilter(this.checked)">
               <span>Filtrera sprint</span>
             </label>
@@ -73,17 +73,17 @@
             </select>
           </div>
           <div class="status-date-row">
-            <label style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:0.78rem;font-family:'IBM Plex Mono',monospace;">
+            <label class="status-date-label">
               <span>Från</span><input id="statusFromDate" type="date" class="col-filter" value="${escHtml(fromDate || '')}" onchange="statusSetFromDate(this.value)">
             </label>
-            <label style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:0.78rem;font-family:'IBM Plex Mono',monospace;">
+            <label class="status-date-label">
               <span>Till</span><input id="statusToDate" type="date" class="col-filter" value="${escHtml(toDate || '')}" onchange="statusSetToDate(this.value)">
             </label>
-            <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:0.72rem;line-height:1.1;" onclick="statusApplyDatePreset(2)">1 dag</button>
-            <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:0.72rem;line-height:1.1;" onclick="statusApplyDatePreset(7)">1 vecka</button>
-            <button class="btn btn-outline" style="width:auto;padding:5px 10px;" onclick="statusRefresh()">↻</button>
-            <button class="btn btn-outline" style="width:auto;padding:5px 10px;font-size:0.72rem;line-height:1.1;" onclick="statusExportPdf()" title="Exportera till PDF">⬇ PDF</button>
-            <span style="margin-left:auto;color:var(--muted);font-size:0.75rem;font-family:'IBM Plex Mono',monospace;">${escHtml(fromText || '–')} → ${escHtml(toText || '–')}</span>
+            <button class="btn btn-outline status-action-button" onclick="statusApplyDatePreset(2)">1 dag</button>
+            <button class="btn btn-outline status-action-button" onclick="statusApplyDatePreset(7)">1 vecka</button>
+            <button class="btn btn-outline status-action-button status-icon-button" onclick="statusRefresh()">↻</button>
+            <button class="btn btn-outline status-action-button" onclick="statusExportPdf()" title="Exportera till PDF">⬇ PDF</button>
+            <span class="status-date-range">${escHtml(fromText || '–')} → ${escHtml(toText || '–')}</span>
           </div>
         </div>
         <div class="status-right-body" id="statusRightBody">

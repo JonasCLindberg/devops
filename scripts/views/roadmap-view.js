@@ -51,18 +51,18 @@
     const allChecked = state.showAll ? 'checked' : '';
     const detailedChecked = state.simpleMode ? '' : 'checked';
     const superEpicChecked = state.swimBySuperEpic ? 'checked' : '';
-    return `<div class="rm--toggle" style="border-top:2px solid var(--border);">
+    return `<div class="rm--toggle">
       <span>Sortering:</span>
-      <span style="${state.swimBy === 'app' ? 'color:var(--accent2);font-weight:600;' : ''}">Projekt</span>
-      <label class="toggle-wrap" style="margin:0"><input type="checkbox" ${swimChecked} onchange="roadmapViewState.swimBy=this.checked?'ao':'app';renderRoadmapView()"><span class="toggle-track"></span><span></span></label>
-      <span style="${state.swimBy === 'ao' ? 'color:var(--accent2);font-weight:600;' : ''}">Affärsområde</span>
-      <span style="width:1px;background:var(--border);height:16px;margin:0 4px;"></span>
-      <label class="toggle-wrap" style="margin:0"><input type="checkbox" ${allChecked} onchange="roadmapViewState.showAll=this.checked;renderRoadmapView()"><span class="toggle-track"></span><span>Visa alla states</span></label>
-      <span style="width:1px;background:var(--border);height:16px;margin:0 4px;"></span>
-      <label class="toggle-wrap" style="margin:0"><input type="checkbox" ${detailedChecked} onchange="roadmapViewState.simpleMode=!this.checked;renderRoadmapView()"><span class="toggle-track"></span><span>Detaljerad</span></label>
-      <span style="width:1px;background:var(--border);height:16px;margin:0 4px;"></span>
-      <label class="toggle-wrap" style="margin:0"><input type="checkbox" ${superEpicChecked} onchange="roadmapViewState.swimBySuperEpic=this.checked;renderRoadmapView()"><span class="toggle-track"></span><span>Visa bara Super epics</span></label>
-      <label class="toggle-wrap" style="margin:0;margin-left:auto;"></label>
+      <span class="rm-sort-option${state.swimBy === 'app' ? ' active' : ''}">Projekt</span>
+      <label class="toggle-wrap rm-toggle"><input type="checkbox" ${swimChecked} onchange="roadmapViewState.swimBy=this.checked?'ao':'app';renderRoadmapView()"><span class="toggle-track"></span><span></span></label>
+      <span class="rm-sort-option${state.swimBy === 'ao' ? ' active' : ''}">Affärsområde</span>
+      <span class="rm-toolbar-divider"></span>
+      <label class="toggle-wrap rm-toggle"><input type="checkbox" ${allChecked} onchange="roadmapViewState.showAll=this.checked;renderRoadmapView()"><span class="toggle-track"></span><span>Visa alla states</span></label>
+      <span class="rm-toolbar-divider"></span>
+      <label class="toggle-wrap rm-toggle"><input type="checkbox" ${detailedChecked} onchange="roadmapViewState.simpleMode=!this.checked;renderRoadmapView()"><span class="toggle-track"></span><span>Detaljerad</span></label>
+      <span class="rm-toolbar-divider"></span>
+      <label class="toggle-wrap rm-toggle"><input type="checkbox" ${superEpicChecked} onchange="roadmapViewState.swimBySuperEpic=this.checked;renderRoadmapView()"><span class="toggle-track"></span><span>Visa bara Super epics</span></label>
+      <label class="toggle-wrap rm-toggle rm-toggle-spacer"></label>
     </div>`;
   }
   function buildRoadmapModel(items, state, helpers) {
@@ -120,7 +120,7 @@
       .sort((first, second) => first.localeCompare(second));
     const roadmapColumns = roadmapValues.filter(value => (epics || []).some(epic => epicRoadmapValue(epic) === value));
     const headerColumns = roadmapColumns.map(value =>
-      `<th style="text-align:right;white-space:nowrap;font-family:'IBM Plex Mono',monospace;font-size:0.55rem;color:${colors[value]};padding:2px 5px;">${value}</th>`
+      `<th style="text-align:right;white-space:nowrap;font-family:var(--font-mono);font-size:0.55rem;color:${colors[value]};padding:2px 5px;">${value}</th>`
     ).join('');
     const rows = superEpicKeys.map(key => {
       const group = bySuperEpic[key];
@@ -133,24 +133,24 @@
       const apps = [...new Set(group.map(epic => workItemProject(epic, '')).filter(Boolean))].sort().join(', ');
       const areas = [...new Set(group.map(epic => epic.fields[affarsomField]).filter(Boolean))].sort().join(', ');
       const cells = roadmapColumns.map(value => fteByRoadmap[value]
-        ? `<td style="text-align:right;font-family:'IBM Plex Mono',monospace;color:${colors[value]};font-weight:600;padding:2px 5px;">${fteByRoadmap[value].toFixed(1)}</td>`
+        ? `<td style="text-align:right;font-family:var(--font-mono);color:${colors[value]};font-weight:600;padding:2px 5px;">${fteByRoadmap[value].toFixed(1)}</td>`
         : '<td style="text-align:right;color:var(--muted);opacity:0.2;padding:2px 5px;">–</td>'
       ).join('');
       return `<tr style="border-bottom:1px solid rgba(125,133,144,.07);">
         <td style="font-size:0.84rem;font-weight:600;color:var(--text);padding:2px 16px 2px 0;white-space:nowrap;">${key}</td>
         ${cells}
-        <td style="font-size:0.86rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;padding:2px 6px;">${apps || '–'}</td>
+        <td style="font-size:0.86rem;color:var(--muted);font-family:var(--font-ui);padding:2px 6px;">${apps || '–'}</td>
         <td style="font-size:0.86rem;padding:2px 6px;color:var(--muted);">${areas || '–'}</td>
       </tr>`;
     }).join('');
     return `<div style="padding:8px 12px 0;flex-shrink:0;overflow-x:auto;">
-      <div style="font-size:0.64rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:5px;">Teman &amp; Projekt</div>
+      <div style="font-size:0.64rem;font-family:var(--font-ui);letter-spacing:0;color:var(--muted);margin-bottom:5px;">Teman &amp; Projekt</div>
       <table style="border-collapse:collapse;font-size:0.7rem;white-space:nowrap;">
         <thead><tr style="border-bottom:1px solid var(--border);">
-          <th style="text-align:left;font-family:'IBM Plex Mono',monospace;font-size:0.55rem;color:var(--muted);padding:2px 16px 2px 0;text-transform:uppercase;min-width:120px;">Tema / Projekt</th>
+          <th style="text-align:left;font-family:var(--font-ui);font-size:0.55rem;color:var(--muted);padding:2px 16px 2px 0;min-width:120px;">Tema / Projekt</th>
           ${headerColumns}
-          <th style="text-align:left;font-family:'IBM Plex Mono',monospace;font-size:0.55rem;color:var(--muted);padding:2px 6px;text-transform:uppercase;">Apps</th>
-          <th style="text-align:left;font-family:'IBM Plex Mono',monospace;font-size:0.55rem;color:var(--muted);padding:2px 6px;text-transform:uppercase;">Affärsområden</th>
+          <th style="text-align:left;font-family:var(--font-ui);font-size:0.55rem;color:var(--muted);padding:2px 6px;">Apps</th>
+          <th style="text-align:left;font-family:var(--font-ui);font-size:0.55rem;color:var(--muted);padding:2px 6px;">Affärsområden</th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>

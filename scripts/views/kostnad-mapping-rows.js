@@ -26,13 +26,10 @@
     const roadmapWidth = includeProject ? 68 : 74;
     const stateWidth = includeProject ? 74 : 82;
 
-    return `<div class="rm-draggable" draggable="true"
+    return `<div class="rm-draggable kost-mapping-row" draggable="true"
       ondragstart="this.classList.add('kost-row-dragging');event.dataTransfer.setData('epicId','${epic.id}');event.dataTransfer.effectAllowed='move'"
       ondragend="this.classList.remove('kost-row-dragging')"
-      ondragover="event.stopPropagation()"
-      style="display:flex;align-items:center;padding:4px 8px;border-bottom:1px solid rgba(125,133,144,.1);cursor:grab;min-height:30px;transition:background .1s;"
-      onmouseover="this.style.background='rgba(88,166,255,.05)'"
-      onmouseout="this.style.background=''">
+      ondragover="event.stopPropagation()">
       <div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.84rem;padding-right:8px;">
         <a href="${url}" target="_blank" style="color:var(--text);text-decoration:none;" onclick="event.stopPropagation()">${title}</a>
       </div>

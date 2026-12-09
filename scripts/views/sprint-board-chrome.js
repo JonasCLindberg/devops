@@ -10,16 +10,16 @@
       ? 'Visa alla nuvarande sprintar'
       : (isCurrentFocus ? 'Avsluta fokus' : 'Fokus på nuvarande sprint');
     const focusBtnClass = (isCurrentFocus || canRestoreCurrentSprints) ? ' active text-accent-sm' : '';
-    return `<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;flex-wrap:wrap;">
-      <span style="font-size:0.71rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.06em;">Team</span>
+    return `<div class="sprint-toolbar">
+      <span class="sprint-toolbar-label">Team</span>
       <select class="col-filter sprint-team-filter" onchange="setSprintTeamFilter(this.value)">
         <option value="">Alla team</option>
         ${teams.map(t => `<option value="${escHtml(t)}" ${selectedTeam===t?'selected':''}>${escHtml(t)}</option>`).join('')}
       </select>
 
-      <button class="btn btn-outline sprint-focus-current-btn${focusBtnClass}" data-focus-path="${escHtml(currentSprintFocusPath)}" ${focusBtnDisabled ? 'disabled' : ''} style="width:auto;padding:4px 10px;font-size:0.8rem;white-space:nowrap;">${focusBtnLabel}</button>
+      <button class="btn btn-outline sprint-focus-current-btn sprint-toolbar-button${focusBtnClass}" data-focus-path="${escHtml(currentSprintFocusPath)}" ${focusBtnDisabled ? 'disabled' : ''}>${focusBtnLabel}</button>
 
-      <span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:0.78rem;color:var(--muted);">Sprint goal: ${goalCount}</span>
+      <span class="sprint-toolbar-goal">Sprint goal: ${goalCount}</span>
     </div>`;
   }
 
@@ -89,32 +89,32 @@
   // Name/start/finish dialog for editing (kind "edit") or creating (kind "create") a sprint.
   function renderSprintDialog(kind) {
     const d = SPRINT_DIALOGS[kind];
-    return `<div id="${d.id}" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:9999;justify-content:center;align-items:center;">
-      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:20px;max-width:400px;width:90%;box-shadow:0 4px 12px rgba(0,0,0,0.3);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-          <h3 style="margin:0;color:var(--text);">${d.title}</h3>
-          <button style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.5rem;" onclick="${d.close}">×</button>
+    return `<div id="${d.id}" class="sprint-dialog-overlay">
+      <div class="sprint-dialog-panel">
+        <div class="sprint-dialog-header">
+          <h3>${d.title}</h3>
+          <button class="sprint-dialog-close" onclick="${d.close}" aria-label="Stäng">×</button>
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="sprint-dialog-fields">
           <div>
-            <label style="display:block;font-size:0.875rem;color:var(--muted);margin-bottom:4px;">Namn</label>
+            <label>Namn</label>
             <input id="${d.prefix}Name" class="col-filter sprint-input-full" placeholder="Sprintnamn" />
           </div>
 
           <div>
-            <label style="display:block;font-size:0.875rem;color:var(--muted);margin-bottom:4px;">Startdatum</label>
+            <label>Startdatum</label>
             <input id="${d.prefix}StartDate" type="date" class="col-filter sprint-input-full" />
           </div>
 
           <div>
-            <label style="display:block;font-size:0.875rem;color:var(--muted);margin-bottom:4px;">Slutdatum</label>
+            <label>Slutdatum</label>
             <input id="${d.prefix}FinishDate" type="date" class="col-filter sprint-input-full" />
           </div>
 
-          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
-            <button class="btn btn-outline" style="padding:6px 12px;" onclick="${d.close}">Avbryt</button>
-            <button class="btn" style="padding:6px 12px;" onclick="${d.save}" id="${d.saveId}">${d.saveLabel}</button>
+          <div class="sprint-dialog-actions">
+            <button class="btn btn-outline sprint-dialog-button" onclick="${d.close}">Avbryt</button>
+            <button class="btn sprint-dialog-button" onclick="${d.save}" id="${d.saveId}">${d.saveLabel}</button>
           </div>
         </div>
       </div>

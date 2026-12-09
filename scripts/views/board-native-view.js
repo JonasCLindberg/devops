@@ -148,7 +148,7 @@
     if (runtime.pendingPlacement) {
       const placement = runtime.pendingPlacement;
       const type = String(placement.type || 'Task').toLowerCase();
-      placementGhostHtml = `<div class="board-native-node ${type}" style="left:${placement.x}px;top:${placement.y}px;width:220px;opacity:0.45;pointer-events:none;border-style:dashed;z-index:9999;">
+      placementGhostHtml = `<div class="board-native-node board-native-node-placement-ghost ${type}" style="left:${placement.x}px;top:${placement.y}px;">
         <div class="board-native-node-head"><span class="board-native-node-id">Ny</span><span>Placera</span></div>
         <div class="board-native-node-title">${helpers.escHtml(String(placement.title || 'Nytt objekt'))}</div>
         <span class="board-native-node-sprint">Klicka för att placera</span>

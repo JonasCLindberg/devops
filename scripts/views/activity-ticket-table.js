@@ -57,7 +57,7 @@
           <div title="${storyCompletion.done}/${storyCompletion.total} stories klara" style="width:124px;height:9px;border-radius:6px;background:var(--surface2);overflow:hidden;">
             <div style="width:${storyPercent}%;height:100%;background:var(--success);"></div>
           </div>
-          <span style="font-family:'IBM Plex Mono',monospace;font-size:.78rem;color:var(--text);white-space:nowrap;">${storyCompletion.total ? `${storyCompletion.done}/${storyCompletion.total}` : '–'}</span>
+          <span style="font-family:var(--font-mono);font-size:.78rem;color:var(--text);white-space:nowrap;">${storyCompletion.total ? `${storyCompletion.done}/${storyCompletion.total}` : '–'}</span>
         </div>
         <div style="width:${STATUS_W}px;padding-left:10px;box-sizing:border-box;"><span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:${statusBackground};color:${statusColor};font-size:.78rem;font-weight:600;white-space:nowrap;">${isActive ? '⌁' : 'Ⅱ'} ${statusText}</span></div>
         <div style="width:${EXCLUDE_W}px;flex-shrink:0;padding-left:10px;box-sizing:border-box;"><input type="checkbox" aria-label="Exkludera export ${itemId}" ${helpers.excludedIds.has(itemId) ? 'checked' : ''} onchange="activityToggleExportExcluded(${itemId},this.checked)"></div>

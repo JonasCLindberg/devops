@@ -16,7 +16,7 @@
       const value = Math.round(maxY * frac * 100) / 100;
       const y = yFor(value);
       return `<line x1="${padL}" y1="${y.toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${y.toFixed(2)}" stroke="rgba(125,133,144,.22)" stroke-dasharray="3 3"></line>
-        <text x="${(padL - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="IBM Plex Mono,monospace">${escHtml(String(value))}</text>`;
+        <text x="${(padL - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="var(--font-mono)">${escHtml(String(value))}</text>`;
     }).join('');
     const flowSeries = Array.isArray(seriesDefs) ? seriesDefs : [];
     const areaHtml = flowSeries.map((seriesDef, seriesIndex) => {
@@ -34,7 +34,7 @@
     const labels = series.map((point, index) => {
       const step = Math.max(1, Math.ceil(series.length / 8));
       if (index !== 0 && index !== series.length - 1 && index % step !== 0) return '';
-      return `<text x="${xFor(index).toFixed(2)}" y="${(height - 10).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">${escHtml(point.dayKey.slice(5))}</text>`;
+      return `<text x="${xFor(index).toFixed(2)}" y="${(height - 10).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">${escHtml(point.dayKey.slice(5))}</text>`;
     }).join('');
     return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Kumulativt flödesdiagram">
       <rect x="0" y="0" width="${width}" height="${height}" fill="transparent"></rect>
@@ -63,7 +63,7 @@
       const value = Math.round(maxTotal * frac * 100) / 100;
       const x = padLeft + (innerWidth * frac);
       return `<line x1="${x.toFixed(2)}" y1="${padTop - 4}" x2="${x.toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.16)"></line>
-        <text x="${x.toFixed(2)}" y="${(height - 4).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">${escHtml(String(value))}</text>`;
+        <text x="${x.toFixed(2)}" y="${(height - 4).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">${escHtml(String(value))}</text>`;
     }).join('');
     const rowHtml = rows.map((row, rowIndex) => {
       const y = padTop + (rowIndex * (rowHeight + rowGap));
@@ -74,11 +74,11 @@
         const segmentWidth = Math.max(2, (value / maxTotal) * innerWidth);
         const tooltip = escHtml(`#${row.id} ${row.title}`);
         const segment = `<rect x="${cursorX.toFixed(2)}" y="${y.toFixed(2)}" width="${segmentWidth.toFixed(2)}" height="${rowHeight}" fill="${entry.color}" rx="4" data-status-flow-tooltip="${tooltip}"></rect>` +
-          (segmentWidth >= 26 ? `<text x="${(cursorX + (segmentWidth / 2)).toFixed(2)}" y="${(y + 15).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-size="9" font-family="IBM Plex Mono,monospace" pointer-events="none">${escHtml(String(value))}</text>` : '');
+          (segmentWidth >= 26 ? `<text x="${(cursorX + (segmentWidth / 2)).toFixed(2)}" y="${(y + 15).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-size="9" font-family="var(--font-mono)" pointer-events="none">${escHtml(String(value))}</text>` : '');
         cursorX += segmentWidth;
         return segment;
       }).join('');
-      return `<g><text x="${(padLeft - 8).toFixed(2)}" y="${(y + 15).toFixed(2)}" text-anchor="end" fill="var(--text)" font-size="10" font-family="IBM Plex Mono,monospace" data-status-flow-tooltip="${escHtml(`#${row.id} ${row.title}`)}">${escHtml(`#${row.id}`)}</text>${segments}</g>`;
+      return `<g><text x="${(padLeft - 8).toFixed(2)}" y="${(y + 15).toFixed(2)}" text-anchor="end" fill="var(--text)" font-size="10" font-family="var(--font-mono)" data-status-flow-tooltip="${escHtml(`#${row.id} ${row.title}`)}">${escHtml(`#${row.id}`)}</text>${segments}</g>`;
     }).join('');
     return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="xMinYMin meet" role="img" aria-label="Dagar per state per ticket">
       <rect x="0" y="0" width="${width}" height="${height}" fill="transparent"></rect>${tickHtml}${rowHtml}
@@ -105,16 +105,16 @@
       const value = Math.round(maxY * frac * 100) / 100;
       const y = yFor(value);
       return `<line x1="${padLeft}" y1="${y.toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${y.toFixed(2)}" stroke="rgba(125,133,144,.22)" stroke-dasharray="3 3"></line>
-        <text x="${(padLeft - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="IBM Plex Mono,monospace">${escHtml(String(value))}</text>`;
+        <text x="${(padLeft - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="var(--font-mono)">${escHtml(String(value))}</text>`;
     }).join('');
     const xTicks = flowSeries.map(entry => {
       const x = xForState(entry.key);
       return `<line x1="${x.toFixed(2)}" y1="${padTop}" x2="${x.toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.12)"></line>
-        <text x="${x.toFixed(2)}" y="${(height - 14).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">${escHtml(entry.label)}</text>`;
+        <text x="${x.toFixed(2)}" y="${(height - 14).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">${escHtml(entry.label)}</text>`;
     }).join('');
     const percentile85 = Number(agingData?.percentile85 || 0);
     const percentileLine = percentile85 > 0
-      ? `<line x1="${padLeft}" y1="${yFor(percentile85).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${yFor(percentile85).toFixed(2)}" stroke="rgba(125,133,144,.7)" stroke-dasharray="6 4"></line><text x="${(width - padRight - 4).toFixed(2)}" y="${(yFor(percentile85) - 6).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">P85 ${escHtml(String(percentile85))} d</text>`
+      ? `<line x1="${padLeft}" y1="${yFor(percentile85).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${yFor(percentile85).toFixed(2)}" stroke="rgba(125,133,144,.7)" stroke-dasharray="6 4"></line><text x="${(width - padRight - 4).toFixed(2)}" y="${(yFor(percentile85) - 6).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">P85 ${escHtml(String(percentile85))} d</text>`
       : '';
     const points = rows.map((row, index) => {
       const x = xForState(row.state) + (((index % 5) - 2) * 5);
@@ -148,7 +148,7 @@
       const value = Math.round(maxY * frac * 100) / 100;
       const y = yFor(value);
       return `<line x1="${padLeft}" y1="${y.toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${y.toFixed(2)}" stroke="rgba(125,133,144,.22)" stroke-dasharray="3 3"></line>
-        <text x="${(padLeft - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="IBM Plex Mono,monospace">${escHtml(String(value))}</text>`;
+        <text x="${(padLeft - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="var(--font-mono)">${escHtml(String(value))}</text>`;
     }).join('');
     const xTicks = rows.map((row, index) => {
       const step = Math.max(1, Math.ceil(rows.length / 6));
@@ -156,13 +156,13 @@
       const x = xFor(row.doneDate.getTime());
       const label = dateKey(row.doneDate).slice(5);
       return `<line x1="${x.toFixed(2)}" y1="${padTop}" x2="${x.toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.12)"></line>
-        <text x="${x.toFixed(2)}" y="${(height - 10).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">${escHtml(label)}</text>`;
+        <text x="${x.toFixed(2)}" y="${(height - 10).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">${escHtml(label)}</text>`;
     }).join('');
     const percentile85 = Number(cycleData?.percentile85 || 0);
     const average = Number(cycleData?.average || 0);
     const referenceLines = [
-      average > 0 ? `<line x1="${padLeft}" y1="${yFor(average).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${yFor(average).toFixed(2)}" stroke="rgba(100,116,139,.6)"></line><text x="${(width - padRight - 4).toFixed(2)}" y="${(yFor(average) - 6).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">Snitt ${escHtml(String(average))} d</text>` : '',
-      percentile85 > 0 ? `<line x1="${padLeft}" y1="${yFor(percentile85).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${yFor(percentile85).toFixed(2)}" stroke="rgba(125,133,144,.8)" stroke-dasharray="6 4"></line><text x="${(width - padRight - 4).toFixed(2)}" y="${(yFor(percentile85) - 18).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono,monospace">P85 ${escHtml(String(percentile85))} d</text>` : '',
+      average > 0 ? `<line x1="${padLeft}" y1="${yFor(average).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${yFor(average).toFixed(2)}" stroke="rgba(100,116,139,.6)"></line><text x="${(width - padRight - 4).toFixed(2)}" y="${(yFor(average) - 6).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">Snitt ${escHtml(String(average))} d</text>` : '',
+      percentile85 > 0 ? `<line x1="${padLeft}" y1="${yFor(percentile85).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${yFor(percentile85).toFixed(2)}" stroke="rgba(125,133,144,.8)" stroke-dasharray="6 4"></line><text x="${(width - padRight - 4).toFixed(2)}" y="${(yFor(percentile85) - 18).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">P85 ${escHtml(String(percentile85))} d</text>` : '',
     ].join('');
     const points = rows.map((row, index) => {
       const x = xFor(row.doneDate.getTime()) + (((index % 5) - 2) * 3);

@@ -81,12 +81,12 @@
 
     const epicBarsHtml = epicBars.map(epic => `
       <div class="dash-bar-row">
-        <div style="display:flex;align-items:center;gap:5px;min-width:0;width:380px;flex-shrink:0;overflow:hidden;">
-          <div style="font-size:0.88rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;" title="${epic.title}">${epic.title}</div>
-          ${epic.app ? `<span style="font-family:'IBM Plex Mono',monospace;font-size:0.6rem;background:var(--surface2);border-radius:3px;padding:1px 4px;color:var(--muted);white-space:nowrap;flex-shrink:0;">${epic.app}</span>` : ''}
-          ${epic.ao ? `<span class="ao-badge ${aoClass(epic.ao)}" style="font-size:0.6rem;padding:1px 4px;border-radius:3px;white-space:nowrap;flex-shrink:0;">${epic.ao}</span>` : ''}
+        <div class="dash-epic-label">
+          <div class="dash-epic-title" title="${epic.title}">${epic.title}</div>
+          ${epic.app ? `<span class="dash-epic-chip">${epic.app}</span>` : ''}
+          ${epic.ao ? `<span class="ao-badge dash-epic-chip ${aoClass(epic.ao)}">${epic.ao}</span>` : ''}
         </div>
-        <div class="dash-bar-track" style="flex:1;">
+        <div class="dash-bar-track dash-bar-track-flex">
           <div class="dash-bar-fill ${epic.ao ? 'ao-badge ' + aoClass(epic.ao) : ''}" style="width:${Math.round(epic.effort/maxEpicEffort*100)}%;background:currentColor;opacity:0.5;"></div>
         </div>
         <div class="dash-bar-num" style="flex-shrink:0;">${epic.effort}</div>
@@ -110,7 +110,7 @@
       const maxValue = Math.max(...Object.values(groups), 1);
       return Object.entries(groups).sort((a, b) => b[1] - a[1]).map(([label, value]) =>
         `<div class="dash-bar-row">
-          <div class="dash-bar-label" style="min-width:120px;max-width:120px">${label}</div>
+          <div class="dash-bar-label dash-bar-label-narrow">${label}</div>
           <div class="dash-bar-track"><div class="dash-bar-fill" style="width:${Math.round(value/maxValue*100)}%;background:${colorFn(label)};opacity:0.7;"></div></div>
           <div class="dash-bar-num">${value}</div>
         </div>`).join('') || '<span style="color:var(--muted);font-size:0.88rem">–</span>';
@@ -143,14 +143,14 @@
       ];
       const columns = segments.map(segment => {
         const subtitle = effortMode ? `Σ ${segmentedEffort(segment.items)}` : segment.items.length;
-        return `<div style="flex:1;min-width:0;">
-          <div style="font-size:0.86rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px;">${segment.label} (${subtitle})</div>
+        return `<div class="dash-segment-column">
+          <div class="dash-segment-label">${segment.label} (${subtitle})</div>
           ${makeDistBars(segment.items, keyFn, colorFn)}
         </div>`;
       }).join('');
       return `<div class="dash-section">
         <div class="dash-section-title">${title}</div>
-        <div style="display:flex;gap:24px;">${columns}</div>
+        <div class="dash-segment-columns">${columns}</div>
       </div>`;
     };
 
@@ -169,7 +169,7 @@
       .map(([label, effort]) => {
         const color = colorFn ? colorFn(label) : 'var(--accent2)';
         return `<div class="dash-bar-row">
-          <div class="dash-bar-label" style="min-width:140px;max-width:140px;">${label}</div>
+          <div class="dash-bar-label dash-bar-label-medium">${label}</div>
           <div class="dash-bar-track"><div class="dash-bar-fill" style="width:${Math.round(effort/Math.max(...Object.values(map))*100)}%;background:${color};opacity:0.6;"></div></div>
           <div class="dash-bar-num">${effort}</div>
         </div>`;
@@ -194,11 +194,11 @@
         <div class="dash-section-title">Effort per Epic (top 20)</div>
         ${epicBarsHtml || '<span style="color:var(--muted);font-size:0.8rem">Inga epics med effort</span>'}
       </div>
-      <div style="display:flex;align-items:center;gap:10px;padding:4px 0 16px;border-bottom:1px solid var(--border);margin-bottom:4px;">
-        <label class="toggle-wrap" style="margin:0;font-size:0.88rem;">
+      <div class="dash-mode-row">
+        <label class="toggle-wrap dash-mode-toggle">
           <input type="checkbox" ${effortMode ? 'checked' : ''} onchange="dashboardViewState.setEffortMode(this.checked);renderDashboard(document.querySelector('.dash-ao-filter select')?.value||'')">
           <span class="toggle-track"></span>
-          <span style="color:var(--muted);">Visa Effort istället för antal</span>
+          <span class="dash-mode-label">Visa Effort istället för antal</span>
         </label>
       </div>
       ${makeSegmented('Fördelning per Priority', item => item.fields[priorityField] || '–', label => ({ 'Must':'#ff8a80', 'Should':'#f0c040', 'Could':'#6bdb78' }[label] || 'var(--muted)'))}

@@ -125,11 +125,11 @@
   </div>
   <div class="top-section-switch" aria-label="Sektioner">
     <button class="top-section-btn active" id="section-backlog" onclick="setTopSection('backlog')">Planering</button>
-    <button class="top-section-btn" id="section-portfolio" onclick="setTopSection('portfolio');showTab('dashboard')" style="display:none;">Portfolio</button>
+    <button class="top-section-btn" id="section-portfolio" onclick="setTopSection('portfolio');showTab('dashboard')">Portfolio</button>
     <button class="top-section-btn" id="section-analysis" onclick="setTopSection('analysis')">Analys</button>
   </div>
-  <button id="globalEditBtn" onclick="toggleEditMode()" style="margin-left:auto;background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:0.84rem;font-family:'Manrope',sans-serif;padding:6px 14px;cursor:pointer;transition:all .15s;font-weight:400;" onmouseover="if(!globalEditMode){this.style.borderColor='var(--accent2)';this.style.color='var(--accent2)'}else{this.style.opacity='0.8'}" onmouseout="if(!globalEditMode){this.style.borderColor='var(--border)';this.style.color='var(--muted)'}else{this.style.opacity='1'}">✎ Editera</button>
-  <button id="settingsNavBtn" onclick="showTab('settings')" style="margin-left:8px;background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:0.84rem;font-family:'Manrope',sans-serif;padding:6px 14px;cursor:pointer;transition:all .15s;" onmouseover="this.style.borderColor='var(--accent2)';this.style.color='var(--accent2)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">⚙ Inställningar</button>
+  <button id="globalEditBtn" class="header-action-button header-edit-button" onclick="toggleEditMode()">✎ Editera</button>
+  <button id="settingsNavBtn" class="header-action-button header-settings-button" onclick="showTab('settings')">⚙ Inställningar</button>
 </header>
 
 <div class="main">
@@ -195,11 +195,11 @@
       <div class="section-label">Övrigt</div>
       <div class="cb-item" id="completedEpicsWrap" onclick="toggleCompletedEpics()">
         <input type="checkbox" id="completedEpicsToggle" onchange="toggleCompletedEpics()" />
-        <span style="font-size:0.84rem">Visa completed</span>
+        <span class="sidebar-toggle-label">Visa completed</span>
       </div>
       <div class="cb-item" id="orphanWrap" onclick="toggleOrphans()">
         <input type="checkbox" id="orphanToggle" onchange="toggleOrphans()" />
-        <span style="font-size:0.8rem">Visa bara orphans</span>
+        <span class="sidebar-toggle-label sidebar-toggle-label-small">Visa bara orphans</span>
       </div>
     </div>
 
@@ -211,7 +211,7 @@
   <div class="content">
     <!-- Tab bar -->
     <div class="tab-bar">
-      <button id="portfolioBackBtn" class="tab-btn" onclick="setTopSection('backlog');showTab('settings')" style="display:none;">← Tillbaka</button>
+      <button id="portfolioBackBtn" class="tab-btn" onclick="setTopSection('backlog');showTab('settings')">← Tillbaka</button>
       <button class="tab-btn active" id="tab-backlog" onclick="showTab('backlog')" disabled>📋 Backlog</button>
       <button class="tab-btn" id="tab-estimering" onclick="showTab('estimering')" disabled>📐 Estimering</button>
       <button class="tab-btn" id="tab-prioritering" onclick="showTab('prioritering')" disabled>⚡ Prioritering</button>
@@ -230,15 +230,15 @@
       <button class="tab-btn" id="tab-portfolio-analys" onclick="showTab('portfolio-analys')" disabled>Analys</button>
       <button class="tab-btn" id="tab-analys" onclick="showTab('analys')" disabled>🔍 Datakvalitet</button>
       <button class="tab-btn" id="tab-kostnader" onclick="showTab('kostnader')" disabled>💰 Kostnader</button>
-      <div style="flex:1;"></div>
-      <div class="result-info" id="resultInfo" style="align-self:center;padding:0 8px;">Inga data inlästa</div>
+      <div class="tab-bar-spacer"></div>
+      <div class="result-info" id="resultInfo">Inga data inlästa</div>
     </div>
 
     <div class="tab-content-area">
       <!-- Backlog toolbar (only shown in backlog tab) -->
-      <div class="toolbar" id="backlogToolbar" style="display:none"></div>
+      <div class="toolbar" id="backlogToolbar"></div>
       <!-- Only show this combined row in Backlog tab -->
-      <div class="grouping-bar grouping-bar-backlog" id="searchAndTogglesBar" style="display:none;">
+      <div class="grouping-bar grouping-bar-backlog" id="searchAndTogglesBar">
         <span id="backlogGroupingMount"></span>
         <input class="search-box" type="text" id="searchBox" placeholder="Sök titel, ID..." oninput="handleBacklogSearchInput()" />
         <label class="toggle-wrap" data-audit-hide title="Fokusläge: visa bara hierarki + Effort">
@@ -1831,7 +1831,7 @@ function updateSectionButtons() {
   if (a) a.classList.toggle('active', activeSection === 'analysis');
   if (p) {
     p.classList.toggle('active', activeSection === 'portfolio');
-    p.style.display = portfolioHeaderVisible ? '' : 'none';
+    p.style.setProperty('display', portfolioHeaderVisible ? '' : 'none');
   }
 }
 
@@ -2545,7 +2545,7 @@ function standardHierarchyGroupingToolbarHtml(options = {}) {
     `<button class="group-btn${groupMode===k?' active':''}"${buttonIdPrefix ? ` id="${buttonIdPrefix}${k}"` : ''} onclick="${modeVarName}='${k}';${renderFnName}()">${labels[k]}</button>`
   ).join('');
   return `<div${classAttr} style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;${styleExtra}">` +
-    `<span${labelClassAttr} style="font-size:0.71rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;text-transform:uppercase;flex-shrink:0;">${labelText}</span>` +
+    `<span${labelClassAttr} style="font-size:0.71rem;color:var(--muted);font-family:var(--font-ui);flex-shrink:0;">${labelText}</span>` +
     buttons +
     extraHtml +
   `</div>`;
@@ -2583,7 +2583,7 @@ function standardHierarchyListMainHeaderHtml(options = {}) {
   const gap = options.gap || '6px';
   const labelStyle = options.labelStyle || 'flex:1;';
 
-  return `<div style="width:100%;display:flex;align-items:center;gap:${gap};padding:${padding};font-family:'IBM Plex Mono',monospace;font-size:0.64rem;text-transform:uppercase;color:var(--muted);box-sizing:border-box;overflow:hidden;">` +
+  return `<div style="width:100%;display:flex;align-items:center;gap:${gap};padding:${padding};font-family:var(--font-ui);font-size:0.64rem;color:var(--muted);box-sizing:border-box;overflow:hidden;">` +
     listActions +
     `<span style="${labelStyle}">${label}</span>` +
     extraHtml +
@@ -2729,7 +2729,7 @@ function hierarchyGroupRowLeadHtml(label, options = {}) {
     borderRight = '2px solid var(--border)',
     prefix = '',
   } = options;
-  return `<div style="width:${width};flex-shrink:0;display:flex;align-items:center;padding:0 12px;font-size:0.7rem;font-family:'IBM Plex Mono',monospace;font-weight:700;color:var(--accent2);border-right:${borderRight};box-sizing:border-box;">${prefix}${label}</div>`;
+  return `<div style="width:${width};flex-shrink:0;display:flex;align-items:center;padding:0 12px;font-size:0.7rem;font-family:var(--font-ui);font-weight:700;color:var(--accent2);border-right:${borderRight};box-sizing:border-box;">${prefix}${label}</div>`;
 }
 
 function renderActiveView() {
@@ -3144,12 +3144,12 @@ async function chooseFavoritesStorageProject(favoriteId = '') {
   const favoriteArg = (targetFavorite?.id || '').replace(/'/g, "\\'");
 
   body.innerHTML = `
-    <p style="margin-bottom:6px;color:var(--muted)">${targetFavorite ? `Flytta teamet ${escHtml(targetFavorite.name)} till projekt (${escHtml(activeFavoritesWiType())}).` : `Välj projekt för teamlagring (${escHtml(activeFavoritesWiType())}).`}</p>
+    <p class="picker-modal-copy">${targetFavorite ? `Flytta teamet ${escHtml(targetFavorite.name)} till projekt (${escHtml(activeFavoritesWiType())}).` : `Välj projekt för teamlagring (${escHtml(activeFavoritesWiType())}).`}</p>
     <div class="storage-project-list">
       ${names.map(name => `<button class="btn btn-outline storage-project-btn ${name === current ? 'active' : ''}" onclick="pickStorageProject('${name.replace(/'/g,"\\'")}', '${favoriteArg}')">${escHtml(name)}</button>`).join('')}
     </div>
-    <div style="display:flex;justify-content:flex-end;margin-top:10px;">
-      <button class="btn btn-outline" style="width:auto;padding:6px 10px;font-size:0.78rem;" onclick="closeStorageProjectPicker()">Avbryt</button>
+    <div class="picker-modal-actions">
+      <button class="btn btn-outline picker-modal-button" onclick="closeStorageProjectPicker()">Avbryt</button>
     </div>`;
 
   modal.classList.add('open');
@@ -3191,12 +3191,12 @@ async function chooseEpicProjectFromList(projectNames = [], currentProject = '')
 
   const current = names.includes(currentProject) ? currentProject : names[0];
   body.innerHTML = `
-    <p style="margin-bottom:6px;color:var(--muted)">Välj vilket projekt den nya Epicen ska skapas i.</p>
+    <p class="picker-modal-copy">Välj vilket projekt den nya Epicen ska skapas i.</p>
     <div class="storage-project-list">
       ${names.map(name => `<button class="btn btn-outline storage-project-btn ${name === current ? 'active' : ''}" onclick="pickEpicProject('${name.replace(/'/g,"\\'")}')">${escHtml(name)}</button>`).join('')}
     </div>
-    <div style="display:flex;justify-content:flex-end;margin-top:10px;">
-      <button class="btn btn-outline" style="width:auto;padding:6px 10px;font-size:0.78rem;" onclick="closeEpicProjectPicker()">Avbryt</button>
+    <div class="picker-modal-actions">
+      <button class="btn btn-outline picker-modal-button" onclick="closeEpicProjectPicker()">Avbryt</button>
     </div>`;
 
   modal.classList.add('open');
@@ -7543,12 +7543,12 @@ async function renderPortfolioActiveEpics() {
   const last = normalizeDateInputValue(portfolioActiveEpicsState.toDate, true) || new Date();
   const from = first.getTime() <= last.getTime() ? first : normalizeDateInputValue(activityFormatYmd(last));
   const to = first.getTime() <= last.getTime() ? last : normalizeDateInputValue(activityFormatYmd(first), true);
-  wrap.innerHTML = `<div style="height:100%;min-height:0;display:flex;flex-direction:column;">
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--border);">
-      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Från<input type="date" class="col-filter" value="${escHtml(portfolioActiveEpicsState.fromDate)}" onchange="portfolioActiveEpicsSetDate('from',this.value)"></label>
-      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Till<input type="date" class="col-filter" value="${escHtml(portfolioActiveEpicsState.toDate)}" onchange="portfolioActiveEpicsSetDate('to',this.value)"></label>
-      <span id="portfolioActiveEpicsStatus" role="status" style="font-size:.76rem;color:var(--muted);">Läser ticketaktivitet…</span>
-    </div><div id="portfolioActiveEpicsList" style="flex:1;min-height:0;overflow:auto;"></div>
+  wrap.innerHTML = `<div class="view-shell">
+    <div class="view-toolbar view-toolbar-wide">
+      <label class="view-date-label">Från<input type="date" class="col-filter" value="${escHtml(portfolioActiveEpicsState.fromDate)}" onchange="portfolioActiveEpicsSetDate('from',this.value)"></label>
+      <label class="view-date-label">Till<input type="date" class="col-filter" value="${escHtml(portfolioActiveEpicsState.toDate)}" onchange="portfolioActiveEpicsSetDate('to',this.value)"></label>
+      <span id="portfolioActiveEpicsStatus" class="view-status" role="status">Läser ticketaktivitet…</span>
+    </div><div id="portfolioActiveEpicsList" class="view-list-body"></div>
   </div>`;
   const epics = activityVisibleEpics(allItems, true).filter(epic => !workItemStateLower(epic).includes('archived'));
   try {
@@ -7879,11 +7879,11 @@ async function renderActivityGitHeatmap(wrap, renderSeq) {
   if (!activityState.toDate) activityState.toDate = activityState.commits.toDate || activityFormatYmd(new Date());
   const { from, to } = activitySelectedDateRange();
   const grouping = standardHierarchyGroupingToolbarHtml({ groupMode: activityState.groupMode, modeVarName: 'activityState.groupMode', renderFnName: 'renderActivityTab', className: 'tl-toolbar' });
-  wrap.innerHTML = `<div style="height:100%;min-height:0;display:flex;flex-direction:column;">
+  wrap.innerHTML = `<div class="view-shell">
     ${grouping}
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--border);">
-      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Från<input type="date" class="col-filter" value="${escHtml(activityState.fromDate)}" onchange="activitySetDate('from',this.value)"></label>
-      <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;">Till<input type="date" class="col-filter" value="${escHtml(activityState.toDate)}" onchange="activitySetDate('to',this.value)"></label>
+    <div class="view-toolbar">
+      <label class="view-date-label">Från<input type="date" class="col-filter" value="${escHtml(activityState.fromDate)}" onchange="activitySetDate('from',this.value)"></label>
+      <label class="view-date-label">Till<input type="date" class="col-filter" value="${escHtml(activityState.toDate)}" onchange="activitySetDate('to',this.value)"></label>
       <div class="status-right-tabs" role="group" aria-label="Aktivitetsvy" style="flex-wrap:wrap;max-width:100%;">
         <button type="button" class="status-right-tab-btn" id="activityViewTabTickets" aria-pressed="false" onclick="activitySetView('tickets')">Tickets</button>
       </div>
@@ -8265,14 +8265,14 @@ function renderAnalys(view = activeTab === 'portfolio-analys' ? 'portfolio' : 'q
     <div class="analys-section-title">Koncentrationsrisk (≥40% = ⚠)</div>
     <div style="display:flex;gap:32px;flex-wrap:wrap;">
       <div>
-        <div style="font-size:0.6rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;text-transform:uppercase;margin-bottom:6px;">Per App</div>
+        <div style="font-size:0.6rem;color:var(--muted);font-family:var(--font-ui);margin-bottom:6px;">Per App</div>
         <table class="analys-table">
           <thead><tr><th>App</th><th style="text-align:right;">Manmån</th><th style="text-align:right;">Andel</th><th></th></tr></thead>
           <tbody>${concRisk(ep => workItemProject(ep, ''))}</tbody>
         </table>
       </div>
       <div>
-        <div style="font-size:0.6rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;text-transform:uppercase;margin-bottom:6px;">Per Affärsområde</div>
+        <div style="font-size:0.6rem;color:var(--muted);font-family:var(--font-ui);margin-bottom:6px;">Per Affärsområde</div>
         <table class="analys-table">
           <thead><tr><th>Affärsområde</th><th style="text-align:right;">Manmån</th><th style="text-align:right;">Andel</th><th></th></tr></thead>
           <tbody>${concRisk(ep => ep.fields[AFFARSOM_FIELD])}</tbody>
@@ -8838,7 +8838,7 @@ function boardNativeRenderSprintChips(runtime) {
   rows.forEach(row => {
     const projectLabel = row.project || 'Okänt projekt';
     rowsHtml += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">';
-    rowsHtml += `<span style="font-size:.68rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;min-width:120px;">Sprint (${escHtml(projectLabel)}):</span>`;
+    rowsHtml += `<span style="font-size:.68rem;color:var(--muted);font-family:var(--font-ui);min-width:120px;">Sprint (${escHtml(projectLabel)}):</span>`;
     rowsHtml += addPhaseButton('Föregående', 'previous', row.previous, row.project);
     rowsHtml += addPhaseButton('Aktiv', 'active', row.active, row.project);
     rowsHtml += addPhaseButton('Kommande', 'next', row.next, row.project);
@@ -8849,11 +8849,11 @@ function boardNativeRenderSprintChips(runtime) {
 
   wrap.innerHTML = `
     <button type="button" class="board-sprint-trigger" onclick="boardToggleSprintPanel()" title="Visa sprintar per projekt">
-      Sprintar per projekt (${rows.length})
+      <span>Sprintar per projekt</span><span style="font-family:var(--font-mono);">${rows.length}</span>
     </button>
     <div class="board-sprint-popover ${boardUiState.sprintPanelOpen ? 'open' : ''}">
       <div class="board-sprint-popover-head">
-        <span style="font-size:.7rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;">Projekt x Sprintar</span>
+        <span style="font-size:.7rem;color:var(--muted);font-family:var(--font-ui);">Projekt x Sprintar</span>
         <button type="button" class="board-sprint-popover-close" onclick="boardToggleSprintPanel(false)" title="Stäng">x</button>
       </div>
       ${rowsHtml}
@@ -10645,13 +10645,13 @@ async function renderInfoTab() {
     <div class="board-layout info-layout" style="grid-template-columns:minmax(${infoLeftColW}px, ${infoLeftColW}px) minmax(0,1fr);">
       <div class="board-left info-left">
         <section class="board-pane">
-          <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;">
+          <div class="info-toolbar">
             ${groupingToolbar}
           </div>
-          <div style="display:flex;height:32px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);align-items:center;">
+          <div class="info-list-header">
             ${infoListMainHeader}
           </div>
-          <div id="infoIssueList" class="board-pane-list" style="gap:0;flex:1;min-height:0;">${issueRows}</div>
+          <div id="infoIssueList" class="board-pane-list info-issue-list">${issueRows}</div>
         </section>
       </div>
       <div class="board-right">
@@ -12145,8 +12145,8 @@ async function renderBoardTab() {
           <div class="board-pane-head">
             <span class="board-pane-head-title">Visual board</span>
             <div class="board-pane-head-actions">
-              <button class="btn btn-outline" style="width:auto;padding:5px 8px;" onclick="boardCreateTicket()">+ Ny</button>
-              <button class="btn btn-outline" style="width:auto;padding:5px 8px;" onclick="boardSaveActiveState()">Spara board</button>
+              <button class="btn btn-outline board-action-button" onclick="boardCreateTicket()">+ Ny</button>
+              <button class="btn btn-outline board-action-button" onclick="boardSaveActiveState()">Spara board</button>
               <label class="board-pane-head-toggle">
                 <input type="checkbox" ${boardAutoSaveEnabled ? 'checked' : ''} onchange="boardToggleAutoSave(this.checked)">
                 <span>Autospara</span>
@@ -12159,8 +12159,8 @@ async function renderBoardTab() {
           <div class="board-pane-head">
             <span class="board-pane-head-title">Epic/Feature/Story</span>
             <div class="board-pane-head-actions">
-              <button class="btn btn-outline" style="width:auto;padding:5px 8px;" onclick="createEpicFromHierarchyList(boardActiveTicketProject())" title="Skapa ny Epic">+ Skapa epic</button>
-              <button class="btn btn-outline" style="width:auto;padding:5px 8px;" onclick="boardRefreshTickets()" title="Uppdatera listan">↻</button>
+              <button class="btn btn-outline board-action-button" onclick="createEpicFromHierarchyList(boardActiveTicketProject())" title="Skapa ny Epic">+ Skapa epic</button>
+              <button class="btn btn-outline board-action-button" onclick="boardRefreshTickets()" title="Uppdatera listan">↻</button>
             </div>
           </div>
           <div id="boardIssueTree" class="board-pane-list" style="gap:0;">${issueRows}</div>
@@ -12168,12 +12168,12 @@ async function renderBoardTab() {
       </div>
       <div class="board-right">
         <div class="board-right-head">
-          <div style="display:flex;align-items:center;gap:6px;min-width:0;max-width:48%;">
-            <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'IBM Plex Mono',monospace;font-size:0.8rem;" title="${escHtml(boardTitle)}">🧩 ${escHtml(boardTitle)}</div>
-            <button class="btn btn-outline" style="width:auto;padding:3px 8px;font-size:.72rem;line-height:1.1;flex-shrink:0;" onclick="boardRenameActiveTicket()" title="Byt namn pa board">✎</button>
+          <div class="board-header-title-wrap">
+            <div class="board-header-title" title="${escHtml(boardTitle)}">🧩 ${escHtml(boardTitle)}</div>
+            <button class="btn btn-outline board-tool-button board-tool-button-small" onclick="boardRenameActiveTicket()" title="Byt namn pa board">✎</button>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span id="boardStatusText" style="color:var(--muted);font-size:0.75rem;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(boardHeaderStatusText)}</span>
+          <div class="board-header-tools">
+            <span id="boardStatusText" class="board-header-status">${escHtml(boardHeaderStatusText)}</span>
             <label style="display:flex;align-items:center;gap:4px;font-size:.72rem;color:var(--muted);">
               <input type="checkbox" id="boardShowXAxisToggle" onchange="boardToggleAxis('x', this.checked)">
               <span>X-axel</span>
@@ -12186,20 +12186,20 @@ async function renderBoardTab() {
               <input type="checkbox" id="boardShowTimeAxisToggle" onchange="boardToggleTimeAxis(this.checked)">
               <span>Tid-axel</span>
             </label>
-            <div id="boardTimeScaleControls" style="display:none;align-items:center;gap:4px;">
-              <button class="btn btn-outline btn-xs-icon" style="width:auto;padding:2px 7px;font-size:.75rem;line-height:1;" onclick="boardAdjustTimeScale(-8)" title="Minska avstånd mellan veckstreck">−</button>
-              <span id="boardTimeScaleValue" style="min-width:58px;text-align:center;color:var(--muted);font-size:.68rem;font-family:'IBM Plex Mono',monospace;">56 px/v</span>
-              <button class="btn btn-outline btn-xs-icon" style="width:auto;padding:2px 7px;font-size:.75rem;line-height:1;" onclick="boardAdjustTimeScale(8)" title="Öka avstånd mellan veckstreck">+</button>
+            <div id="boardTimeScaleControls" class="board-time-scale-controls">
+              <button class="btn btn-outline board-timescale-button" onclick="boardAdjustTimeScale(-8)" title="Minska avstånd mellan veckstreck">−</button>
+              <span id="boardTimeScaleValue" class="board-timescale-value">56 px/v</span>
+              <button class="btn btn-outline board-timescale-button" onclick="boardAdjustTimeScale(8)" title="Öka avstånd mellan veckstreck">+</button>
             </div>
-            <label style="display:flex;align-items:center;gap:4px;font-size:.72rem;color:var(--muted);">
+            <label class="board-header-toggle">
               <input type="checkbox" id="boardTreeLayoutToggle" onchange="boardToggleTreeLayout(this.checked)">
               <span>Trädlayout</span>
             </label>
-            <button class="btn btn-outline" style="width:auto;padding:6px 10px;" onclick="boardRunSpikeCommand('fit')">Fit</button>
-            <button class="btn btn-outline${boardUiState.panMode ? ' active' : ''}" id="boardPanModeBtn" style="width:auto;padding:6px 10px;" onclick="boardTogglePanMode()" title="Växla pan-läge för tom yta">Pan</button>
-            <button class="btn btn-outline" id="boardFullscreenBtn" style="width:auto;padding:6px 10px;" onclick="boardToggleFullscreen()">⛶ Fullskärm</button>
-            <button class="btn btn-outline" style="width:auto;padding:6px 10px;" onclick="boardRunSpikeCommand('clear')">Clear</button>
-            <button class="btn btn-outline" style="width:auto;padding:6px 10px;" onclick="boardRunSpikeCommand('save_view')">Behåll denna vy</button>
+            <button class="btn btn-outline board-tool-button" onclick="boardRunSpikeCommand('fit')">Fit</button>
+            <button class="btn btn-outline board-tool-button${boardUiState.panMode ? ' active' : ''}" id="boardPanModeBtn" onclick="boardTogglePanMode()" title="Växla pan-läge för tom yta">Pan</button>
+            <button class="btn btn-outline board-tool-button" id="boardFullscreenBtn" onclick="boardToggleFullscreen()">⛶ Fullskärm</button>
+            <button class="btn btn-outline board-tool-button" onclick="boardRunSpikeCommand('clear')">Clear</button>
+            <button class="btn btn-outline board-tool-button" onclick="boardRunSpikeCommand('save_view')">Behåll denna vy</button>
           </div>
           <div id="boardSprintChips" class="board-sprint-chips"></div>
         </div>

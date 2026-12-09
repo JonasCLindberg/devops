@@ -162,6 +162,7 @@
   .meta-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
   .meta-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
   .meta-grid.cols-1 { grid-template-columns: 1fr; }
+  .process-meta-grid-compact { margin-top: 0; }
 
   .meta-field label {
     display: block;
@@ -375,6 +376,28 @@
     outline: none;
   }
   .data-table input:focus { background: rgba(46,95,163,0.06); border-radius: 4px; }
+  #scope-milestones th:nth-child(1) { width:35%; }
+  #scope-milestones th:nth-child(2) { width:45%; }
+  #scope-milestones th:nth-child(3) { width:20%; }
+  #plan-timeline th:nth-child(1) { width:22%; }
+  #plan-timeline th:nth-child(2) { width:28%; }
+  #plan-timeline th:nth-child(3) { width:18%; }
+  #plan-timeline th:nth-child(4), #plan-timeline th:nth-child(5) { width:12%; }
+  #plan-timeline th:nth-child(6) { width:8%; }
+  #plan-activities th:nth-child(1) { width:28%; }
+  #plan-activities th:nth-child(2) { width:22%; }
+  #plan-activities th:nth-child(3) { width:18%; }
+  #plan-activities th:nth-child(4) { width:20%; }
+  #plan-activities th:nth-child(5) { width:12%; }
+  #plan-risks th:nth-child(1) { width:22%; }
+  #plan-risks th:nth-child(2) { width:30%; }
+  #plan-risks th:nth-child(3), #plan-risks th:nth-child(4) { width:13%; }
+  #plan-risks th:nth-child(5) { width:22%; }
+  #plan-comms th { width:25%; }
+  #plan-changelog th:nth-child(1) { width:15%; }
+  #plan-changelog th:nth-child(2) { width:10%; }
+  #plan-changelog th:nth-child(3) { width:40%; }
+  #plan-changelog th:nth-child(4) { width:35%; }
 
   .btn-add-row {
     margin-top: 8px;
@@ -485,7 +508,7 @@
     <div class="meta-field"><label>Sammanställd av</label><input type="text" placeholder="Namn"></div>
   </div>
 
-  <div class="meta-grid cols-1" style="margin-top:0;">
+  <div class="meta-grid cols-1 process-meta-grid-compact">
     <div class="meta-field"><label>Deltagare</label><textarea rows="3" placeholder="Namn, och ev roll etc"></textarea></div>
   </div>
 
@@ -610,9 +633,9 @@
     <table class="data-table" id="scope-milestones">
       <thead>
         <tr>
-          <th style="width:35%">Delmål</th>
-          <th style="width:45%">Beskrivning</th>
-          <th style="width:20%">Datum</th>
+          <th>Delmål</th>
+          <th>Beskrivning</th>
+          <th>Datum</th>
         </tr>
       </thead>
       <tbody>
@@ -677,7 +700,7 @@
     <div class="meta-field"><label>Version</label><input type="text" placeholder="t.ex. v1"></div>
     <div class="meta-field"><label>Ansvarig</label><input type="text" placeholder="Namn"></div>
   </div>
-  <div class="meta-grid cols-2" style="margin-top:0">
+  <div class="meta-grid cols-2 process-meta-grid-compact">
     <div class="meta-field"><label>Kopplad scope-definition</label><input type="text" placeholder="Referens / länk"></div>
     <div class="meta-field"><label>Senast uppdaterad</label><input type="date"></div>
   </div>
@@ -689,12 +712,12 @@
     <table class="data-table" id="plan-timeline">
       <thead>
         <tr>
-          <th style="width:22%">Delmål / Milstolpe</th>
-          <th style="width:28%">Beskrivning</th>
-          <th style="width:18%">Ansvarig</th>
-          <th style="width:12%">Start</th>
-          <th style="width:12%">Slut</th>
-          <th style="width:8%">Status</th>
+          <th>Delmål / Milstolpe</th>
+          <th>Beskrivning</th>
+          <th>Ansvarig</th>
+          <th>Start</th>
+          <th>Slut</th>
+          <th>Status</th>
         </tr>
       </thead>
       <tbody>
@@ -712,11 +735,11 @@
     <table class="data-table" id="plan-activities">
       <thead>
         <tr>
-          <th style="width:28%">Aktivitet</th>
-          <th style="width:22%">Kopplad till delmål</th>
-          <th style="width:18%">Ansvarig</th>
-          <th style="width:20%">Beroende av</th>
-          <th style="width:12%">Klar när?</th>
+          <th>Aktivitet</th>
+          <th>Kopplad till delmål</th>
+          <th>Ansvarig</th>
+          <th>Beroende av</th>
+          <th>Klar när?</th>
         </tr>
       </thead>
       <tbody>
@@ -734,11 +757,11 @@
     <table class="data-table" id="plan-risks">
       <thead>
         <tr>
-          <th style="width:22%">Beroende / Risk</th>
-          <th style="width:30%">Beskrivning</th>
-          <th style="width:13%">Sannolikhet</th>
-          <th style="width:13%">Påverkan</th>
-          <th style="width:22%">Hantering</th>
+          <th>Beroende / Risk</th>
+          <th>Beskrivning</th>
+          <th>Sannolikhet</th>
+          <th>Påverkan</th>
+          <th>Hantering</th>
         </tr>
       </thead>
       <tbody>
@@ -755,10 +778,10 @@
     <table class="data-table" id="plan-comms">
       <thead>
         <tr>
-          <th style="width:25%">Målgrupp</th>
-          <th style="width:25%">Kanal</th>
-          <th style="width:25%">Frekvens</th>
-          <th style="width:25%">Ansvarig</th>
+          <th>Målgrupp</th>
+          <th>Kanal</th>
+          <th>Frekvens</th>
+          <th>Ansvarig</th>
         </tr>
       </thead>
       <tbody>
@@ -775,10 +798,10 @@
     <table class="data-table" id="plan-changelog">
       <thead>
         <tr>
-          <th style="width:15%">Datum</th>
-          <th style="width:10%">Version</th>
-          <th style="width:40%">Vad ändrades</th>
-          <th style="width:35%">Anledning</th>
+          <th>Datum</th>
+          <th>Version</th>
+          <th>Vad ändrades</th>
+          <th>Anledning</th>
         </tr>
       </thead>
       <tbody>

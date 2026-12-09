@@ -82,8 +82,8 @@
           <div class="kanban-project-title">
             <span class="kanban-project-name" title="${escHtml(projectRow.project)}">${escHtml(projectRow.project)}</span>
             <span class="kanban-project-actions">
-              <button class="btn btn-outline kanban-project-select-btn" data-project="${escHtml(projectRow.project)}" data-selected="1" style="width:auto;padding:2px 6px;font-size:0.66rem;line-height:1;">alla</button>
-              <button class="btn btn-outline kanban-project-select-btn" data-project="${escHtml(projectRow.project)}" data-selected="0" style="width:auto;padding:2px 6px;font-size:0.66rem;line-height:1;">ingen</button>
+              <button class="btn btn-outline kanban-project-select-btn kanban-small-button" data-project="${escHtml(projectRow.project)}" data-selected="1">alla</button>
+              <button class="btn btn-outline kanban-project-select-btn kanban-small-button" data-project="${escHtml(projectRow.project)}" data-selected="0">ingen</button>
             </span>
           </div>
           <div class="kanban-sprint-list">
@@ -119,7 +119,7 @@
         <div class="kanban-col-head" onclick="kanbanToggleFocusedState('${stateEsc}'); event.stopPropagation();">
           <span class="kanban-col-head-main" title="${escHtml(columnState)}">${escHtml(columnState)}</span>
           <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
-            <button class="btn btn-outline" type="button" style="width:auto;padding:2px 7px;font-size:0.62rem;line-height:1.1;white-space:nowrap;" onclick="event.stopPropagation(); kanbanToggleFocusedState('${stateEsc}');" title="${state.focusedState === columnState ? 'Visa alla kolumner' : 'Visa bara denna kolumn'}">${state.focusedState === columnState ? 'Visa alla' : 'Endast'}</button>
+            <button class="btn btn-outline kanban-column-button" type="button" onclick="event.stopPropagation(); kanbanToggleFocusedState('${stateEsc}');" title="${state.focusedState === columnState ? 'Visa alla kolumner' : 'Visa bara denna kolumn'}">${state.focusedState === columnState ? 'Visa alla' : 'Endast'}</button>
             <span class="kanban-col-count">${stateItems.length}</span>
             ${editControls}
           </span>
@@ -151,10 +151,10 @@
           <div class="kanban-left-head">
             <span class="kanban-left-head-text">Sprintfilter</span>
             <span class="kanban-left-head-actions" style="display:flex;align-items:center;gap:6px;">
-              <button class="btn btn-outline" style="width:auto;padding:3px 8px;font-size:0.68rem;line-height:1.1;" onclick="kanbanRefreshSprints()" title="Läs in alla sprintar på nytt" aria-label="Läs in alla sprintar på nytt">↻</button>
-              <button class="btn btn-outline" style="width:auto;padding:3px 8px;font-size:0.68rem;line-height:1.1;" onclick="kanbanSetAllSprints(true)">Alla</button>
-              <button class="btn btn-outline" style="width:auto;padding:3px 8px;font-size:0.68rem;line-height:1.1;" onclick="kanbanSetAllSprints(false)">Ingen</button>
-              <button class="btn btn-outline" style="width:auto;padding:3px 8px;font-size:0.68rem;line-height:1.1;" onclick="kanbanSetCurrentSprints()">Nuvarande</button>
+              <button class="btn btn-outline kanban-action-button" onclick="kanbanRefreshSprints()" title="Läs in alla sprintar på nytt" aria-label="Läs in alla sprintar på nytt">↻</button>
+              <button class="btn btn-outline kanban-action-button" onclick="kanbanSetAllSprints(true)">Alla</button>
+              <button class="btn btn-outline kanban-action-button" onclick="kanbanSetAllSprints(false)">Ingen</button>
+              <button class="btn btn-outline kanban-action-button" onclick="kanbanSetCurrentSprints()">Nuvarande</button>
             </span>
           </div>
           <div class="kanban-left-options">
@@ -171,25 +171,25 @@
           <div class="kanban-right-head">
             <span>Tickets per state</span>
             <span style="font-size:0.68rem;color:var(--muted);">${kanbanSelectedSprintLabel()}</span>
-            <button class="btn btn-outline" type="button" style="width:auto;padding:4px 8px;font-size:0.72rem;" onclick="kanbanDownloadCsv()" title="Exportera visade tickets till CSV">Exportera CSV</button>
+            <button class="btn btn-outline kanban-action-button" type="button" onclick="kanbanDownloadCsv()" title="Exportera visade tickets till CSV">Exportera CSV</button>
           </div>
           <div class="kanban-filter-bar">
             <div class="kanban-filter-row">
-              <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.78rem;font-family:'IBM Plex Mono',monospace;">
+              <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.78rem;font-family:var(--font-ui);">
                 <span>Från</span>
                 <input type="date" class="col-filter" value="${escHtml(state.updatedFromDate || '')}" onchange="kanbanSetUpdatedFromDate(this.value)">
               </label>
-              <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.78rem;font-family:'IBM Plex Mono',monospace;">
+              <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.78rem;font-family:var(--font-ui);">
                 <span>Till</span>
                 <input type="date" class="col-filter" value="${escHtml(state.updatedToDate || '')}" onchange="kanbanSetUpdatedToDate(this.value)">
               </label>
-              <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:0.72rem;line-height:1.1;" onclick="kanbanApplyDatePreset(1)">1 dag</button>
-              <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:0.72rem;line-height:1.1;" onclick="kanbanApplyDatePreset(7)">1 vecka</button>
-              <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;user-select:none;cursor:pointer;">
+              <button class="btn btn-outline kanban-action-button" onclick="kanbanApplyDatePreset(1)">1 dag</button>
+              <button class="btn btn-outline kanban-action-button" onclick="kanbanApplyDatePreset(7)">1 vecka</button>
+              <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:var(--font-ui);letter-spacing:0;user-select:none;cursor:pointer;">
                 <input type="checkbox" ${state.showEmptyColumns ? 'checked' : ''} onchange="kanbanToggleShowEmptyColumns(this.checked)" style="margin:0;accent-color:var(--accent2);" />
                 Visa tomma kolumner
               </label>
-              <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.04em;user-select:none;cursor:pointer;">
+              <label style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:0.72rem;font-family:var(--font-ui);letter-spacing:0;user-select:none;cursor:pointer;">
                 <input type="checkbox" ${state.showDaysInState ? 'checked' : ''} onchange="kanbanToggleShowDaysInState(this.checked)" style="margin:0;accent-color:var(--accent2);" />
                 Dagar i state
               </label>

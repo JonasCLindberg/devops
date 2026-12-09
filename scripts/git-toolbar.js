@@ -1,18 +1,18 @@
 (function initializeDevOpsGitToolbar(global) {
   function render(options) {
     const { fromDate, toDate, view, escHtml } = options;
-    return `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;">
-      <label style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.78rem;font-family:'IBM Plex Mono',monospace;"><span>Från</span><input type="date" class="col-filter" value="${escHtml(fromDate)}" onchange="commitsTabSetDate('from',this.value)"></label>
-      <label style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.78rem;font-family:'IBM Plex Mono',monospace;"><span>Till</span><input type="date" class="col-filter" value="${escHtml(toDate)}" onchange="commitsTabSetDate('to',this.value)"></label>
+    return `<div class="git-toolbar">
+      <label class="git-date-label"><span>Från</span><input type="date" class="col-filter" value="${escHtml(fromDate)}" onchange="commitsTabSetDate('from',this.value)"></label>
+      <label class="git-date-label"><span>Till</span><input type="date" class="col-filter" value="${escHtml(toDate)}" onchange="commitsTabSetDate('to',this.value)"></label>
       <div class="status-right-tabs" role="tablist" aria-label="Commits-vy"${view === 'linking' ? ' style="flex-wrap:wrap;max-width:100%;"' : ''}>
         <button type="button" class="status-right-tab-btn${view === 'commits' ? ' active' : ''}" id="commitsTabViewCommits" role="tab" aria-selected="${view === 'commits'}" onclick="commitsTabSetView('commits')">Commits</button>
         <button type="button" class="status-right-tab-btn${view === 'prs' ? ' active' : ''}" id="commitsTabViewPrs" role="tab" aria-selected="${view === 'prs'}" onclick="commitsTabSetView('prs')">PRs</button>
         <button type="button" class="status-right-tab-btn${view === 'stats' ? ' active' : ''}" id="commitsTabViewStats" role="tab" aria-selected="${view === 'stats'}" onclick="commitsTabSetView('stats')">Stats</button>
         <button type="button" class="status-right-tab-btn${view === 'linking' ? ' active' : ''}" id="commitsTabViewLinking" role="tab" aria-selected="${view === 'linking'}" onclick="commitsTabSetView('linking')">Ticket-länkning</button>
       </div>
-      <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:.72rem;" onclick="commitsTabRefresh()" title="Uppdatera listan">↻</button>
-      ${view !== 'stats' ? `<button id="commitsTabExportButton" class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:.72rem;white-space:nowrap;" onclick="commitsTabExportCsv()" disabled>${view === 'linking' ? 'Exportera olänkade .csv' : 'Exportera .csv'}</button>` : ''}
-      <span id="commitsTabStatus" style="margin-left:auto;color:var(--muted);font-size:.76rem;">Läser Git-data…</span>
+      <button class="btn btn-outline git-toolbar-button" onclick="commitsTabRefresh()" title="Uppdatera listan">↻</button>
+      ${view !== 'stats' ? `<button id="commitsTabExportButton" class="btn btn-outline git-toolbar-button git-export-button" onclick="commitsTabExportCsv()" disabled>${view === 'linking' ? 'Exportera olänkade .csv' : 'Exportera .csv'}</button>` : ''}
+      <span id="commitsTabStatus" class="git-toolbar-status">Läser Git-data…</span>
     </div>`;
   }
 

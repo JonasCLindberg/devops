@@ -9,7 +9,7 @@
           const prCount = weeklyPullRequestCounts[index];
           const commitFill = commitCount ? Math.max(4, Math.round((commitCount / weeklyPeak) * 56)) : 0;
           const prFill = prCount ? Math.max(4, Math.round((prCount / weeklyPeak) * 56)) : 0;
-          return `<div title="v${week.week}: ${commitCount} commits, ${prCount} PRs" style="min-width:76px;flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;"><span style="font-family:'IBM Plex Mono',monospace;font-size:.7rem;font-weight:600;color:var(--text);">${commitCount} / ${prCount}</span><div style="width:100%;display:flex;flex-direction:column;gap:2px;"><div style="width:${commitFill}%;height:5px;background:var(--accent2);border-radius:4px;"></div><div style="width:${prFill}%;height:5px;background:var(--success);border-radius:4px;"></div></div><span style="font-size:.68rem;color:var(--muted);">v${week.week}</span></div>`;
+          return `<div title="v${week.week}: ${commitCount} commits, ${prCount} PRs" style="min-width:76px;flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;"><span style="font-family:var(--font-mono);font-size:.7rem;font-weight:600;color:var(--text);">${commitCount} / ${prCount}</span><div style="width:100%;display:flex;flex-direction:column;gap:2px;"><div style="width:${commitFill}%;height:5px;background:var(--accent2);border-radius:4px;"></div><div style="width:${prFill}%;height:5px;background:var(--success);border-radius:4px;"></div></div><span style="font-size:.68rem;color:var(--muted);">v${week.week}</span></div>`;
         }).join('')}
       </div>
     </div>`;

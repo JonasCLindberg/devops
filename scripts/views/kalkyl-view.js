@@ -55,7 +55,7 @@
       ? { Now:'#1b5e20', Next:'#0d47a1', Later:'#b71c1c', Finishing:'#825500', Continous:'#6a1b9a', Completed:'#4a3f3a' }
       : { Now:'#6bdb78', Next:'#79c0ff', Later:'#ff8a80', Finishing:'#f0c040', Continous:'#d2a8ff', Completed:'#b0bcc8' };
     const roadmapHeaders = ROADMAP_VALUES.map(value =>
-      `<th style="text-align:right;width:65px;color:${roadmapColors[value]};font-family:'IBM Plex Mono',monospace;font-size:0.86rem;padding-right:12px;">${value}</th>`
+      `<th style="text-align:right;width:65px;color:${roadmapColors[value]};font-family:var(--font-ui);font-size:0.86rem;padding-right:12px;">${value}</th>`
     ).join('');
 
     const rows = segmentKeys.map(segment => {
@@ -67,12 +67,12 @@
         const tshirt = epic.fields['Custom.Tshirt'] || '–';
         const superEpic = epic.fields['Custom.SuperEpic'] || '';
         const roadmapCells = ROADMAP_VALUES.map(value => value === roadmap && fte != null
-          ? `<td style="text-align:right;font-family:'IBM Plex Mono',monospace;color:${roadmapColors[value]};padding-right:12px;">${fte}</td>`
+          ? `<td style="text-align:right;font-family:var(--font-mono);color:${roadmapColors[value]};padding-right:12px;">${fte}</td>`
           : '<td style="text-align:right;color:var(--muted);opacity:0.2;padding-right:12px;">–</td>'
         ).join('');
         return `<tr>
           <td style="font-size:0.84rem;color:var(--text);">${epic.fields['System.Title'] || '#'+epic.id}</td>
-          <td style="font-size:0.84rem;font-family:'IBM Plex Mono',monospace;color:var(--muted);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${superEpic || '<span style="opacity:0.3">–</span>'}</td>
+          <td style="font-size:0.84rem;font-family:var(--font-ui);color:var(--muted);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${superEpic || '<span style="opacity:0.3">–</span>'}</td>
           <td style="text-align:center;">${tshirt !== '–' ? `<span class="tshirt-badge ${tshirtClass(tshirt)}">${tshirt}</span>` : '<span style="color:var(--muted)">–</span>'}</td>
           ${roadmapCells}
         </tr>`;
@@ -84,19 +84,19 @@
           return total + (getFTE(epic) || 0);
         }, 0);
         return sum > 0
-          ? `<td style="text-align:right;font-family:'IBM Plex Mono',monospace;font-weight:700;color:${roadmapColors[value]};padding-right:12px;">${sum.toFixed(1)}</td>`
+          ? `<td style="text-align:right;font-family:var(--font-mono);font-weight:700;color:${roadmapColors[value]};padding-right:12px;">${sum.toFixed(1)}</td>`
           : '<td></td>';
       }).join('');
 
       return `<tr style="background:rgba(0,0,0,0);">
         <td colspan="${3 + ROADMAP_VALUES.length}" style="padding:14px 10px 6px;border-bottom:2px solid var(--border);">
-          <span style="font-size:0.88rem;font-family:'IBM Plex Mono',monospace;font-weight:700;color:var(--accent2);">${segment}</span>
+          <span style="font-size:0.88rem;font-family:var(--font-ui);font-weight:700;color:var(--accent2);">${segment}</span>
           <span style="font-size:0.84rem;color:var(--muted);margin-left:8px;">Σ ${grandTotal.toFixed(1)} Manmånader</span>
         </td>
       </tr>
       ${dataRows}
       <tr style="border-top:1px solid var(--border);background:rgba(88,166,255,.04);">
-        <td style="font-family:'IBM Plex Mono',monospace;font-size:0.86rem;font-weight:700;color:var(--accent2);padding:4px 10px;">Σ Manmånader</td>
+        <td style="font-family:var(--font-ui);font-size:0.86rem;font-weight:700;color:var(--accent2);padding:4px 10px;">Σ Manmånader</td>
         <td></td><td></td>
         ${columnTotals}
       </tr>
@@ -124,7 +124,7 @@
       byType[type] = (byType[type] || 0) + fte;
     });
 
-    const fteSubLabel = value => `<div style="font-size:0.86rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-top:2px;">Årspers: ${(value / monthsPerYear).toFixed(1)}</div>`;
+    const fteSubLabel = value => `<div style="font-size:0.86rem;color:var(--muted);font-family:var(--font-ui);margin-top:2px;">Årspers: ${(value / monthsPerYear).toFixed(1)}</div>`;
     const roadmapCards = ROADMAP_VALUES.filter(value => byRoadmap[value]).map(value =>
       `<div class="kalkyl-sum-card">
         <div class="kalkyl-sum-label"><span class="roadmap-badge ${roadmapClass(value)}" style="font-size:0.6rem;">${value}</span></div>
@@ -169,39 +169,39 @@
               : (isLight ? '#1b5e20' : '#6bdb78');
         return `<tr style="border-bottom:1px solid rgba(125,133,144,.07);">
           <td style="font-size:0.76rem;color:var(--text);padding:3px 12px 3px 0;white-space:nowrap;">${key}</td>
-          <td style="text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--accent2);padding:3px 8px;">${manMonths.toFixed(1)}</td>
-          <td style="text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--muted);padding:3px 8px;">${annualPeople}</td>
-          <td style="text-align:right;font-family:'IBM Plex Mono',monospace;color:var(--muted);padding:3px 8px;">${share}%</td>
-          <td style="text-align:right;font-family:'IBM Plex Mono',monospace;color:${percentColor};font-weight:700;padding:3px 8px;">${managementPercent != null ? managementPercent+'%' : '–'}</td>
+          <td style="text-align:right;font-family:var(--font-mono);color:var(--accent2);padding:3px 8px;">${manMonths.toFixed(1)}</td>
+          <td style="text-align:right;font-family:var(--font-mono);color:var(--muted);padding:3px 8px;">${annualPeople}</td>
+          <td style="text-align:right;font-family:var(--font-mono);color:var(--muted);padding:3px 8px;">${share}%</td>
+          <td style="text-align:right;font-family:var(--font-mono);color:${percentColor};font-weight:700;padding:3px 8px;">${managementPercent != null ? managementPercent+'%' : '–'}</td>
         </tr>`;
       }).join('');
     };
     const tableHeader = label => `<thead><tr style="border-bottom:1px solid var(--border);">
-      <th style="text-align:left;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;color:var(--muted);padding:2px 12px 2px 0;text-transform:uppercase;min-width:100px;">${label}</th>
-      <th style="text-align:right;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;color:var(--muted);padding:2px 8px;text-transform:uppercase;">Manmån</th>
-      <th style="text-align:right;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;color:var(--muted);padding:2px 8px;text-transform:uppercase;">Årspers</th>
-      <th style="text-align:right;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;color:var(--muted);padding:2px 8px;text-transform:uppercase;">Andel</th>
-      <th style="text-align:right;font-family:'IBM Plex Mono',monospace;font-size:0.64rem;color:var(--muted);padding:2px 8px;text-transform:uppercase;">Förvaltn.</th>
+      <th style="text-align:left;font-family:var(--font-ui);font-size:0.64rem;color:var(--muted);padding:2px 12px 2px 0;min-width:100px;">${label}</th>
+      <th style="text-align:right;font-family:var(--font-ui);font-size:0.64rem;color:var(--muted);padding:2px 8px;">Manmån</th>
+      <th style="text-align:right;font-family:var(--font-ui);font-size:0.64rem;color:var(--muted);padding:2px 8px;">Årspers</th>
+      <th style="text-align:right;font-family:var(--font-ui);font-size:0.64rem;color:var(--muted);padding:2px 8px;">Andel</th>
+      <th style="text-align:right;font-family:var(--font-ui);font-size:0.64rem;color:var(--muted);padding:2px 8px;">Förvaltn.</th>
     </tr></thead>`;
     const appRows = buildMetricRows(epic => workItemProject(epic, '–') || '–');
     const aoRows = buildMetricRows(epic => epic.fields[AFFARSOM_FIELD] || '–');
     const metricsHtml = `<div style="margin-bottom:20px;">
-      <div style="font-size:0.86rem;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:10px;padding-bottom:5px;border-bottom:1px solid var(--border);">Nyckeltal</div>
+      <div style="font-size:0.86rem;font-family:var(--font-ui);letter-spacing:0;color:var(--muted);margin-bottom:10px;padding-bottom:5px;border-bottom:1px solid var(--border);">Nyckeltal</div>
       <div style="display:flex;gap:32px;flex-wrap:wrap;">
         <div><table style="border-collapse:collapse;font-size:0.76rem;white-space:nowrap;">${tableHeader('App')}<tbody>${appRows}</tbody></table></div>
         <div><table style="border-collapse:collapse;font-size:0.76rem;white-space:nowrap;">${tableHeader('Affärsområde')}<tbody>${aoRows}</tbody></table></div>
       </div>
     </div>`;
 
-    const segmentToggle = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;font-size:0.88rem;color:var(--muted);">
+    const segmentToggle = `<div class="kalkyl-segment-toggle">
       <span>Segment:</span>
-      <span style="${swimBy === 'ao' ? 'color:var(--accent2);font-weight:600;' : ''}">Affärsområde</span>
-      <label class="toggle-wrap" style="margin:0">
+      <span class="kalkyl-toggle-option${swimBy === 'ao' ? ' active' : ''}">Affärsområde</span>
+      <label class="toggle-wrap kalkyl-toggle">
         <input type="checkbox" ${swimBy === 'app' ? 'checked' : ''} onchange="kalkylViewState.setSwimBy(this.checked?'app':'ao');renderKalkyl()">
         <span class="toggle-track"></span>
         <span></span>
       </label>
-      <span style="${swimBy === 'app' ? 'color:var(--accent2);font-weight:600;' : ''}">App</span>
+      <span class="kalkyl-toggle-option${swimBy === 'app' ? ' active' : ''}">App</span>
     </div>`;
 
     return `<div class="kalkyl-wrap">
@@ -211,7 +211,7 @@
           <div class="kalkyl-sum-card"><div class="kalkyl-sum-label">Totalt</div><div class="kalkyl-sum-val">${totalFTE.toFixed(1)}</div>${fteSubLabel(totalFTE)}</div>
           ${roadmapCards}
         </div>
-        <div class="kalkyl-summary-grid" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">${typeCards}${managementCard}</div>
+        <div class="kalkyl-summary-grid kalkyl-summary-grid-spaced">${typeCards}${managementCard}</div>
       </div>
       ${metricsHtml}
       ${segmentToggle}
