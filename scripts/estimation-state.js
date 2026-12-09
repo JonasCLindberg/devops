@@ -3,6 +3,8 @@
     return {
       groupMode: 'projekt',
       targetappsFilter: '',
+      typFilter: '',
+      superFilter: '',
       sizingGuideOpen: '',
     };
   }

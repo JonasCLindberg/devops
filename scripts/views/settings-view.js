@@ -62,7 +62,7 @@
     </div>
     <div class="settings-section">
       <div class="tsc-section-title">Kolumner</div>
-      <p class="settings-section-copy-small">Välj vilka kolumner som visas i normalt läge respektive fokusläge. Ändringen träder i kraft direkt.</p>
+      <p class="settings-section-copy-small">Välj vilka kolumner som visas i respektive vy och läge. Ändringen träder i kraft direkt.</p>
       <div class="settings-cols">
         <div class="settings-col-group">
           <h3>Normalt läge</h3>
@@ -71,6 +71,14 @@
         <div class="settings-col-group">
           <h3>Fokusläge</h3>
           ${columnRows('focus', m.columns, m.columnSettings.focus)}
+        </div>
+        <div class="settings-col-group">
+          <h3>Prioritering</h3>
+          ${columnRows('prioritering', m.prioriteringColumns, m.columnSettings.prioritering)}
+        </div>
+        <div class="settings-col-group">
+          <h3>Estimering</h3>
+          ${columnRows('estimering', m.columns, m.columnSettings.estimering)}
         </div>
       </div>
     </div>

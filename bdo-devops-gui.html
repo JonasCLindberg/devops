@@ -212,11 +212,8 @@
   <div class="content">
     <!-- Tab bar -->
     <div class="tab-bar">
-      <button id="portfolioBackBtn" class="tab-btn" onclick="setTopSection('backlog');showTab('settings')">← Tillbaka</button>
+      <button id="portfolioBackBtn" class="tab-btn" hidden onclick="setTopSection('backlog');showTab('settings')">← Tillbaka</button>
       <button class="tab-btn active" id="tab-backlog" onclick="showTab('backlog')" disabled>📋 Backlog</button>
-      <button class="tab-btn" id="tab-estimering" onclick="showTab('estimering')" disabled>📐 Estimering</button>
-      <button class="tab-btn" id="tab-prioritering" onclick="showTab('prioritering')" disabled>⚡ Prioritering</button>
-      <button class="tab-btn" id="tab-timeline" onclick="showTab('timeline')" disabled>📅 Timeline</button>
       <button class="tab-btn" id="tab-kanban" onclick="showTab('kanban')" disabled>🗂 Kanban</button>
       <button class="tab-btn" id="tab-aktivitet" onclick="showTab('aktivitet')" disabled>▤ Aktivitet</button>
       <button class="tab-btn" id="tab-commits" onclick="showTab('commits')" disabled>🔀 GIT</button>
@@ -240,7 +237,9 @@
       <div class="toolbar" id="backlogToolbar"></div>
       <!-- Only show this combined row in Backlog tab -->
       <div class="grouping-bar grouping-bar-backlog" id="searchAndTogglesBar">
+        <div class="backlog-view-mode" role="group" aria-label="Vy"><button type="button" class="backlog-view-mode-btn" data-view="alla" onclick="setBacklogViewMode('alla')">Alla</button><button type="button" class="backlog-view-mode-btn" data-view="estimering" onclick="setBacklogViewMode('estimering')">Estimering</button><button type="button" class="backlog-view-mode-btn" data-view="prioritering" onclick="setBacklogViewMode('prioritering')">Prioritering</button><button type="button" class="backlog-view-mode-btn" data-view="timeline" onclick="setBacklogViewMode('timeline')">Timeline</button></div>
         <span id="backlogGroupingMount"></span>
+        <div id="backlogViewToolbarMount"></div>
         <input class="search-box" type="text" id="searchBox" placeholder="Sök titel, ID..." oninput="handleBacklogSearchInput()" />
         <label class="toggle-wrap" data-audit-hide title="Fokusläge: visa bara hierarki + Effort">
           <input type="checkbox" id="focusToggle" onchange="toggleFocusMode()" />
@@ -249,7 +248,7 @@
         </label>
       </div>
       <!-- Restore original grouping bar for other tabs -->
-      <div class="grouping-bar" id="defaultGroupingBar" data-audit-hide>
+      <div class="grouping-bar" id="defaultGroupingBar" data-audit-hide hidden>
         <span class="grouping-label">Gruppering:</span>
         <button class="group-btn active" id="grp-projekt2" onclick="setGrouping('projekt')">Projekt</button>
         <button class="group-btn" id="grp-ao2" onclick="setGrouping('ao')">Affärsområde</button>
@@ -330,6 +329,7 @@ const WORK_ITEM_TYPES = [
 const ALL_COLUMNS = [
   { key: 'id',        label: 'ID',            defaultNormal: true,  defaultFocus: false },
   { key: 'typ',       label: 'Typ',           defaultNormal: true,  defaultFocus: false },
+  { key: 'desc',      label: 'Desc.',         defaultNormal: true,  defaultFocus: false },
   { key: 'effort',    label: 'Effort',        defaultNormal: true,  defaultFocus: true  },
   { key: 'tshirt',    label: 'T-shirt',       defaultNormal: true,  defaultFocus: false },
   { key: 'remaining', label: 'Remaining',     defaultNormal: true,  defaultFocus: true  },
@@ -348,6 +348,9 @@ const ALL_COLUMNS = [
 
 const LS_COL_NORMAL  = 'devops_cols_normal';
 const LS_COL_FOCUS   = 'devops_cols_focus';
+const LS_COL_PRIORITERING = 'devops_cols_prioritering';
+const LS_COL_ESTIMERING = 'devops_cols_estimering';
+const PRIORITERING_COLUMNS = ALL_COLUMNS;
 const LS_STATUS_KEY  = 'devops_status_settings';
 const LS_SIDEBAR_COLLAPSED = 'devops_sidebar_collapsed';
 const LS_SHOW_COMPLETED_GLOBAL = 'devops_show_completed_global';
@@ -386,10 +389,14 @@ function loadColSettings() {
     if (!saved) return d;
     return Object.fromEntries(ALL_COLUMNS.map(c => [c.key, c.key in saved ? saved[c.key] : d[c.key]]));
   };
-  let savedNormal = null, savedFocus = null;
+  let savedNormal = null, savedFocus = null, savedPrioritering = null, savedEstimering = null;
   try { savedNormal = JSON.parse(localStorage.getItem(LS_COL_NORMAL)); } catch(e) {}
   try { savedFocus  = JSON.parse(localStorage.getItem(LS_COL_FOCUS));  } catch(e) {}
-  return { normal: merge(savedNormal, 'normal'), focus: merge(savedFocus, 'focus') };
+  try { savedPrioritering = JSON.parse(localStorage.getItem(LS_COL_PRIORITERING)); } catch(e) {}
+  try { savedEstimering = JSON.parse(localStorage.getItem(LS_COL_ESTIMERING)); } catch(e) {}
+  const prioritering = Object.fromEntries(PRIORITERING_COLUMNS.map(column => [column.key, savedPrioritering?.[column.key] ?? ['tshirt', 'customtyp'].includes(column.key)]));
+  const estimering = Object.fromEntries(ALL_COLUMNS.map(column => [column.key, savedEstimering?.[column.key] ?? false]));
+  return { normal: merge(savedNormal, 'normal'), focus: merge(savedFocus, 'focus'), prioritering, estimering };
 }
 
 let colSettings = loadColSettings();
@@ -426,6 +433,11 @@ function applyColCSS() {
       }
     });
   }
+
+  PRIORITERING_COLUMNS.forEach(column => {
+    if (colSettings.prioritering?.[column.key] === false) css += `[data-prio-col="${column.key}"] { display: none !important; }\n`;
+    if (colSettings.estimering?.[column.key] === false) css += `[data-est-col="${column.key}"] { display: none !important; }\n`;
+  });
 
   let el = document.getElementById('colVisStyle');
   if (!el) { el = document.createElement('style'); el.id = 'colVisStyle'; document.head.appendChild(el); }
@@ -1881,7 +1893,51 @@ function setTabBtnsEnabled(enabled) {
   });
 }
 
+function setBacklogViewMode(mode) {
+  const allowed = new Set(['alla','estimering','prioritering','timeline']);
+  backlogState.viewMode = allowed.has(mode) ? mode : 'alla';
+  document.querySelectorAll('.backlog-view-mode-btn').forEach(button => {
+    button.classList.toggle('active', button.dataset.view === backlogState.viewMode);
+  });
+  const groupingMount = document.getElementById('backlogGroupingMount');
+  const searchBox = document.getElementById('searchBox');
+  const focusToggle = document.querySelector('#searchAndTogglesBar .toggle-wrap');
+  if (groupingMount) groupingMount.style.display = 'none';
+  if (searchBox) searchBox.style.display = 'none';
+  if (focusToggle) focusToggle.style.display = backlogState.viewMode === 'alla' ? '' : 'none';
+  renderBacklogViewMode();
+}
+
+function renderBacklogViewMode() {
+  if (!allItems.length) {
+    document.getElementById('backlogViewToolbarMount').replaceChildren();
+    document.getElementById('tableWrap').innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div><div>Konfigurera anslutning och hämta data</div></div>`;
+    return;
+  }
+  if (backlogState.viewMode === 'estimering') {
+    renderEstimering();
+  } else if (backlogState.viewMode === 'alla') {
+    renderAllBacklogView();
+  } else if (backlogState.viewMode === 'prioritering') {
+    renderPrioritering();
+  } else if (backlogState.viewMode === 'timeline') {
+    renderTimeline();
+  } else {
+    renderAllBacklogView();
+  }
+}
+
+function mountBacklogViewToolbar(wrap, mode) {
+  if (activeTab !== 'backlog' || backlogState.viewMode !== mode) return;
+  const mount = document.getElementById('backlogViewToolbarMount');
+  const toolbar = wrap.querySelector(mode === 'timeline' ? '.tl-toolbar' : '.prio-toolbar');
+  if (mount) mount.replaceChildren(...(toolbar ? [toolbar] : []));
+}
+
 function showTab(tab) {
+  if (tab === 'estimering') { setBacklogViewMode('estimering'); tab = 'backlog'; }
+  if (tab === 'prioritering') { setBacklogViewMode('prioritering'); tab = 'backlog'; }
+  if (tab === 'timeline') { setBacklogViewMode('timeline'); tab = 'backlog'; }
   updateEditButtonStyle();
   const tabSection = sectionForTab(tab);
   if (tabSection && activeSection !== tabSection) {
@@ -1891,6 +1947,7 @@ function showTab(tab) {
   }
 
   activeTab = tab;
+  document.body.classList.toggle('backlog-view-active', tab === 'backlog');
   NAV_TABS.forEach(t => {
     const el = document.getElementById('tab-'+t);
     if (el) el.classList.toggle('active', t === tab);
@@ -1899,13 +1956,23 @@ function showTab(tab) {
   // Show combined grouping/search/toggles row only in Backlog tab
   const searchAndTogglesBar = document.getElementById('searchAndTogglesBar');
   if (searchAndTogglesBar) searchAndTogglesBar.style.display = tab === 'backlog' ? '' : 'none';
-  if (tab === 'backlog') renderBacklogControlBar();
+  if (tab === 'backlog') {
+    document.querySelectorAll('.backlog-view-mode-btn').forEach(button => {
+      button.classList.toggle('active', button.dataset.view === backlogState.viewMode);
+    });
+    const groupingMount = document.getElementById('backlogGroupingMount');
+    const searchBox = document.getElementById('searchBox');
+    const focusToggle = document.querySelector('#searchAndTogglesBar .toggle-wrap');
+    if (groupingMount) groupingMount.style.display = 'none';
+    if (searchBox) searchBox.style.display = 'none';
+    if (focusToggle) focusToggle.style.display = backlogState.viewMode === 'alla' ? '' : 'none';
+  }
   const portfolioBackBtn = document.getElementById('portfolioBackBtn');
-  if (portfolioBackBtn) portfolioBackBtn.style.display = sectionForTab(tab) === 'portfolio' ? '' : 'none';
+  if (portfolioBackBtn) portfolioBackBtn.hidden = sectionForTab(tab) !== 'portfolio';
   const tabConfig = DevOpsNavigation.tabConfig(tab);
   // Hide original grouping bar in views with their own grouping controls
   const groupingBar = document.getElementById('defaultGroupingBar');
-  if (groupingBar) groupingBar.style.display = tabConfig.hideGroupingBar ? 'none' : '';
+  if (groupingBar) groupingBar.hidden = tabConfig.hideGroupingBar;
 
   // Remove old Backlog toolbar if present
   const toolbar = document.getElementById('backlogToolbar');
@@ -1928,7 +1995,9 @@ function showTab(tab) {
   info.style.display = tabConfig.label ? '' : 'none';
 
   const render = TAB_RENDERERS[tab];
-  if (!render) {
+  if (tab === 'backlog') {
+    renderBacklogViewMode();
+  } else if (!render) {
     if (allItems.length) renderTable();
     else document.getElementById('tableWrap').innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div><div>Konfigurera anslutning och hämta data</div></div>`;
   } else if (tabConfig.needsData && !allItems.length) {
@@ -1940,6 +2009,7 @@ function showTab(tab) {
 
 // Render function per tab; tabs without an entry (incl. backlog) render the backlog table.
 const TAB_RENDERERS = {
+  backlog: () => renderBacklogViewMode(),
   estimering: () => renderEstimering(),
   status: () => renderStatusTab(),
   prioritering: () => renderPrioritering(),
@@ -2542,12 +2612,15 @@ function standardHierarchyGroupingToolbarHtml(options = {}) {
   const classAttr = className ? ` class="${className}"` : '';
   const labelClassAttr = labelClass ? ` class="${labelClass}"` : '';
   const labels = { projekt: 'Projekt', ao: 'Affärsområde', roadmap: 'Roadmap', maconomy: 'Maconomy' };
-  const buttons = ['projekt', 'ao', 'roadmap', 'maconomy'].map(k =>
-    `<button class="group-btn${groupMode===k?' active':''}"${buttonIdPrefix ? ` id="${buttonIdPrefix}${k}"` : ''} onclick="${modeVarName}='${k}';${renderFnName}()">${labels[k]}</button>`
-  ).join('');
+  const dropdown = options.dropdown === true;
+  const controls = dropdown
+    ? `<select class="grouping-select" aria-label="Gruppering" onchange="${modeVarName}=this.value;${renderFnName}()">${['projekt','ao','roadmap','maconomy'].map(k => `<option value="${k}"${groupMode===k?' selected':''}>${labels[k]}</option>`).join('')}</select>`
+    : ['projekt', 'ao', 'roadmap', 'maconomy'].map(k =>
+      `<button class="group-btn${groupMode===k?' active':''}"${buttonIdPrefix ? ` id="${buttonIdPrefix}${k}"` : ''} onclick="${modeVarName}='${k}';${renderFnName}()">${labels[k]}</button>`
+    ).join('');
   return `<div${classAttr} style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;${styleExtra}">` +
     `<span${labelClassAttr} style="font-size:0.71rem;color:var(--muted);font-family:var(--font-ui);flex-shrink:0;">${labelText}</span>` +
-    buttons +
+    controls +
     extraHtml +
   `</div>`;
 }
@@ -2573,7 +2646,7 @@ function standardHierarchyListActionsHtml(options = {}) {
     ? `<button class="btn btn-outline" style="${buttonStyle}" onclick="${refreshHandler}" title="Uppdatera listan">↻</button>`
     : '';
 
-  return `<span style="display:flex;align-items:center;gap:6px;${wrapStyle}">${toggleBtn}${createBtn}${refreshBtn}</span>`;
+  return `<span class="hierarchy-list-actions" style="display:flex;align-items:center;gap:6px;${wrapStyle}">${toggleBtn}${createBtn}${refreshBtn}</span>`;
 }
 
 function standardHierarchyListMainHeaderHtml(options = {}) {
@@ -2734,7 +2807,8 @@ function hierarchyGroupRowLeadHtml(label, options = {}) {
 }
 
 function renderActiveView() {
-  if (activeTab === 'timeline') renderTimeline();
+  if (activeTab === 'backlog') renderBacklogViewMode();
+  else if (activeTab === 'timeline') renderTimeline();
   else if (activeTab === 'aktiva-epics') renderPortfolioActiveEpics();
   else if (activeTab === 'aktivitet') renderActivityTab();
   else if (activeTab === 'commits') renderCommitsTab();
@@ -2891,9 +2965,11 @@ function initRenderPerfInstrumentation() {
 
 function toggleColSetting(mode, key, checked) {
   colSettings[mode][key] = checked;
-  const toSave = mode === 'normal' ? LS_COL_NORMAL : LS_COL_FOCUS;
+  const toSave = mode === 'normal' ? LS_COL_NORMAL : mode === 'focus' ? LS_COL_FOCUS : mode === 'prioritering' ? LS_COL_PRIORITERING : LS_COL_ESTIMERING;
   localStorage.setItem(toSave, JSON.stringify(colSettings[mode]));
   applyColCSS();
+  if (mode === 'prioritering' && activeTab === 'backlog' && backlogState.viewMode === 'prioritering') renderPrioritering();
+  if (mode === 'estimering' && activeTab === 'backlog' && backlogState.viewMode === 'estimering') renderEstimering();
 }
 
 function toggleStatusSetting(key, checked) {
@@ -4073,6 +4149,7 @@ function getFilteredItems() {
     search: document.getElementById('searchBox').value,
     onlyOrphans: backlogState.onlyOrphans,
     showCompletedEpics,
+    excludedStates: EXCLUDED_STATES,
     selectedStatuses,
     statusFilters: STATUS_FILTERS,
     columnFilters: backlogState.columnFilters,
@@ -4140,6 +4217,10 @@ function buildSortedRowsByMaconomy(filtered) {
 }
 
 function renderTable() {
+  if (activeTab === 'backlog') {
+    renderBacklogViewMode();
+    return;
+  }
   // Bail out if another view is active
   if (dashboardViewState.isActive() || roadmapViewState.active || settingsViewState.isActive() || kalkylViewState.isActive() || auditViewState.isActive() || activeTab === 'timeline') return;
 
@@ -4212,11 +4293,9 @@ function renderTable() {
     aoClass,
     workItemProject,
     workItemEffort,
-    hierarchyRowMeta,
+    hierarchyListCellHtml,
     getChildFeaturesForEpic,
     getChildStoriesForFeature,
-    epicExpandBtnHtml,
-    featureExpandBtnHtml,
     calcWsjf,
     wsjfBvTcInput,
     wsjfRiskSelect,
@@ -6614,6 +6693,7 @@ function renderTshirtCalc() {
     hasSelectedProjects: selectedProjects.size > 0,
     portfolioHeaderVisible,
     columns: ALL_COLUMNS,
+    prioriteringColumns: PRIORITERING_COLUMNS,
     columnSettings: colSettings,
     statusFilters: STATUS_FILTERS,
     selectedStatuses,
@@ -6852,7 +6932,17 @@ const statusState = DevOpsStatusState.create({ getItem: key => localStorage.getI
 
 function toggleEstSizingGuide(kind) {
   estimationState.sizingGuideOpen = estimationState.sizingGuideOpen === kind ? '' : kind;
-  if (activeTab === 'estimering') renderEstimering();
+  if (activeTab === 'estimering' || (activeTab === 'backlog' && backlogState.viewMode === 'estimering')) renderEstimering();
+}
+
+function setEstimationTypFilter(value) {
+  estimationState.typFilter = String(value || '').toLowerCase();
+  renderEstimering();
+}
+
+function setEstimationSuperFilter(value) {
+  estimationState.superFilter = String(value || '').toLowerCase();
+  renderEstimering();
 }
 
 function renderEstimering() {
@@ -6862,12 +6952,15 @@ function renderEstimering() {
   const ROW_H   = 38;
   const STORY_H = 32;
   const GROUP_H = 30;
-  const EST_LIST_W = HIERARCHY_LIST_WIDTH;
+  const selectedColumns = ALL_COLUMNS.filter(column => colSettings.estimering[column.key]);
+  const EST_LIST_W = DevOpsPrioriteringView.listWidthForColumns(selectedColumns, HIERARCHY_LIST_WIDTH);
 
   const estimationData = DevOpsEstimationData.buildModel(allItems, {
     showCompletedEpics,
     excludedStates: EXCLUDED_STATES,
     targetappsFilter: estimationState.targetappsFilter,
+    typFilter: estimationState.typFilter,
+    superFilter: estimationState.superFilter,
     roadmapSelected: selectedProjects.has('Roadmap'),
     groupMode: estimationState.groupMode,
     nowTs: Date.now(),
@@ -6887,6 +6980,7 @@ function renderEstimering() {
   const allExpanded = estimationData.allExpanded;
 
   const groupingToolbar = standardHierarchyGroupingToolbarHtml({
+    dropdown: true,
     groupMode: estimationState.groupMode,
     modeVarName: 'estimationState.groupMode',
     renderFnName: 'renderEstimering',
@@ -6894,7 +6988,10 @@ function renderEstimering() {
   });
 
   const listActions = standardHierarchyListActionsHtml({ allExpanded });
-  const estListMainHeader = standardHierarchyListMainHeaderHtml({ listActions, label: 'Epic' });
+  const typValues = [...new Set(allItems.map(item => item.fields['Custom.Typ']).filter(Boolean))].sort();
+  const superValues = [...new Set(allItems.map(item => item.fields['Custom.SuperEpic']).filter(Boolean))].sort();
+  const extraColumns = DevOpsPrioriteringView.renderAllColumnHeader(selectedColumns, typValues, superValues, estimationState, escHtml, 'data-est-col', { typ: 'setEstimationTypFilter', superEpic: 'setEstimationSuperFilter' });
+  const estListMainHeader = standardHierarchyListMainHeaderHtml({ listActions, label: 'Epic', extraHtml: `<span class="prio-list-fields">${extraColumns}</span>` });
 
   const filterRow = DevOpsEstimationView.renderTargetAppsFilter(estimationData.targetAppsOptions, selectedProjects.has('Roadmap'), estimationState.targetappsFilter);
 
@@ -6924,6 +7021,7 @@ function renderEstimering() {
     getEffort: workItemEffort,
     renderHierarchyCell: hierarchyListCellHtml,
     renderGroupLead: hierarchyGroupRowLeadHtml,
+    renderExtraColumns: item => DevOpsPrioriteringView.renderAllColumnValues(item, selectedColumns, tshirtClass, escHtml, htmlToPlainText, 'data-est-col'),
     tshirtClass,
   });
 
@@ -6931,8 +7029,9 @@ function renderEstimering() {
   const effortLegendCol = `<div class="est-col-effort" style="flex-shrink:0;box-sizing:border-box;padding:4px 10px;border-left:2px solid var(--border);">${effortLegend}</div>`;
   const tshirtLegendCol = `<div class="est-col-tshirt" style="flex-shrink:0;box-sizing:border-box;padding:4px 10px;border-left:1px solid var(--border);">${tshirtLegend}</div>`;
 
-  const scrollEl = wrap.querySelector('[style*="overflow-y:auto"]');
+  const scrollEl = wrap.querySelector('#est-scroll');
   const savedScroll = scrollEl ? scrollEl.scrollTop : 0;
+  const savedScrollLeft = scrollEl ? scrollEl.scrollLeft : 0;
 
   const sizingGuidePanel = DevOpsEstimationView.renderSizingGuidePanel(estimationState.sizingGuideOpen, effortLegend, tshirtLegend);
 
@@ -6944,9 +7043,11 @@ function renderEstimering() {
     rowsHtml,
     sizingGuidePanel,
   });
+  mountBacklogViewToolbar(wrap, 'estimering');
 
   const newScroll = document.getElementById('est-scroll');
   if (newScroll && savedScroll) newScroll.scrollTop = savedScroll;
+  if (newScroll && savedScrollLeft) newScroll.scrollLeft = savedScrollLeft;
 }
 
 const PRIO_TIME_SAVE_INT_FIELD = 'Custom.valueTimeSaveInt';
@@ -7039,23 +7140,33 @@ function setPrioriteringModel(model) {
 
 function setPrioriteringTypFilter(value) {
   prioState.typFilter = String(value || '').toLowerCase();
-  renderPrioritering();
+  if (activeTab === 'backlog' && backlogState.viewMode === 'alla') renderAllBacklogView();
+  else renderPrioritering();
 }
 
 function setPrioriteringSuperFilter(value) {
   prioState.superFilter = String(value || '').toLowerCase();
-  renderPrioritering();
+  if (activeTab === 'backlog' && backlogState.viewMode === 'alla') renderAllBacklogView();
+  else renderPrioritering();
 }
 
 function setPrioriteringTargetappsFilter(value) {
   prioState.targetappsFilter = String(value || '').toLowerCase();
-  renderPrioritering();
+  if (activeTab === 'backlog' && backlogState.viewMode === 'alla') renderAllBacklogView();
+  else renderPrioritering();
 }
 
-function renderPrioritering() {
+function renderAllBacklogView() {
+  return renderPrioritering(true);
+}
+
+function renderPrioritering(allView = false) {
   const wrap = document.getElementById('tableWrap');
-  return DevOpsPrioriteringView.renderTab(prioState, {
+  const result = DevOpsPrioriteringView.renderTab(prioState, {
     wrap,
+    allView,
+    allColumns: ALL_COLUMNS,
+    prioriteringSettings: colSettings.prioritering,
     allItems,
     showCompletedEpics,
     excludedStates: EXCLUDED_STATES,
@@ -7090,7 +7201,10 @@ function renderPrioritering() {
     tshirtClass,
     priorityBadgeClass,
     escHtml,
+    htmlToPlainText,
   });
+  mountBacklogViewToolbar(wrap, allView ? 'alla' : 'prioritering');
+  return result;
 }
 
 function wsjfBarDrag(e, itemId, field, maxVal) {
@@ -7177,7 +7291,7 @@ function renderTimeline() {
   if (!wrap) return;
   const SF = 'Microsoft.VSTS.Scheduling.StartDate';
   const TF = 'Microsoft.VSTS.Scheduling.TargetDate';
-  const ROW_H = 34;
+  const ROW_H = 38;
   const GROUP_H = 30;
   const TL_LIST_W = HIERARCHY_LIST_WIDTH;
 
@@ -7237,7 +7351,7 @@ function renderTimeline() {
     listWidth: TL_LIST_W,
     rowHeight: ROW_H,
     groupHeight: GROUP_H,
-    headerHeight: 36,
+    headerHeight: 32,
     dateColumnWidth: 116,
     showTargetAppsFilter: selectedProjects.has('Roadmap'),
   }, {
@@ -7254,6 +7368,7 @@ function renderTimeline() {
     escHtml,
   });
   wrap.innerHTML = timelineModel.html;
+  mountBacklogViewToolbar(wrap, 'timeline');
   if (globalEditMode) attachTimelineDrag(timelineModel.dateScale.rangeStart, timelineModel.dateScale.totalMs, timelineModel.dateScale.totalWidth, SF, TF);
 }
 

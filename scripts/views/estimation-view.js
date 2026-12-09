@@ -12,14 +12,14 @@
   function renderShell(options) {
     const { groupingToolbar, filterRow, listWidth, listHeaderHtml, rowsHtml, sizingGuidePanel } = options;
     return `<div class="prio-view" style="position:relative;">${groupingToolbar}${filterRow}
-      <div style="flex:1;overflow:hidden;display:flex;flex-direction:column;">
-        <div style="display:flex;height:32px;flex-shrink:0;background:var(--surface2);border-bottom:2px solid var(--border);align-items:center;">
+      <div class="est-shell-body" id="est-scroll">
+        <div class="est-shell-header">
           <div style="width:${listWidth}px;flex-shrink:0;border-right:2px solid var(--border);box-sizing:border-box;">${listHeaderHtml}</div>
           <div class="est-col-effort estimation-header-action"><button class="btn btn-outline estimation-guide-button" onclick="toggleEstSizingGuide('effort')">Effort</button></div>
           <div class="est-col-tshirt estimation-header-action"><button class="btn btn-outline estimation-guide-button" onclick="toggleEstSizingGuide('tshirt')">T-shirt</button></div>
           <div class="est-col-bar" style="flex-shrink:0;padding:0 10px;font-family:var(--font-ui);font-size:0.64rem;color:var(--muted);border-left:1px solid var(--border);box-sizing:border-box;">Storlek</div>
         </div>
-        <div style="flex:1;overflow-y:auto;" id="est-scroll">${rowsHtml}</div>
+        <div class="est-shell-rows">${rowsHtml}</div>
       </div>${sizingGuidePanel}
     </div>`;
   }
@@ -94,8 +94,8 @@
         : (tShirt ? `<span class="tshirt-badge ${helpers.tshirtClass(tShirt)}">${tShirt}</span>` : '<span style="color:var(--muted)">\u2013</span>');
 
       return `<div style="display:flex;height:${height}px;${borderBottom}box-sizing:border-box;flex-shrink:0;">`
-        + helpers.renderHierarchyCell(item, { type, width: `${listWidth}px`, height, hasChildren })
-        + `<div class="est-col-effort" style="flex-shrink:0;display:flex;align-items:center;padding:0 10px;border-left:2px solid var(--border);height:100%;box-sizing:border-box;">${effortCell}</div>`
+        + helpers.renderHierarchyCell(item, { type, width: `${listWidth}px`, height, hasChildren, trailingHtml: helpers.renderExtraColumns ? helpers.renderExtraColumns(item) : '' })
+        + `<div class="est-col-effort" style="flex-shrink:0;display:flex;align-items:center;padding:0 10px;height:100%;box-sizing:border-box;">${effortCell}</div>`
         + `<div class="est-col-tshirt" style="flex-shrink:0;display:flex;align-items:center;padding:0 10px;border-left:1px solid var(--border);height:100%;box-sizing:border-box;">${tShirtCell}</div>`
         + `<div class="est-col-bar" style="flex-shrink:0;display:flex;align-items:center;padding:0 10px;border-left:1px solid var(--border);height:100%;box-sizing:border-box;">${barCell}</div>`
         + '</div>';
@@ -104,8 +104,8 @@
     return (rows || []).map(row => {
       if (row.type !== 'group') return renderItemRow(row.item, row.type);
       return `<div style="display:flex;height:${groupHeight}px;background:var(--surface);${groupBorder}box-sizing:border-box;flex-shrink:0;">`
-        + helpers.renderGroupLead(row.label, { width: `${listWidth}px`, height: groupHeight, prefix: '\u25b8 ' })
-        + '<div class="est-col-effort" style="flex-shrink:0;border-left:2px solid var(--border);"></div>'
+        + helpers.renderGroupLead(row.label, { width: `${listWidth}px`, height: groupHeight })
+        + '<div class="est-col-effort" style="flex-shrink:0;"></div>'
         + '<div class="est-col-tshirt" style="flex-shrink:0;border-left:1px solid var(--border);"></div>'
         + '<div class="est-col-bar" style="flex-shrink:0;border-left:1px solid var(--border);"></div>'
         + '</div>';

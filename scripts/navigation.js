@@ -1,8 +1,8 @@
 (function initializeDevOpsNavigation(global) {
   const SECTIONS = Object.freeze({
-    backlog: Object.freeze(['backlog', 'estimering', 'prioritering', 'timeline', 'roadmap', 'sprint', 'board', 'info']),
+    backlog: Object.freeze(['backlog', 'kanban', 'estimering', 'prioritering', 'timeline', 'roadmap', 'sprint', 'board', 'info']),
     portfolio: Object.freeze(['dashboard', 'aktiva-epics', 'portfolio-analys', 'kalkyl', 'kostnader']),
-    analysis: Object.freeze(['kanban', 'aktivitet', 'commits', 'status', 'analys']),
+    analysis: Object.freeze(['aktivitet', 'commits', 'status', 'analys']),
   });
   const SECTION_ORDER = Object.freeze(['backlog', 'portfolio', 'analysis']);
   const NAV_TABS = Object.freeze(SECTION_ORDER.flatMap(section => SECTIONS[section]));

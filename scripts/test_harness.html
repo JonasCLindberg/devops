@@ -113,6 +113,7 @@
         const navigation = runNavigationTests(appWindow.DevOpsNavigation);
         const uiPreferences = runUiPreferencesTests(appWindow.DevOpsUiPreferences);
         const icons = runIconsTests(appWindow.DevOpsIcons);
+        const groupingDropdown = runGroupingDropdownTests(appWindow.standardHierarchyGroupingToolbarHtml);
         const backlogFilter = runBacklogFilterTests(appWindow.DevOpsBacklogFilter);
         const statusPdfExport = runStatusPdfExportTests(appWindow.DevOpsStatusPdfExport);
         const statusLanesView = runStatusLanesViewTests(appWindow.DevOpsStatusLanesView, appWindow.DevOpsStatusFlowData, appWindow.escHtml);
@@ -228,6 +229,7 @@
           navigation,
           uiPreferences,
           icons,
+          groupingDropdown,
           backlogFilter,
           statusPdfExport,
           statusLanesView,
@@ -951,6 +953,7 @@
     function runPrioriteringViewTests(prioriteringView) {
       const item = { id: 77, fields: {
         'System.Title': 'Epic 77',
+        'System.Description': '<p>Beskrivning</p>',
         'Microsoft.VSTS.Common.StackRank': 12,
         'Microsoft.VSTS.Common.BusinessValue': 5,
         'Microsoft.VSTS.Common.TimeCriticality': 3,
@@ -964,7 +967,7 @@
         'Custom.Moscow': 'Must',
       } };
       const helpers = {
-        groupRowLeadHtml: label => `<header>${label}</header>`,
+        groupRowLeadHtml: (label, config) => `<header>${config.prefix || ''}${label}</header>`,
         listCellHtml: (_item, options) => `<article>${options.trailingHtml}</article>`,
         rowHasChildren: () => false,
         getEffortForItem: () => 2,
@@ -972,6 +975,7 @@
         tshirtClass: size => `size-${size}`,
         priorityBadgeClass: value => `prio-${value.toLowerCase()}`,
         escHtml: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;'),
+        htmlToPlainText: value => String(value).replace(/<[^>]*>/g, ''),
       };
       const options = {
         listWidth: 400,
@@ -1003,13 +1007,28 @@
       const moscowColumns = prioriteringView.renderColumnHeader('moscow', { barWidth: 130, effortWidth: 56 });
       const riceColumns = prioriteringView.renderColumnHeader('rice', { barWidth: 130, effortWidth: 56 });
       const timeSaveColumns = prioriteringView.renderColumnHeader('timesave', { barWidth: 130, effortWidth: 56 });
+      const allColumns = [
+        { key: 'id', label: 'ID' }, { key: 'desc', label: 'Desc.' }, { key: 'tshirt', label: 'T-shirt' },
+        { key: 'customtyp', label: 'Typ' }, { key: 'superepic', label: 'Super Epic' },
+        { key: 'effort', label: 'Effort' }, { key: 'status', label: 'Status' },
+      ];
+      const allRows = prioriteringView.renderRows([{ type: 'epic', item }], { ...options, model: 'all', allColumns }, helpers);
+      const priorityRows = prioriteringView.renderRows([{ type: 'epic', item }], { ...options, model: 'ranking', prioriteringColumns: allColumns }, helpers);
+      const emptyDescriptionRows = prioriteringView.renderRows([{ type: 'epic', item: { ...item, fields: { ...item.fields, 'System.Description': '' } } }], { ...options, model: 'all', allColumns }, helpers);
+      const allShell = prioriteringView.renderShell({
+        allView: true,
+        groupingToolbar: '<nav>Grouping</nav>',
+        filterRow: '',
+        listWidth: 352,
+        listHeaderHtml: '<header>Epic</header>',
+        columnHeaderHtml: '<span>Score</span>',
+        rowsHtml: allRows,
+      });
       const shell = prioriteringView.renderShell({
         groupingToolbar: '<nav>Grouping</nav>',
         filterRow: '<div>Filters</div>',
         listWidth: 400,
-        headerHeight: 40,
         listHeaderHtml: '<header>Epic</header>',
-        modelHeaderHtml: '<strong>WSJF</strong>',
         columnHeaderHtml: '<span>Score</span>',
         rowsHtml: '<article>Rows</article>',
       });
@@ -1028,14 +1047,18 @@
         priority.includes('Prio 3'),
         moscow.includes('prio-must') && moscow.includes('Must'),
         moscowEdit.includes("==='Must' ? '' : 'Must'") && !moscowEdit.includes("===\\'Must\\'"),
-        grouped.includes('<header>Revision</header>'),
+        grouped.includes('<header>Revision</header>') && !grouped.includes('▸'),
         modelHeaders.map(html => html.length > 0).every(Boolean) && modelHeaders[0].includes('Ranking') && modelHeaders[1].includes('WSJF') && modelHeaders[2].includes('MoSCoW') && modelHeaders[3].includes('Prio 1-5') && modelHeaders[4].includes('RICE') && modelHeaders[5].includes('Tidsbesparing'),
         rankingColumns.includes('Global ranking') && wsjfColumns.includes('Business Value') && wsjfColumns.includes('Risk Reduction'),
         moscowColumns === '' && riceColumns.includes('Impact (BV)') && timeSaveColumns.includes('h/år') && timeSaveColumns.includes('Beskrivning'),
-        modelButtons.includes('class="group-btn active"') && modelButtons.includes("setPrioriteringModel('rice')") && modelButtons.includes('Tidsbesparing'),
+        allColumns.every(column => allRows.includes(`data-col="${column.key}"`)) && allRows.includes('>M</span>') && allRows.includes('#77') && allRows.includes('Description innehåller text') && allColumns.every((column, index) => index === 0 || allRows.indexOf(`data-col="${allColumns[index - 1].key}"`) < allRows.indexOf(`data-col="${column.key}"`)) && !allRows.includes('data-ranking-item'),
+        allColumns.every(column => priorityRows.includes(`data-prio-col="${column.key}"`)) && priorityRows.includes('Description innehåller text') && priorityRows.includes('#77') && priorityRows.includes('data-ranking-item="77"') && !priorityRows.includes('data-col="desc"'),
+        emptyDescriptionRows.includes('data-col="desc"></span>') && !emptyDescriptionRows.includes('Description innehåller text'),
+        allShell.includes('class="prio-view prio-all-view"') && allShell.includes('class="prio-all-row"') && !allShell.includes('prio-column-header-content') && !allShell.includes('<span>Score</span>'),
+        modelButtons.includes('class="prio-model-buttons"') && modelButtons.includes('onclick="setPrioriteringModel(\'rice\')"') && modelButtons.includes('class="group-btn active"') && modelButtons.includes('Tidsbesparing') && modelButtons.includes('<div class="prio-model-description">' + modelHeaders[4]),
         targetAppsFilter.includes('Alpha') && targetAppsFilter.includes('Beta') && targetAppsFilter.includes('selected') && !targetAppsFilter.includes('Ignored') && noTargetAppsFilter === '',
-        shell.indexOf('<nav>Grouping</nav>') < shell.indexOf('<div>Filters</div>') && shell.indexOf('<strong>WSJF</strong>') < shell.indexOf('<header>Epic</header>') && shell.indexOf('<header>Epic</header>') < shell.indexOf('<article>Rows</article>'),
-        shell.includes('width:400px') && shell.includes('height:40px') && shell.includes('prio-shell-rows') && shell.includes('prio-model-header'),
+        shell.indexOf('<nav>Grouping</nav>') < shell.indexOf('<div>Filters</div>') && shell.indexOf('<div>Filters</div>') < shell.indexOf('<header>Epic</header>') && shell.indexOf('<header>Epic</header>') < shell.indexOf('<article>Rows</article>'),
+        shell.includes('width:400px') && shell.includes('prio-shell-rows') && !shell.includes('prio-model-header'),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
@@ -1067,6 +1090,8 @@
       view.renderTab(state, {
         wrap,
         allItems,
+        allColumns: [{ key: 'tshirt', label: 'T-shirt' }, { key: 'customtyp', label: 'Typ' }, { key: 'superepic', label: 'Super Epic' }],
+        prioriteringSettings: { tshirt: true, customtyp: true, superepic: true },
         showCompletedEpics: false,
         excludedStates: [],
         roadmapSelected: true,
@@ -3407,7 +3432,7 @@
       state.columnFilters.tags = 'api';
       state.selectedEpicIds.add(42);
       const checks = [
-        state.groupMode === 'projekt' && state.onlyOrphans === false,
+        state.groupMode === 'projekt' && state.onlyOrphans === false && state.viewMode === 'alla',
         Object.keys(state.columnFilters).length === 1 && state.columnFilters.tags === 'api',
         state.selectedEpicIds.has(42) && other.selectedEpicIds.size === 0,
         state.bulkField === 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14'
@@ -3590,7 +3615,7 @@
         aoClass: value => `ao-${String(value).toLowerCase()}`,
         workItemProject: value => value.fields['System.TeamProject'] || '',
         workItemEffort: () => null,
-        hierarchyRowMeta: () => ({ titleColor: '#fff', titleWeight: 700, titleSize: '0.9rem' }),
+        hierarchyListCellHtml: (entry, options) => `<div data-hierarchy="${options.type}">${entry.fields['System.Title']}${options.trailingHtml}</div>`,
         getChildFeaturesForEpic: () => [],
         getChildStoriesForFeature: () => [],
         epicExpandBtnHtml: () => '<button>expand epic</button>',
@@ -3637,6 +3662,7 @@
         ['item type and state badges', viewRowParts[2].includes('badge-epic') && viewRowParts[2].includes('state-active')],
         ['tags and sprint label', viewRowParts[2].includes('blue') && viewRowParts[2].includes('critical') && viewRowParts[2].includes('Sprint 1')],
         ['description indicator', viewRowParts[2].includes('Description innehåller text')],
+        ['shared hierarchy cell', viewRowParts[2].includes('data-hierarchy="epic"') && viewRowParts[2].includes('Epic Alpha')],
         ['selected epic checkbox', editRows.includes('Välj epic 11') && editRows.includes('checked')],
         ['effort editor', editRows.includes('class="effort-input"') && editRows.includes('saveEffort(11')],
         ['field edit callbacks', editRows.includes('saveField(11,\'Custom.Roadmap\'') && editRows.includes('saveField(11,\'Custom.Tshirt\'' )],
@@ -3824,7 +3850,7 @@
         features: [],
         stories: [],
       }, {
-        renderGroupLead: (label, config) => `<span data-label-width="${config.width}">${label}</span>`,
+        renderGroupLead: (label, config) => `<span data-label-width="${config.width}">${config.prefix || ''}${label}</span>`,
         rowHasChildren: () => true,
         renderHierarchyCell: (item, config) => `<div data-item-id="${item.id}" data-type="${config.type}" data-height="${config.height}" data-has-children="${config.hasChildren}"></div>`,
       });
@@ -3878,7 +3904,7 @@
         priorityField: 'Custom.Moscow',
         timeSaveField: 'Custom.TimeSave',
       }, {
-        renderGroupLead: (label, config) => `<span data-label-width="${config.width}">${label}</span>`,
+        renderGroupLead: (label, config) => `<span data-label-width="${config.width}">${config.prefix || ''}${label}</span>`,
         renderHierarchyCell: (item, config) => `<div data-item-id="${item.id}" data-width="${config.width}" data-height="${config.height}"></div>`,
         rowHasChildren: () => true,
         features: [],
@@ -3998,9 +4024,9 @@
         scoreHtml.includes('height:30px;background:var(--surface)') && scoreHtml.includes('Revision') === false,
         scoreHtml.includes('title="WSJF">4.5') && scoreHtml.includes('title="MoSCoW"'),
         scoreHtml.includes('color:#ff8a80') && scoreHtml.includes('title="RICE">16'),
-        listRowsHtml.includes('data-label-width="280px"') && listRowsHtml.includes('data-width="calc(280px - 208px)"'),
+        listRowsHtml.includes('data-label-width="280px">Revision') && !listRowsHtml.includes('▸') && listRowsHtml.includes('data-width="calc(280px - 208px)"'),
         listRowsHtml.includes('title="WSJF">4.5') && listRowsHtml.includes('title="MoSCoW"') && listRowsHtml.includes('title="RICE">16') && listRowsHtml.includes('title="Tidsbesparing">45'),
-        labelHtml.includes('data-label-width="420px"') && labelHtml.includes('Revision'),
+        labelHtml.includes('data-label-width="420px">Revision') && !labelHtml.includes('▸'),
         labelHtml.includes('data-item-id="1" data-type="feature" data-height="38" data-has-children="true"'),
         startDateHtml.includes('height:30px;background:var(--surface)') && startDateHtml.includes('>2026-01-01</span>'),
         editDateHtml.includes('class="tl-date-input"') && editDateHtml.includes('value="2026-01-01"'),
@@ -4655,7 +4681,8 @@
         hasSelectedProjects: false,
         portfolioHeaderVisible: false,
         columns: [{ key: 'title', label: 'Titel' }, { key: 'state', label: 'State' }],
-        columnSettings: { normal: { title: true }, focus: { state: true } },
+        columnSettings: { normal: { title: true }, focus: { state: true }, prioritering: { title: true, state: false }, estimering: { title: false, state: true } },
+        prioriteringColumns: [{ key: 'title', label: 'Titel' }, { key: 'state', label: 'State' }],
         statusFilters: [{ key: 'active', label: 'Aktiva', match: ['active', 'in progress'] }],
         selectedStatuses: new Set(['active']),
         excludedStates: ['closed', 'done'],
@@ -4683,6 +4710,8 @@
         html.includes('id="settingsPortfolioHeaderToggle"') && !html.includes('id="settingsPortfolioHeaderToggle" checked') && edit.includes('id="settingsPortfolioHeaderToggle" checked'),
         html.includes('onchange="toggleColSetting(\'normal\',\'title\',this.checked)"> Titel') && html.includes('<input type="checkbox" checked onchange="toggleColSetting(\'normal\',\'title\''),
         html.includes('<input type="checkbox"  onchange="toggleColSetting(\'focus\',\'title\'') && html.includes('<input type="checkbox" checked onchange="toggleColSetting(\'focus\',\'state\''),
+        html.includes('<input type="checkbox" checked onchange="toggleColSetting(\'prioritering\',\'title\'') && html.includes('<input type="checkbox"  onchange="toggleColSetting(\'prioritering\',\'state\''),
+        html.includes('<input type="checkbox"  onchange="toggleColSetting(\'estimering\',\'title\'') && html.includes('<input type="checkbox" checked onchange="toggleColSetting(\'estimering\',\'state\''),
         html.includes("toggleStatusSetting('active',this.checked)\"> Aktiva") && html.includes('(active, in progress)'),
         html.includes('Filtreras alltid bort:</span> closed, done'),
         html.includes('<tbody><tr><td>FEATURE-ROWS</td></tr></tbody>') && html.includes('<tbody><tr><td>EPIC-ROWS</td></tr></tbody>'),
@@ -4701,12 +4730,13 @@
       const sectionOf = tab => nav.sectionForTab(tab);
       const config = nav.tabConfig;
       const checks = [
-        nav.NAV_TABS.length === 18 && nav.NAV_TABS[0] === 'backlog' && nav.NAV_TABS[8] === 'dashboard' && nav.NAV_TABS[13] === 'kanban',
+        nav.NAV_TABS.length === 18 && nav.NAV_TABS[0] === 'backlog' && nav.NAV_TABS[1] === 'kanban' && nav.NAV_TABS[9] === 'dashboard',
         nav.NAV_TABS.every(tab => sectionOf(tab) !== null) && new Set(nav.NAV_TABS).size === nav.NAV_TABS.length,
         sectionOf('kalkyl') === 'portfolio' && sectionOf('commits') === 'analysis' && sectionOf('info') === 'backlog' && sectionOf('settings') === null,
         nav.normalizeSection('portfolio') === 'portfolio' && nav.normalizeSection('analysis') === 'analysis' && nav.normalizeSection('x') === 'backlog' && nav.normalizeSection(undefined) === 'backlog',
         nav.tabsForSection('analysis') === nav.SECTIONS.analysis && nav.tabsForSection('nope') === nav.SECTIONS.backlog,
         nav.isTabVisible('roadmap', 'backlog', { infoTabVisible: false }) && !nav.isTabVisible('roadmap', 'portfolio', { infoTabVisible: true }),
+        sectionOf('kanban') === 'backlog' && nav.isTabVisible('kanban', 'backlog', { infoTabVisible: false }) && !nav.isTabVisible('kanban', 'analysis', { infoTabVisible: false }),
         nav.isTabVisible('info', 'backlog', { infoTabVisible: true }) && !nav.isTabVisible('info', 'backlog', { infoTabVisible: false }),
         nav.fallbackTab('portfolio') === 'dashboard' && nav.fallbackTab('backlog') === 'backlog' && nav.fallbackTab('analysis') === 'backlog',
         !config('backlog').dashboardLayout && !config('status').dashboardLayout && config('settings').dashboardLayout && config('kanban').dashboardLayout,
@@ -4714,6 +4744,18 @@
         config('commits').label === 'GIT' && config('backlog').label === 'Backlog' && config('roadmap').label === null,
         config('dashboard').needsData && config('status').needsData && !config('board').needsData && !config('kostnader').needsData && !config('settings').needsData,
         JSON.stringify(config('okänd')) === JSON.stringify({ dashboardLayout: false, hideGroupingBar: false, label: null, needsData: false }),
+      ];
+      const passed = checks.filter(Boolean).length;
+      return { ok: passed === checks.length, passed, failed: checks.length - passed };
+    }
+
+    function runGroupingDropdownTests(renderToolbar) {
+      const html = renderToolbar({ dropdown: true, groupMode: 'roadmap', modeVarName: 'testState.groupMode', renderFnName: 'testRender', labelText: 'Gruppering:' });
+      const checks = [
+        html.includes('class="grouping-select"'),
+        html.includes('<option value="roadmap" selected>Roadmap</option>'),
+        html.includes('onchange="testState.groupMode=this.value;testRender()"'),
+        !html.includes('class="group-btn'),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
@@ -4780,14 +4822,14 @@
         { key: 'new', match: ['new', 'proposed'] },
         { key: 'inprogress', match: ['active', 'in progress'] },
       ];
-      const base = { search: '', onlyOrphans: false, showCompletedEpics: false, selectedStatuses: new Set(['new', 'inprogress']), statusFilters, columnFilters: {}, priorityField: 'Custom.Prioritylevel', nowMs };
+      const base = { search: '', onlyOrphans: false, showCompletedEpics: false, excludedStates: ['closed', 'done', 'completed'], selectedStatuses: new Set(['new', 'inprogress']), statusFilters, columnFilters: {}, priorityField: 'Custom.Prioritylevel', nowMs };
       const helpers = { normalizeRoadmapValue: value => String(value || ''), workItemProject: it => it.fields['System.TeamProject'] || 'Alfa' };
       const ids = (options = {}) => filter.filterItems(items, { ...base, ...options }, helpers).map(it => it.id).join(',');
       const checks = [
         ids() === '1,2,3,4,10,11',
-        ids({ showCompletedEpics: true }) === '1,2,3,4,6,10,11,12',
-        ids({ selectedStatuses: new Set(['new']) }) === '2,11',
-        ids({ selectedStatuses: new Set() }) === '',
+        ids({ showCompletedEpics: true }) === '1,2,3,4,6,10,11',
+        ids({ selectedStatuses: new Set(['new']) }) === '1,2,11',
+        ids({ selectedStatuses: new Set() }) === '1',
         ids({ onlyOrphans: true }) === '4',
         ids({ search: 'LOGIN' }) === '3' && ids({ search: '1' }) === '1,10,11',
         ids({ columnFilters: { tags: 'api' } }) === '1,2,3,10,11',
@@ -4796,7 +4838,8 @@
         ids({ columnFilters: { sprint: 'sprint 12' } }) === '3' && ids({ columnFilters: { sprint: '2026' } }) === '3',
         ids({ columnFilters: { targetapps: 'erp' } }) === '2,3,4,10,11' && ids({ columnFilters: { targetapps: 'crm' } }) === '1,2,3,4,10,11',
         ids({ columnFilters: { typ: 'feature', status: 'active' } }) === '4,10',
-        ids({ showCompletedEpics: true, columnFilters: { typ: 'feature' } }) === '2,4,6,10,12',
+        ids({ showCompletedEpics: true, columnFilters: { typ: 'feature' } }) === '2,4,6,10',
+        filter.filterItems([item(20, 'Epic', 'Mystery State'), item(21, 'Epic', 'Cancelled'), item(22, 'Epic', 'Closed')], base, helpers).map(it => it.id).join(',') === '20,21',
         filter.isCompletedState('closed') && filter.isCompletedState('mystery state') && !filter.isCompletedState('') && !filter.isCompletedState('in progress'),
         filter.filterItems(null, base, helpers).length === 0,
       ];
@@ -5542,8 +5585,9 @@
         features: [],
         stories: [],
         getEffort: item => item.fields['Microsoft.VSTS.Scheduling.Effort'],
-        renderHierarchyCell: (item, options) => `<section data-id="${item.id}" data-width="${options.width}" data-height="${options.height}" data-children="${options.hasChildren}"></section>`,
-        renderGroupLead: (label, options) => `<header data-width="${options.width}" data-prefix="${options.prefix}">${label}</header>`,
+        renderHierarchyCell: (item, options) => `<section data-id="${item.id}" data-width="${options.width}" data-height="${options.height}" data-children="${options.hasChildren}">${options.trailingHtml}</section>`,
+        renderGroupLead: (label, options) => `<header data-width="${options.width}">${options.prefix || ''}${label}</header>`,
+        renderExtraColumns: item => `<span data-est-col="id">#${item.id}</span>`,
         tshirtClass: size => `size-${size}`,
       });
       const editable = view.renderRows([{ type: 'epic', item: { id: 3, fields: { 'Custom.Tshirt': 'L', 'Microsoft.VSTS.Scheduling.Effort': 21 } } }], {
@@ -5572,9 +5616,11 @@
         legends.effort.includes('size-M') && legends.effort.includes('Medium ticket') && legends.tshirt.includes('size-L') && legends.tshirt.includes('Large epic'),
         legends.separator.includes('width:1px') && effortGuide.includes('T-shirt - Ticket Effort') && effortGuide.includes("toggleEstSizingGuide('effort')"),
         tshirtGuide.includes('T-shirt - Epic guesstimate') && tshirtGuide.includes('Large epic') && view.renderSizingGuidePanel('', legends.effort, legends.tshirt) === '',
-        rows.includes('data-prefix="▸ "') && rows.includes('Portfolio') && rows.includes('class="est-col-bar"'),
+        rows.includes('data-width="420px">Portfolio</header>') && !rows.includes('▸') && rows.includes('class="est-col-bar"'),
         rows.includes('data-id="1" data-width="420px" data-height="38"') && rows.includes('width:100%;height:100%;background:#79c0ff;'),
         rows.includes('data-id="2" data-width="420px" data-height="32"') && rows.includes('class="tshirt-badge size-S"'),
+        !rows.includes('border-left:2px solid var(--border)') && rows.includes('class="est-col-effort"'),
+        rows.includes('<span data-est-col="id">#1</span>') && rows.includes('<span data-est-col="id">#2</span>'),
         editable.includes('class="effort-input"') && editable.includes('setEffort(3, 21') && editable.includes("saveField(3,'Custom.Tshirt'") && editable.includes('width:100%;height:100%;background:#f0c040;'),
       ];
       const passed = checks.filter(Boolean).length;
@@ -5587,7 +5633,7 @@
       state.groupMode = 'roadmap';
       const checks = [
         state.groupMode === 'roadmap' && otherState.groupMode === 'projekt',
-        state.targetappsFilter === '' && state.sizingGuideOpen === '',
+        state.targetappsFilter === '' && state.typFilter === '' && state.superFilter === '' && state.sizingGuideOpen === '',
         state !== otherState,
       ];
       const passed = checks.filter(Boolean).length;
@@ -5597,7 +5643,7 @@
     function runEstimationDataTests(estimation) {
       const nowTs = new Date(2026, 5, 1, 12).getTime();
       const items = [
-        { id: 1, fields: { 'System.WorkItemType': 'Epic', 'System.State': 'Active', 'System.TeamProject': 'Roadmap', 'System.CreatedDate': '2026-01-01', 'System.ChangedDate': '2026-05-30', 'Custom.Targetapps': 'App A, App B' } },
+        { id: 1, fields: { 'System.WorkItemType': 'Epic', 'System.State': 'Active', 'System.TeamProject': 'Roadmap', 'System.CreatedDate': '2026-01-01', 'System.ChangedDate': '2026-05-30', 'Custom.Targetapps': 'App A, App B', 'Custom.Typ': 'Projekt', 'Custom.SuperEpic': 'Alpha' } },
         { id: 2, fields: { 'System.WorkItemType': 'Epic', 'System.State': 'Completed', 'System.TeamProject': 'Roadmap', 'System.ChangedDate': new Date(nowTs - 100 * 86400000).toISOString(), 'Custom.Targetapps': 'App B' } },
         { id: 3, fields: { 'System.WorkItemType': 'Epic', 'System.State': 'Closed', 'System.TeamProject': 'Roadmap', 'System.ChangedDate': new Date(nowTs - 181 * 86400000).toISOString(), 'Custom.Targetapps': 'App C' } },
         { id: 4, fields: { 'System.WorkItemType': 'Epic', 'System.State': 'Resolved', 'System.TeamProject': 'Roadmap', 'Custom.Targetapps': 'App D' } },
@@ -5632,6 +5678,15 @@
         groupMode: 'project',
         nowTs,
       }, helpers);
+      const byTypeAndSuper = estimation.buildModel(items, {
+        showCompletedEpics: false,
+        excludedStates: ['completed', 'closed', 'resolved', 'archived'],
+        typFilter: 'projekt',
+        superFilter: 'alpha',
+        roadmapSelected: false,
+        groupMode: 'project',
+        nowTs,
+      }, helpers);
       const checks = [
         scoped.epics.map(item => item.id).join(',') === '1,2,5',
         scoped.features.map(item => item.id).join(',') === '6',
@@ -5640,6 +5695,7 @@
         scoped.rows[0].options.groupMode === 'project' && scoped.rows[0].options.includeStories,
         !scoped.allExpanded && activeOnly.allExpanded,
         activeOnly.epics.map(item => item.id).join(',') === '1,5',
+        byTypeAndSuper.epics.map(item => item.id).join(',') === '1',
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };

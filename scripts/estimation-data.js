@@ -4,6 +4,8 @@
       showCompletedEpics,
       excludedStates,
       targetappsFilter,
+      typFilter,
+      superFilter,
       roadmapSelected,
       groupMode,
       nowTs,
@@ -19,12 +21,14 @@
     });
     const features = helpers.getFeatureItems(items).filter(item => !excludedStates.some(state => helpers.workItemStateLower(item).includes(state)));
     const stories = helpers.getStoryItems(items).filter(item => !excludedStates.some(state => helpers.workItemStateLower(item).includes(state)));
+    const matchingEpics = epics.filter(epic => (!typFilter || String(epic.fields['Custom.Typ'] || '').toLowerCase().includes(typFilter))
+      && (!superFilter || String(epic.fields['Custom.SuperEpic'] || '').toLowerCase().includes(superFilter)));
     const visibleEpics = targetappsFilter && roadmapSelected
-      ? epics.filter(epic => {
+      ? matchingEpics.filter(epic => {
         if (helpers.workItemProject(epic, '') !== 'Roadmap') return true;
         return (epic.fields['Custom.Targetapps'] || '').toLowerCase().split(',').map(value => value.trim()).includes(targetappsFilter);
       })
-      : epics;
+      : matchingEpics;
     const rows = helpers.buildGroupedRows(visibleEpics, features, stories, { groupMode, includeStories: true });
     const targetAppsOptions = [...new Set(helpers.getEpicItems(items)
       .filter(item => helpers.workItemProject(item, '') === 'Roadmap')

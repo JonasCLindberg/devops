@@ -40,14 +40,13 @@
 
   function passesStatusFilter(item, stateLower, options, nowMs) {
     const type = item.fields['System.WorkItemType'];
-    if (isCompletedState(stateLower)) {
-      // Completed items are only shown as Epics changed within the last 180 days, when enabled.
-      if (!options.showCompletedEpics || type !== 'Epic') return false;
+    if (type === 'Epic') {
+      if (!options.excludedStates.some(state => stateLower.includes(state))) return true;
+      if (!options.showCompletedEpics) return false;
       const changed = item.fields['System.ChangedDate'];
-      if (!changed) return false;
-      // Written as "not older than" so an unparseable date (NaN) still shows the epic.
-      return !((nowMs - new Date(changed).getTime()) / DAY_MS > COMPLETED_EPIC_MAX_AGE_DAYS);
+      return !!changed && (nowMs - new Date(changed).getTime()) / DAY_MS <= COMPLETED_EPIC_MAX_AGE_DAYS;
     }
+    if (isCompletedState(stateLower)) return false;
     // Non-completed: must match at least one selected status (empty selection matches nothing).
     return [...options.selectedStatuses].some(key => {
       const statusFilter = options.statusFilters.find(s => s.key === key);
@@ -127,7 +126,7 @@
 
       if (!passesStatusFilter(item, stateLower, options, nowMs)) return false;
       // Completed epics that pass the status filter skip column filters and search.
-      if (isCompletedState(stateLower)) return true;
+      if (type === 'Epic' && options.excludedStates.some(state => stateLower.includes(state))) return true;
 
       if (!passesColumnFilters(item, stateLower, columnFilters, context)) return false;
 

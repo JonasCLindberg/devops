@@ -17,6 +17,7 @@
       ? `<select class="col-filter backlog-bulk-value" aria-label="Gemensamt värde" ${disabled} onchange="backlogState.bulkValue=this.value;renderBacklogControlBar()"><option value="" disabled ${!bulkValue ? 'selected' : ''}>Välj värde</option>${field.options.map(value => `<option value="${escHtml(value)}" ${bulkValue === value ? 'selected' : ''}>${escHtml(value)}</option>`).join('')}</select>`
       : `<input class="col-filter backlog-bulk-value backlog-bulk-tags" aria-label="Gemensamt värde" placeholder="Tags" value="${escHtml(bulkValue)}" ${disabled} oninput="backlogState.bulkValue=this.value;document.getElementById('backlogBulkSave').disabled=backlogState.bulkSaving||!backlogState.selectedEpicIds.size||!this.value.trim()">`;
     const groupingToolbar = groupingToolbarHtml({
+      dropdown: true,
       groupMode,
       modeVarName: 'backlogState.groupMode',
       renderFnName: 'renderTable',
@@ -105,7 +106,7 @@
           <th class="backlog-title-header">${listHeaderHtml}</th>
           <th data-col="id">ID</th>
           <th data-col="typ">Typ</th>
-          <th class="backlog-description-cell">Desc.</th>
+          <th class="backlog-description-cell" data-col="desc">Desc.</th>
           <th data-col="effort">Effort</th>
           <th data-col="tshirt">T-shirt</th>
           <th data-col="remaining">Remaining</th>
@@ -129,7 +130,7 @@
             <option value="">Alla</option>
             ${workItemTypes.map(type => `<option value="${type.toLowerCase()}">${type}</option>`).join('')}
           </select></th>
-          <th class="backlog-description-cell"></th>
+          <th class="backlog-description-cell" data-col="desc"></th>
           <th data-col="effort"></th>
           <th data-col="tshirt"><select class="col-filter" data-fcol="tshirt" onchange="setColFilter('tshirt',this.value)">
             <option value="">Alla</option>

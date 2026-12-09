@@ -19,11 +19,9 @@
       aoClass,
       workItemProject,
       workItemEffort,
-      hierarchyRowMeta,
+      hierarchyListCellHtml,
       getChildFeaturesForEpic,
       getChildStoriesForFeature,
-      epicExpandBtnHtml,
-      featureExpandBtnHtml,
       calcWsjf,
       wsjfBvTcInput,
       wsjfRiskSelect,
@@ -54,7 +52,7 @@
           <td class="title-cell"><a style="color:${color};text-decoration:none;font-weight:700;" class="ao-badge ${isAoMode ? aoClass(projectName) : ''}">${projectName}</a></td>
           <td data-col="id" class="id-cell">–</td>
           <td data-col="typ"></td>
-          <td class="backlog-description-cell"></td>
+          <td class="backlog-description-cell" data-col="desc"></td>
           <td data-col="effort">${effortCell}</td>
           <td data-col="tshirt"></td>
           <td data-col="remaining">${remainingCell}</td>
@@ -67,10 +65,8 @@
           <td data-col="tags"></td>
           <td data-col="sprint"></td>
           <td data-col="customtyp"></td>
-          <td data-col="tshirt"></td>
           <td data-col="valuearea"></td>
           <td data-col="app"></td>
-          <td data-col="targetapps"></td>
           <td data-col="andrad"></td>
         </tr>`;
       }
@@ -80,7 +76,6 @@
       const fields = item.fields;
       const type = fields['System.WorkItemType'] || '';
       const state = fields['System.State'] || '';
-      const title = fields['System.Title'] || '';
       const tags = (fields['System.Tags'] || '').split(';').map(tag => tag.trim()).filter(Boolean);
       const tagsHtml = tags.map(tag => `<span class="tag-chip">${tag}</span>`).join('');
       const changed = fields['System.ChangedDate'] ? new Date(fields['System.ChangedDate']).toLocaleDateString('sv-SE') : '';
@@ -112,12 +107,17 @@
         ? `<span title="Summerat från barn">${remainingSumByParent[item.id]} <span style="color:var(--muted);font-size:0.71rem">Σ</span></span>`
         : '–';
       const hierarchyType = type === featureType ? 'feature' : type === storyType ? 'story' : 'epic';
-      const titleMeta = hierarchyRowMeta(hierarchyType);
       const hasFeatureChildren = type === 'Epic' && getChildFeaturesForEpic(item.id).length > 0;
       const hasStoryChildren = type === 'Feature' && getChildStoriesForFeature(item.id).length > 0;
-      const expandButton = hasFeatureChildren ? epicExpandBtnHtml(item.id)
-        : hasStoryChildren ? featureExpandBtnHtml(item.id)
-        : '<span style="width:16px;flex-shrink:0;"></span>';
+      const selection = globalEditMode && type === 'Epic' ? `<input type="checkbox" aria-label="Välj epic ${item.id}" ${selectedEpicIds.has(item.id) ? 'checked' : ''} ${bulkSaving ? 'disabled' : ''} onchange="backlogSelectEpic(${item.id},this.checked)">` : '';
+      const titleCell = hierarchyListCellHtml(item, {
+        type: hierarchyType,
+        width: '100%',
+        height: 38,
+        borderRight: 'none',
+        hasChildren: hasFeatureChildren || hasStoryChildren,
+        trailingHtml: selection,
+      });
 
       const businessValue = fields['Microsoft.VSTS.Common.BusinessValue'] ?? null;
       const timeCriticality = fields['Microsoft.VSTS.Common.TimeCriticality'] ?? null;
@@ -138,10 +138,10 @@
       }
 
       return `<tr class="${rowClass}">
-        <td class="title-cell">${globalEditMode && type === 'Epic' ? `<input type="checkbox" aria-label="Välj epic ${item.id}" ${selectedEpicIds.has(item.id) ? 'checked' : ''} ${bulkSaving ? 'disabled' : ''} onchange="backlogSelectEpic(${item.id},this.checked)">` : ''}${expandButton}<a href="#" onclick="openWorkItemModal(${item.id});return false;" title="${title}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;color:${titleMeta.titleColor};font-weight:${titleMeta.titleWeight};font-size:${titleMeta.titleSize};">${title}</a></td>
+        <td class="title-cell">${titleCell}</td>
         <td data-col="id" class="id-cell">#${item.id}</td>
         <td data-col="typ"><span class="badge ${typeBadgeClass(type)}">${type}</span></td>
-        <td class="backlog-description-cell">${htmlToPlainText(fields['System.Description'] || '') ? '<span title="Description innehåller text" aria-label="Description innehåller text">✓</span>' : ''}</td>
+        <td class="backlog-description-cell" data-col="desc">${htmlToPlainText(fields['System.Description'] || '') ? '<span title="Description innehåller text" aria-label="Description innehåller text">✓</span>' : ''}</td>
         <td data-col="effort" style="text-align:center; font-family:var(--font-mono); font-size:0.88rem; color:var(--muted); vertical-align:middle; white-space:nowrap;">${effortDisplay}</td>
         <td data-col="tshirt" style="text-align:center;">${globalEditMode ? `<div style="display:flex;align-items:center;gap:2px;flex-wrap:nowrap;">${['XS', 'S', 'M', 'L', 'XL', 'XXL'].map(size => { const active = fields['Custom.Tshirt'] === size; return `<button onclick="saveField(${item.id},'Custom.Tshirt','${active ? '' : size}')" style="padding:1px 4px;font-size:0.64rem;font-family:var(--font-mono);border-radius:3px;cursor:pointer;border:1px solid ${active ? 'transparent' : 'var(--border)'};background:${active ? 'rgba(88,166,255,.2)' : 'var(--surface2)'};color:${active ? 'var(--accent)' : 'var(--muted)'};transition:all .1s;flex-shrink:0;" title="${active ? 'Klicka för att rensa' : size}">${size}</button>`; }).join('')}</div>` : fields['Custom.Tshirt'] ? `<span class="tshirt-badge ${tshirtClass(fields['Custom.Tshirt'])}">${fields['Custom.Tshirt']}</span>` : '<span style="color:var(--muted)">–</span>'}</td>
         <td data-col="remaining" style="text-align:center; font-family:var(--font-mono); font-size:0.88rem; color:var(--muted)">${remainingDisplay}</td>

@@ -127,6 +127,9 @@ async function runStep7UiSmokeTests() {
   const saved = {
     allItems,
     activeTab,
+    backlogViewMode: backlogState.viewMode,
+    expandedEpicIds: [...expandedEpicIds],
+    expandedFeatureIds: [...expandedFeatureIds],
     focusPath: sprintState.focusPath,
     dragItemId: sprintState.dragItemId,
     linkDragTicketId: sprintState.linkDragTicketId,
@@ -146,6 +149,86 @@ async function runStep7UiSmokeTests() {
   };
 
   try {
+    assert('portfolio back button hidden on startup', getComputedStyle(document.getElementById('portfolioBackBtn')).display === 'none');
+    assert('default grouping hidden on startup', getComputedStyle(document.getElementById('defaultGroupingBar')).display === 'none');
+    assertEqual('backlog view buttons', [...document.querySelectorAll('.backlog-view-mode-btn')].map(button => button.dataset.view).join(','), 'alla,estimering,prioritering,timeline');
+    const storagePrototype = Object.getPrototypeOf(localStorage);
+    const originalGetItem = storagePrototype.getItem;
+    const originalSetItem = storagePrototype.setItem;
+    const originalColumnSettings = colSettings;
+    let storedPrioritering = null;
+    let storedEstimering = null;
+    const priorityTest = document.createElement('div');
+    priorityTest.innerHTML = PRIORITERING_COLUMNS.map(column => `<span data-prio-col="${column.key}"></span>`).join('') + '<span data-col="tshirt"></span>';
+    document.body.appendChild(priorityTest);
+    try {
+      storagePrototype.getItem = key => key === LS_COL_PRIORITERING ? storedPrioritering : key === LS_COL_ESTIMERING ? storedEstimering : null;
+      storagePrototype.setItem = (key, value) => {
+        if (key === LS_COL_PRIORITERING) storedPrioritering = value;
+        if (key === LS_COL_ESTIMERING) storedEstimering = value;
+      };
+      colSettings = loadColSettings();
+      assert('priority columns default to T-shirt and Typ', PRIORITERING_COLUMNS.every(column => colSettings.prioritering[column.key] === ['tshirt', 'customtyp'].includes(column.key)));
+      assert('estimation columns default hidden', ALL_COLUMNS.every(column => !colSettings.estimering[column.key]));
+      for (const column of PRIORITERING_COLUMNS) {
+        toggleColSetting('prioritering', column.key, false);
+        assert(`${column.key} priority header and row setting hides column`, getComputedStyle(priorityTest.querySelector(`[data-prio-col="${column.key}"]`)).display === 'none');
+      }
+      assert('priority setting leaves all view column visible', getComputedStyle(priorityTest.querySelector('[data-col="tshirt"]')).display !== 'none');
+      colSettings = loadColSettings();
+      assert('priority column settings persist', PRIORITERING_COLUMNS.every(column => !colSettings.prioritering[column.key]));
+      toggleColSetting('prioritering', 'tshirt', true);
+      assert('priority column can be shown again', getComputedStyle(priorityTest.querySelector('[data-prio-col="tshirt"]')).display !== 'none');
+      toggleColSetting('estimering', 'desc', true);
+      colSettings = loadColSettings();
+      assert('estimation column setting persists independently', colSettings.estimering.desc && colSettings.prioritering.tshirt && !colSettings.prioritering.desc);
+    } finally {
+      storagePrototype.getItem = originalGetItem;
+      storagePrototype.setItem = originalSetItem;
+      colSettings = originalColumnSettings;
+      priorityTest.remove();
+      applyColCSS();
+    }
+    const savedColumnSettings = colSettings;
+    const savedBodyClass = document.body.className;
+    const testTable = document.createElement('div');
+    testTable.className = 'prio-all-view';
+    testTable.innerHTML = ALL_COLUMNS.map(column => `<span class="prio-all-field" data-col="${column.key}"></span>`).join('');
+    document.body.appendChild(testTable);
+    try {
+      colSettings = {
+        normal: Object.fromEntries(ALL_COLUMNS.map(column => [column.key, true])),
+        focus: Object.fromEntries(ALL_COLUMNS.map(column => [column.key, column.key === 'effort'])),
+      };
+      document.body.classList.remove('focus-mode', 'roadmap-selected');
+      document.body.classList.add('ao-mode', 'edit-mode');
+      applyColCSS();
+      const visibleColumns = () => [...testTable.querySelectorAll('[data-col]')].filter(cell => getComputedStyle(cell).display !== 'none').map(cell => cell.dataset.col);
+      assert('all view shows configured normal columns', visibleColumns().length === ALL_COLUMNS.length);
+      document.body.classList.add('focus-mode');
+      applyColCSS();
+      assertEqual('all view respects focus columns', visibleColumns().join(','), 'effort');
+    } finally {
+      testTable.remove();
+      colSettings = savedColumnSettings;
+      document.body.className = savedBodyClass;
+      applyColCSS();
+    }
+    const toolbarMount = document.getElementById('backlogViewToolbarMount');
+    const savedToolbarChildren = [...toolbarMount.childNodes];
+    const testWrap = document.createElement('div');
+    activeTab = 'backlog';
+    for (const mode of ['estimering', 'prioritering', 'timeline']) {
+      backlogState.viewMode = mode;
+      testWrap.innerHTML = `<div class="${mode === 'timeline' ? 'tl-toolbar' : 'prio-toolbar'}"><select class="grouping-select"></select></div>`;
+      mountBacklogViewToolbar(testWrap, mode);
+      assert(`${mode} grouping mounts beside view buttons`, !!toolbarMount.querySelector('.grouping-select') && !testWrap.querySelector('.grouping-select'));
+      const currentToolbar = toolbarMount.firstChild;
+      mountBacklogViewToolbar(testWrap, 'kolumn');
+      assert(`${mode} ignores inactive toolbar`, toolbarMount.firstChild === currentToolbar);
+    }
+    toolbarMount.replaceChildren(...savedToolbarChildren);
+
     // 1) Sprint done toggle smoke
     allItems = [{ id: 5001, fields: { 'System.WorkItemType': 'Sprint Goal', 'System.State': 'New' } }];
     let saveFieldCall = null;
@@ -242,13 +325,24 @@ async function runStep7UiSmokeTests() {
     activeTab = 'aktivitet'; renderActiveView();
     activeTab = 'prioritering'; renderActiveView();
     activeTab = 'estimering'; renderActiveView();
-    activeTab = 'backlog'; renderActiveView();
+    activeTab = 'backlog'; backlogState.viewMode = 'alla'; renderActiveView();
 
     assertEqual('render route timeline', calls[0], 'timeline');
     assertEqual('render route aktivitet', calls[1], 'aktivitet');
     assertEqual('render route prioritering', calls[2], 'prioritering');
     assertEqual('render route estimering', calls[3], 'estimering');
-    assertEqual('render route fallback table', calls[4], 'table');
+    assertEqual('render route backlog all', calls[4], 'prioritering');
+
+    allItems = [{ id: 7201, fields: { 'System.WorkItemType': 'Epic' } }];
+    for (const mode of ['alla', 'estimering', 'prioritering', 'timeline']) {
+      backlogState.viewMode = mode;
+      const expected = mode === 'alla' ? 'prioritering' : mode;
+      calls.length = 0;
+      toggleEpicFeatures(7201);
+      toggleFeatureStories(7202);
+      setAllEpicFeatures(true);
+      assert(`${mode} expansion retains view`, calls.length === 3 && calls.every(call => call === expected));
+    }
 
     const activityEvents = activityTransitionsInRange([
       { rev: 1, revisedDate: '2026-10-27T08:00:00Z', fields: { 'System.State': 'New' } },
@@ -297,6 +391,11 @@ async function runStep7UiSmokeTests() {
   } finally {
     allItems = saved.allItems;
     activeTab = saved.activeTab;
+    backlogState.viewMode = saved.backlogViewMode;
+    expandedEpicIds.clear();
+    saved.expandedEpicIds.forEach(id => expandedEpicIds.add(id));
+    expandedFeatureIds.clear();
+    saved.expandedFeatureIds.forEach(id => expandedFeatureIds.add(id));
     sprintState.focusPath = saved.focusPath;
     sprintState.dragItemId = saved.dragItemId;
     sprintState.linkDragTicketId = saved.linkDragTicketId;

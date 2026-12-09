@@ -3,24 +3,27 @@
     const {
       groupingToolbar,
       filterRow,
+      allView,
       listWidth,
-      headerHeight,
       listHeaderHtml,
-      modelHeaderHtml,
       columnHeaderHtml,
       rowsHtml,
     } = options;
-    return `<div class="prio-view">
+    if (allView) return `<div class="prio-view prio-all-view">
+      ${groupingToolbar}
+      ${filterRow}
+      <div class="prio-all-scroll">
+        <div class="prio-all-header">${listHeaderHtml}</div>
+        <div class="prio-all-rows">${rowsHtml}</div>
+      </div>
+    </div>`;
+    return `<div class="prio-view${allView ? ' prio-all-view' : ''}">
       ${groupingToolbar}
       ${filterRow}
       <div class="prio-shell-body">
-        <div class="prio-model-header" style="height:${headerHeight}px;">
-          <div class="prio-model-list-spacer" style="width:${listWidth}px;"></div>
-          <div class="prio-model-header-content">${modelHeaderHtml}</div>
-        </div>
         <div class="prio-column-header-row">
           <div class="prio-column-list-header" style="width:${listWidth}px;">${listHeaderHtml}</div>
-          <div class="prio-column-header-content">${columnHeaderHtml}</div>
+          ${allView ? '' : `<div class="prio-column-header-content">${columnHeaderHtml}</div>`}
         </div>
         <div class="prio-shell-rows">${rowsHtml}</div>
       </div>
@@ -36,9 +39,7 @@
       ['rice', 'RICE'],
       ['timesave', 'Tidsbesparing'],
     ];
-    return `<div class="prio-model-group"><span class="prio-model-label">Prioriteringsmodell</span>${models.map(([key, label]) =>
-      `<button class="group-btn${selectedModel === key ? ' active' : ''}" onclick="setPrioriteringModel('${key}')">${label}</button>`
-    ).join('')}</div>`;
+    return `<div class="prio-model-group"><span class="prio-model-label">Prioriteringsmodell</span><div class="prio-model-buttons" role="group" aria-label="Prioriteringsmodell">${models.map(([key, label]) => `<button type="button" class="group-btn${selectedModel === key ? ' active' : ''}" onclick="setPrioriteringModel('${key}')">${label}</button>`).join('')}</div><div class="prio-model-description">${renderModelHeader(selectedModel)}</div></div>`;
   }
 
   function renderTargetAppsFilter(items, roadmapSelected, selectedFilter) {
@@ -52,6 +53,61 @@
       <option value="" ${!selectedFilter ? 'selected' : ''}>Target Apps: Alla</option>
       ${options.map(value => `<option value="${value.toLowerCase()}" ${selectedFilter === value.toLowerCase() ? 'selected' : ''}>${value}</option>`).join('')}
     </select></div>`;
+  }
+
+  function renderAllColumnHeader(columns, typValues, superValues, state, escHtml, attribute = 'data-col', handlers = {}) {
+    return columns.map(column => {
+      let content = escHtml(column.label);
+      if (column.key === 'customtyp' || column.key === 'superepic') {
+        const isType = column.key === 'customtyp';
+        const values = isType ? typValues : superValues;
+        const selected = isType ? state.typFilter : state.superFilter;
+        const handler = isType ? (handlers.typ || 'setPrioriteringTypFilter') : (handlers.superEpic || 'setPrioriteringSuperFilter');
+        content = `<select class="col-filter inline-muted-select" aria-label="${escHtml(column.label)}" onchange="${handler}(this.value)"><option value="">${isType ? 'Typ' : 'Super Epic'}: Alla</option>${values.map(value => `<option value="${escHtml(value.toLowerCase())}" ${selected === value.toLowerCase() ? 'selected' : ''}>${escHtml(value)}</option>`).join('')}</select>`;
+      }
+      return `<span class="prio-all-field prio-all-field-${column.key}" ${attribute}="${column.key}">${content}</span>`;
+    }).join('');
+  }
+
+  function renderAllColumnValues(item, columns, tshirtClass, escHtml, htmlToPlainText, attribute = 'data-col') {
+    const fields = item.fields;
+    const sprint = String(fields['System.IterationPath'] || '').split('\\').filter(Boolean).pop();
+    const date = fields['System.ChangedDate'] ? new Date(fields['System.ChangedDate']) : null;
+    const values = {
+      id: `#${item.id}`,
+      typ: fields['System.WorkItemType'],
+      effort: fields['Microsoft.VSTS.Scheduling.Effort'],
+      tshirt: fields['Custom.Tshirt'],
+      remaining: fields['Microsoft.VSTS.Scheduling.RemainingWork'],
+      roadmap: fields['Custom.Roadmap'],
+      milestone: fields['Custom.Milestone'],
+      superepic: fields['Custom.SuperEpic'],
+      maconomy: fields['Custom.Maconomy'],
+      targetapps: fields['Custom.Targetapps'],
+      status: fields['System.State'],
+      tags: fields['System.Tags'],
+      sprint,
+      customtyp: fields['Custom.Typ'],
+      valuearea: fields['Custom.bc7657eb-88c5-4322-947f-73e86a65dc14'],
+      andrad: date && !isNaN(date.getTime()) ? date.toLocaleDateString('sv-SE') : '',
+    };
+    return columns.map(column => {
+      if (column.key === 'desc') {
+        const indicator = htmlToPlainText(fields['System.Description'] || '') ? '<span title="Description innehåller text" aria-label="Description innehåller text">✓</span>' : '';
+        return `<span class="prio-all-field prio-all-field-desc" ${attribute}="desc">${indicator}</span>`;
+      }
+      const value = values[column.key];
+      const text = value == null || value === '' ? '–' : String(value);
+      const content = column.key === 'tshirt' && text !== '–'
+        ? `<span class="tshirt-badge ${escHtml(tshirtClass(text))}">${escHtml(text)}</span>`
+        : escHtml(text);
+      return `<span class="prio-all-field prio-all-field-${column.key}" ${attribute}="${column.key}" title="${escHtml(text)}">${content}</span>`;
+    }).join('');
+  }
+
+  function listWidthForColumns(columns, minimumWidth) {
+    const fieldWidths = { tshirt: 60, id: 75, desc: 60, typ: 90, effort: 90, remaining: 90, customtyp: 120, superepic: 160, targetapps: 160, tags: 160, valuearea: 160 };
+    return Math.max(minimumWidth, 352 + columns.reduce((sum, column) => sum + (fieldWidths[column.key] || 120), 0));
   }
 
   function renderRows(rows, options, helpers) {
@@ -69,6 +125,8 @@
       riskToNumber,
       features,
       stories,
+      allColumns,
+      prioriteringColumns = [],
     } = options;
     const {
       groupRowLeadHtml,
@@ -79,11 +137,12 @@
       tshirtClass,
       priorityBadgeClass,
       escHtml,
+      htmlToPlainText,
     } = helpers;
 
     return rows.map(row => {
       if (row.type === 'group') {
-        return `<div style="display:flex;height:${groupHeight}px;background:var(--surface);border-bottom:1px solid var(--border);box-sizing:border-box;flex-shrink:0;">
+        return `<div class="${model === 'all' ? 'prio-all-group' : ''}" style="display:flex;height:${groupHeight}px;background:var(--surface);border-bottom:1px solid var(--border);box-sizing:border-box;flex-shrink:0;">
           ${groupRowLeadHtml(row.label, { width: `${listWidth}px`, height: groupHeight })}
           <div style="flex:1;"></div>
         </div>`;
@@ -91,19 +150,18 @@
       const item = row.item;
       const type = row.type;
       const fields = item.fields;
-      const tshirt = fields['Custom.Tshirt'] || '–';
-      const itemType = fields['Custom.Typ'] || '–';
-      const superEpic = fields['Custom.SuperEpic'] || '–';
       const hasChildren = rowHasChildren(item, type, features, stories);
+      if (model === 'all') {
+        const listSide = listCellHtml(item, { type, width: `${listWidth}px`, height: rowHeight, hasChildren });
+        return `<div class="prio-all-row">${listSide}${renderAllColumnValues(item, allColumns, tshirtClass, escHtml, htmlToPlainText)}</div>`;
+      }
       const listSide = listCellHtml(item, {
         type,
         width: `${listWidth}px`,
         height: rowHeight,
         rowExtraStyle: 'overflow:hidden;',
         hasChildren,
-        trailingHtml: `<span style="width:38px;flex-shrink:0;text-align:center;">${tshirt !== '–' ? `<span class="tshirt-badge ${tshirtClass(tshirt)}" style="font-size:0.6rem;">${tshirt}</span>` : '<span style="color:var(--muted);font-size:0.86rem;">–</span>'}</span>
-        <span style="width:90px;flex-shrink:0;font-size:0.86rem;color:var(--muted);padding-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${itemType}</span>
-        <span style="width:120px;flex-shrink:0;font-size:0.86rem;color:var(--muted);padding-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${superEpic}">${superEpic}</span>`
+        trailingHtml: renderAllColumnValues(item, prioriteringColumns, tshirtClass, escHtml, htmlToPlainText, 'data-prio-col'),
       });
 
       if (model === 'ranking') {
@@ -238,7 +296,7 @@
     if (model === 'rice') return `<span style="display:flex;align-items:center;padding:0 14px;font-family:var(--font-ui);font-size:0.86rem;color:var(--muted);white-space:nowrap;gap:4px;">
       <span style="color:var(--accent);font-weight:700;">RICE</span><span>=</span><span style="color:#6bdb78;">(Reach</span><span>×</span><span style="color:#79c0ff;">Impact</span><span>×</span><span style="color:#d2a8ff;">Confidence)</span><span>/</span><span style="color:var(--text);font-weight:600;">Effort</span>
     </span>`;
-    return `<div style="display:flex;align-items:center;padding:0 10px;background:var(--surface2);border-bottom:2px solid var(--border);font-family:var(--font-ui);font-size:0.86rem;color:var(--muted);white-space:nowrap;gap:4px;height:100%;box-sizing:border-box;">
+    return `<div style="display:flex;align-items:center;padding:0 14px;font-family:var(--font-ui);font-size:0.86rem;color:var(--muted);white-space:nowrap;gap:4px;">
       <span style="color:var(--accent);font-weight:700;">WSJF</span><span>=</span><span style="color:#79c0ff;">(BV</span><span>+</span><span style="color:#d2a8ff;">TC</span><span>+</span><span style="color:#ff8a80;">RR)</span><span>/</span><span style="color:var(--text);font-weight:600;">Effort</span>
     </div>`;
   }
@@ -256,6 +314,9 @@
   function renderTab(state, options, helpers) {
     const {
       wrap,
+      allView = false,
+      allColumns = [],
+      prioriteringSettings = {},
       allItems,
       showCompletedEpics,
       excludedStates,
@@ -290,8 +351,10 @@
       tshirtClass,
       priorityBadgeClass,
       escHtml,
+      htmlToPlainText,
     } = helpers;
-    const listWidth = hierarchyListWidth;
+    const prioriteringColumns = allColumns.filter(column => prioriteringSettings[column.key]);
+    const listWidth = allView ? 352 : listWidthForColumns(prioriteringColumns, hierarchyListWidth);
     const priorityModel = dataModule.buildModel(allItems, {
       showCompletedEpics,
       excludedStates,
@@ -310,11 +373,12 @@
       buildGroupedRows,
     });
     const { features, stories, filtered, rows, typValues, superValues } = priorityModel;
-    const modelButtons = renderModelButtons(state.model);
+    const modelButtons = allView ? '' : renderModelButtons(state.model);
     const groupingToolbar = groupingToolbarHtml({
+      dropdown: true,
       groupMode: state.groupMode,
       modeVarName: 'prioState.groupMode',
-      renderFnName: 'renderPrioritering',
+      renderFnName: allView ? 'renderAllBacklogView' : 'renderPrioritering',
       className: 'prio-toolbar',
       extraHtml: modelButtons,
     });
@@ -337,25 +401,11 @@
       listActions,
       label: 'Epic',
       labelStyle: "flex:1;font-family:var(--font-ui);font-size:0.6rem;color:var(--muted);",
-      extraHtml:
-        `<span style="width:38px;flex-shrink:0;text-align:center;font-family:var(--font-ui);font-size:0.64rem;color:var(--muted);">T-shirt</span>` +
-        `<span style="width:90px;flex-shrink:0;padding-left:8px;">` +
-          `<select class="col-filter inline-muted-select" onchange="setPrioriteringTypFilter(this.value)">` +
-            `<option value="">Typ: Alla</option>` +
-            typValues.map(value => `<option value="${value.toLowerCase()}" ${state.typFilter === value.toLowerCase() ? 'selected' : ''}>${value}</option>`).join('') +
-          `</select>` +
-        `</span>` +
-        `<span style="width:120px;flex-shrink:0;padding-left:8px;">` +
-          `<select class="col-filter inline-muted-select" onchange="setPrioriteringSuperFilter(this.value)">` +
-            `<option value="">Super Epic: Alla</option>` +
-            superValues.map(value => `<option value="${value.toLowerCase()}" ${state.superFilter === value.toLowerCase() ? 'selected' : ''}>${value}</option>`).join('') +
-          `</select>` +
-        `</span>`,
+      extraHtml: allView ? '' : `<span class="prio-list-fields">${renderAllColumnHeader(prioriteringColumns, typValues, superValues, state, escHtml, 'data-prio-col')}</span>`,
     });
-    const modelHeaderHtml = renderModelHeader(state.model);
     const columnHeaderHtml = renderColumnHeader(state.model, { barWidth, effortWidth });
     const rowsHtml = renderRows(rows, {
-      model: state.model,
+      model: allView ? 'all' : state.model,
       listWidth,
       rowHeight,
       groupHeight,
@@ -368,6 +418,8 @@
       riskToNumber,
       features,
       stories,
+      allColumns,
+      prioriteringColumns,
     }, {
       groupRowLeadHtml: hierarchyGroupRowLeadHtml,
       listCellHtml: hierarchyListCellHtml,
@@ -377,19 +429,19 @@
       tshirtClass,
       priorityBadgeClass,
       escHtml,
+      htmlToPlainText,
     });
 
     wrap.innerHTML = renderShell({
       groupingToolbar,
       filterRow,
+      allView,
       listWidth,
-      headerHeight: 40,
-      listHeaderHtml,
-      modelHeaderHtml,
+      listHeaderHtml: allView ? `<div class="prio-all-title-header">${listHeaderHtml}</div>${renderAllColumnHeader(allColumns, typValues, superValues, state, escHtml)}` : listHeaderHtml,
       columnHeaderHtml,
       rowsHtml,
     });
   }
 
-  global.DevOpsPrioriteringView = Object.freeze({ renderShell, renderRows, renderModelButtons, renderTargetAppsFilter, renderModelHeader, renderColumnHeader, renderTab });
+  global.DevOpsPrioriteringView = Object.freeze({ renderShell, renderRows, renderModelButtons, renderTargetAppsFilter, renderModelHeader, renderColumnHeader, renderAllColumnHeader, renderAllColumnValues, listWidthForColumns, renderTab });
 })(window);

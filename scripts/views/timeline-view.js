@@ -257,7 +257,6 @@
     const listHeaderHtml = standardHierarchyListMainHeaderHtml({
       listActions,
       label: 'Epic',
-      padding: '0 12px',
       extraHtml:
         `<span style="width:${scoreWidth}px;text-align:center;flex-shrink:0;">WSJF</span>` +
         `<span style="width:${scoreWidth}px;text-align:center;flex-shrink:0;border-left:1px solid var(--border);">MoSCoW</span>` +
@@ -275,6 +274,7 @@
         <span class="timeline-zoom-value">${Math.round((state.monthColumnWidth / monthColumnBase) * 100)}%</span>
       </div>`;
     const groupingToolbar = standardHierarchyGroupingToolbarHtml({
+      dropdown: true,
       groupMode: state.groupMode,
       modeVarName: 'timelineState.groupMode',
       renderFnName: 'renderTimeline',
@@ -344,7 +344,7 @@
     const { renderGroupLead, rowHasChildren, renderHierarchyCell } = helpers;
     return (rows || []).map(row => {
       if (row.type === 'group') {
-        return `<div style="height:${groupHeight}px;display:flex;align-items:center;background:var(--surface);${groupBorder}box-sizing:border-box;">${renderGroupLead(row.label, { width: `${listWidth}px`, height: groupHeight, borderRight: 'none', prefix: '▸ ' })}</div>`;
+        return `<div style="height:${groupHeight}px;display:flex;align-items:center;background:var(--surface);${groupBorder}box-sizing:border-box;">${renderGroupLead(row.label, { width: `${listWidth}px`, height: groupHeight, borderRight: 'none' })}</div>`;
       }
       const hasChildren = rowHasChildren(row.item, row.type, features, stories);
       return renderHierarchyCell(row.item, {
@@ -419,7 +419,7 @@
     } = options;
     return (rows || []).map(row => {
       if (row.type === 'group') {
-        const label = `<div style="height:${groupHeight}px;display:flex;align-items:center;background:var(--surface);${groupBorder}box-sizing:border-box;flex:1;">${helpers.renderGroupLead(row.label, { width: `${listWidth}px`, height: groupHeight, borderRight: 'none', prefix: '▸ ' })}</div>`;
+        const label = `<div style="height:${groupHeight}px;display:flex;align-items:center;background:var(--surface);${groupBorder}box-sizing:border-box;flex:1;">${helpers.renderGroupLead(row.label, { width: `${listWidth}px`, height: groupHeight, borderRight: 'none' })}</div>`;
         const scores = `<div style="height:${groupHeight}px;background:var(--surface);${groupBorder}box-sizing:border-box;display:flex;"><span style="width:${scoreWidth}px;"></span><span style="width:${scoreWidth}px;"></span><span style="width:${scoreWidth}px;"></span><span style="width:${scoreWidth}px;"></span></div>`;
         return `<div style="display:flex;align-items:center;">${label}${scores}</div>`;
       }

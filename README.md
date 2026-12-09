@@ -11,7 +11,8 @@ Huvudappen modulariseras stegvis utan att blanda beteendeförändringar med rena
 
 - Hamtar projekt och team fran Azure DevOps-organisationen `BDO-Sweden`.
 - Läser Work Items via WIQL och visar backlog med filtrering, sokning och gruppering.
-- Visar flera vyer: Backlog, Estimering, Prioritering, Timeline, Roadmap, Sprint, Board, Info, Dashboard, Kalkyl, Analys, Kostnader och Audit.
+- Backlog innehåller vyerna Alla, Estimering, Prioritering och Timeline. Alla visar hierarkin med kolumner enligt inställningarna för normalt läge och fokusläge. Prioritering har separata kolumnval med T-shirt och Typ som standard.
+- Visar även Roadmap, Sprint, Board, Info, Dashboard, Kalkyl, Analys, Kostnader och Audit.
 - Activity-vyns Tickets-heatmap mappar `Proposed` till backlogfas, `Active` till In Progress och `Resolved`/`Closed` till klara states.
 - Stödjer enklare redigering av vissa falt direkt i UI (PATCH mot Azure DevOps API).
 - Har en separat "Audit users"-vy för att lista teammedlemmar per projekt (tillgänglig via Settings).
