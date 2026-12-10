@@ -20,7 +20,6 @@
       qaPadding = 20,
       monthsPerYear = 11,
       swimBy = 'ao',
-      isLight = false,
       helpers,
     } = options;
     const { workItemEffort, workItemProject, roadmapValue, tshirtClass, roadmapClass } = helpers;
@@ -51,9 +50,7 @@
 
     const segmentKeys = Object.keys(segments)
       .sort((a, b) => a === '–' ? 1 : b === '–' ? -1 : a.localeCompare(b));
-    const roadmapColors = isLight
-      ? { Now:'#1b5e20', Next:'#0d47a1', Later:'#b71c1c', Finishing:'#825500', Continous:'#6a1b9a', Completed:'#4a3f3a' }
-      : { Now:'#6bdb78', Next:'#79c0ff', Later:'#ff8a80', Finishing:'#f0c040', Continous:'#d2a8ff', Completed:'#b0bcc8' };
+    const roadmapColors = { Now:'var(--ph-now-ink)', Next:'var(--ph-next-ink)', Later:'var(--ph-later-ink)', Finishing:'var(--ph-fin-ink)', Continous:'var(--ph-cont-ink)', Completed:'var(--ph-done-ink)' };
     const roadmapHeaders = ROADMAP_VALUES.map(value =>
       `<th style="text-align:right;width:65px;color:${roadmapColors[value]};font-family:var(--font-ui);font-size:0.86rem;padding-right:12px;">${value}</th>`
     ).join('');
@@ -88,14 +85,14 @@
           : '<td></td>';
       }).join('');
 
-      return `<tr style="background:rgba(0,0,0,0);">
+      return `<tr style="background:transparent;">
         <td colspan="${3 + ROADMAP_VALUES.length}" style="padding:14px 10px 6px;border-bottom:2px solid var(--border);">
           <span style="font-size:0.88rem;font-family:var(--font-ui);font-weight:700;color:var(--accent);">${segment}</span>
           <span style="font-size:0.84rem;color:var(--muted);margin-left:8px;">Σ ${grandTotal.toFixed(1)} Manmånader</span>
         </td>
       </tr>
       ${dataRows}
-      <tr style="border-top:1px solid var(--border);background:rgba(88,166,255,.04);">
+      <tr style="border-top:1px solid var(--border);background:var(--surface2);">
         <td style="font-family:var(--font-ui);font-size:0.86rem;font-weight:700;color:var(--accent);padding:4px 10px;">Σ Manmånader</td>
         <td></td><td></td>
         ${columnTotals}
@@ -132,7 +129,7 @@
         ${fteSubLabel(byRoadmap[value])}
       </div>`
     ).join('');
-    const typeColors = { Projekt:'#79c0ff', Underhåll:'#f0c040', Förbättring:'#6bdb78' };
+    const typeColors = { Projekt:'var(--ph-next-ink)', Underhåll:'var(--st-warn-ink)', Förbättring:'var(--st-ok-ink)' };
     const typeCards = Object.entries(byType).sort((a, b) => b[1] - a[1]).map(([type, fte]) =>
       `<div class="kalkyl-sum-card">
         <div class="kalkyl-sum-label" style="color:${typeColors[type] || 'var(--muted)'};">${type}</div>
@@ -164,10 +161,8 @@
         const annualPeople = (manMonths / monthsPerYear).toFixed(1);
         const share = totalFTE > 0 ? Math.round(manMonths / totalFTE * 100) : 0;
         const percentColor = managementPercent == null ? 'var(--muted)'
-          : managementPercent > 60 ? (isLight ? '#b71c1c' : '#ff8a80')
-            : managementPercent > 40 ? (isLight ? '#825500' : '#f0c040')
-              : (isLight ? '#1b5e20' : '#6bdb78');
-        return `<tr style="border-bottom:1px solid rgba(125,133,144,.07);">
+          : managementPercent > 40 ? 'var(--st-warn-ink)' : 'var(--st-ok-ink)';
+        return `<tr style="border-bottom:1px solid var(--border);">
           <td style="font-size:0.76rem;color:var(--text);padding:3px 12px 3px 0;white-space:nowrap;">${key}</td>
           <td style="text-align:right;font-family:var(--font-mono);color:var(--accent);padding:3px 8px;">${manMonths.toFixed(1)}</td>
           <td style="text-align:right;font-family:var(--font-mono);color:var(--muted);padding:3px 8px;">${annualPeople}</td>

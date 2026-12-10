@@ -1,11 +1,11 @@
 (function initializeKostnadMappingRows(global) {
   const ROADMAP_COLORS = {
-    Now: '#6bdb78',
-    Next: '#79c0ff',
-    Later: '#ff8a80',
-    Finishing: '#f0c040',
-    Continous: '#d2a8ff',
-    Completed: '#b0bcc8',
+    Now: 'var(--ph-now-ink)',
+    Next: 'var(--ph-next-ink)',
+    Later: 'var(--ph-later-ink)',
+    Finishing: 'var(--ph-fin-ink)',
+    Continous: 'var(--ph-cont-ink)',
+    Completed: 'var(--ph-done-ink)',
   };
 
   function renderEpicRow(epic, options) {

@@ -15,7 +15,7 @@
       return { epic, score: Math.round(hits / fields.length * 100) };
     });
     const averageScore = scores.length ? Math.round(scores.reduce((sum, row) => sum + row.score, 0) / scores.length) : 0;
-    const scoreColor = score => score >= 80 ? '#6bdb78' : score >= 50 ? '#f0c040' : '#ff8a80';
+    const scoreColor = score => score >= 80 ? 'var(--st-ok-ink)' : score > 0 ? 'var(--st-warn-ink)' : 'var(--st-bad-ink)';
     const missingCounts = new Map(fields.map(field => [field.key, 0]));
     (epics || []).forEach(epic => fields.forEach(field => {
       if (isMissing(epic.fields[field.key])) missingCounts.set(field.key, missingCounts.get(field.key) + 1);
@@ -32,7 +32,7 @@
       const percent = epics.length ? Math.round(count / epics.length * 100) : 0;
       return `<button type="button" aria-expanded="${selected}" onclick="analysShowMissingField('${helpers.escHtml(field.key)}')" style="width:100%;display:flex;align-items:center;gap:8px;margin:0 0 5px;padding:2px 4px;border:0;border-radius:4px;background:${selected ? 'var(--surface2)' : 'transparent'};text-align:left;cursor:pointer;color:var(--text);">
         <span style="font-size:0.84rem;min-width:100px;">${helpers.escHtml(field.label)}</span>
-        <span class="analys-score-bar" style="width:100px;"><span class="analys-score-fill" style="display:block;width:${percent}%;background:#ff8a80;"></span></span>
+        <span class="analys-score-bar" style="width:100px;"><span class="analys-score-fill" style="display:block;width:${percent}%;background:var(--chart-warn);"></span></span>
         <span style="font-size:0.7rem;font-family:var(--font-ui);color:var(--muted);">${count} saknas</span>
       </button>`;
     }).join('');
@@ -46,8 +46,8 @@
       <div class="analys-section-title">Backlog Completeness</div>
       <div class="analys-grid" style="margin-bottom:16px;">
         <div class="analys-card"><div class="analys-card-label">Genomsnittlig completeness</div><div class="analys-card-val" style="color:${scoreColor(averageScore)};">${averageScore}%</div></div>
-        <div class="analys-card"><div class="analys-card-label">Epics ≥ 80%</div><div class="analys-card-val" style="color:#6bdb78;">${scores.filter(row => row.score >= 80).length}</div></div>
-        <div class="analys-card"><div class="analys-card-label">Epics &lt; 50%</div><div class="analys-card-val" style="color:#ff8a80;">${scores.filter(row => row.score < 50).length}</div></div>
+        <div class="analys-card"><div class="analys-card-label">Epics ≥ 80%</div><div class="analys-card-val" style="color:var(--st-ok-ink);">${scores.filter(row => row.score >= 80).length}</div></div>
+        <div class="analys-card"><div class="analys-card-label">Epics &lt; 50%</div><div class="analys-card-val" style="color:var(--st-warn-ink);">${scores.filter(row => row.score < 50).length}</div></div>
       </div>
       <div class="analys-rgt-columns">
         <div><div style="font-size:0.6rem;color:var(--muted);font-family:var(--font-ui);margin-bottom:8px;">Saknade fält (av ${epics.length} epics)</div>${missingRows}</div>
@@ -71,15 +71,15 @@
       return `<tr>
         <td style="padding-right:12px;">${key}</td>
         <td style="text-align:right;font-family:var(--font-mono);color:var(--accent);padding-right:12px;">${effort.toFixed(1)}</td>
-        <td style="text-align:right;font-family:var(--font-mono);color:${risky ? '#ff8a80' : 'var(--muted)'};font-weight:${risky ? 700 : 400};padding-right:12px;">${percent}%${risky ? ' ⚠' : ''}</td>
-        <td style="min-width:100px;"><div class="analys-score-bar" style="width:100px;"><div class="analys-score-fill" style="width:${percent}%;background:${risky ? '#ff8a80' : '#79c0ff'};opacity:0.7;"></div></div></td>
+        <td style="text-align:right;font-family:var(--font-mono);color:${risky ? 'var(--st-warn-ink)' : 'var(--muted)'};font-weight:${risky ? 700 : 400};padding-right:12px;">${percent}%${risky ? ' ⚠' : ''}</td>
+        <td style="min-width:100px;"><div class="analys-score-bar" style="width:100px;"><div class="analys-score-fill" style="width:${percent}%;background:${risky ? 'var(--chart-warn)' : 'var(--accent)'};opacity:0.7;"></div></div></td>
       </tr>`;
     }).join('');
   }
 
   function renderCapacitySection(nowNextEffort, capacityTarget) {
     const percent = Math.round(nowNextEffort / capacityTarget * 100);
-    const color = percent > 110 ? '#ff8a80' : percent > 90 ? '#f0c040' : '#6bdb78';
+    const color = percent > 90 ? 'var(--st-warn-ink)' : 'var(--st-ok-ink)';
     const status = percent > 100
       ? `⚠ Övertecknat med ${percent - 100}%`
       : percent > 90 ? '⚡ Nära full kapacitet' : '✓ Kapacitet finns';
@@ -116,21 +116,22 @@
     const categories = ['run', 'grow', 'transform'];
     const labels = ['Run (Underhåll)', 'Grow (Förbättring)', 'Transform (Projekt)'];
     const shortLabels = ['Run', 'Grow', 'Transform'];
-    const colors = ['#b0bcc8', '#79c0ff', '#6bdb78'];
+    const colors = ['var(--ph-later-dot)', 'var(--ph-next-dot)', 'var(--ph-now-dot)'];
+    const textColors = ['var(--ph-later-ink)', 'var(--ph-next-ink)', 'var(--ph-now-ink)'];
     const renderBar = (values, label) => `<div style="margin-bottom:8px;">
       <div style="font-size:0.6rem;color:var(--muted);font-family:var(--font-mono);margin-bottom:4px;">${label}</div>
       <div class="analys-rgt-bar">
-        <div class="analys-rgt-seg" style="width:${values.run}%;background:#b0bcc8;">${values.run > 8 ? values.run + '%' : ''}</div>
-        <div class="analys-rgt-seg" style="width:${values.grow}%;background:#79c0ff;">${values.grow > 8 ? values.grow + '%' : ''}</div>
-        <div class="analys-rgt-seg" style="width:${values.transform}%;background:#6bdb78;">${values.transform > 8 ? values.transform + '%' : ''}</div>
+        <div class="analys-rgt-seg" style="width:${values.run}%;background:${colors[0]};">${values.run > 8 ? values.run + '%' : ''}</div>
+        <div class="analys-rgt-seg" style="width:${values.grow}%;background:${colors[1]};">${values.grow > 8 ? values.grow + '%' : ''}</div>
+        <div class="analys-rgt-seg" style="width:${values.transform}%;background:${colors[2]};">${values.transform > 8 ? values.transform + '%' : ''}</div>
       </div>
     </div>`;
     const cards = categories.map((key, index) => {
       const difference = actual[key] - target[key];
-      const differenceColor = difference > 5 ? '#ff8a80' : difference < -5 ? '#f0c040' : '#6bdb78';
+      const differenceColor = Math.abs(difference) > 5 ? 'var(--st-warn-ink)' : 'var(--st-ok-ink)';
       return `<div class="analys-card">
-        <div class="analys-card-label" style="color:${colors[index]};">${labels[index]}</div>
-        <div class="analys-card-val" style="color:${colors[index]};">${actual[key]}%</div>
+        <div class="analys-card-label" style="color:${textColors[index]};">${labels[index]}</div>
+        <div class="analys-card-val" style="color:${textColors[index]};">${actual[key]}%</div>
         <div style="font-size:0.71rem;font-family:var(--font-mono);color:${differenceColor};">mål ${target[key]}% (${difference > 0 ? '+' : ''}${difference}pp)</div>
       </div>`;
     }).join('');

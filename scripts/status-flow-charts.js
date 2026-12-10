@@ -15,7 +15,7 @@
     const grid = [0, 0.25, 0.5, 0.75, 1].map(frac => {
       const value = Math.round(maxY * frac * 100) / 100;
       const y = yFor(value);
-      return `<line x1="${padL}" y1="${y.toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${y.toFixed(2)}" stroke="rgba(125,133,144,.22)" stroke-dasharray="3 3"></line>
+      return `<line x1="${padL}" y1="${y.toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${y.toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 22%, transparent)" stroke-dasharray="3 3"></line>
         <text x="${(padL - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="var(--font-mono)">${escHtml(String(value))}</text>`;
     }).join('');
     const flowSeries = Array.isArray(seriesDefs) ? seriesDefs : [];
@@ -39,8 +39,8 @@
     return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Kumulativt flödesdiagram">
       <rect x="0" y="0" width="${width}" height="${height}" fill="transparent"></rect>
       ${grid}${areaHtml}
-      <line x1="${padL}" y1="${(height - padB).toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${(height - padB).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
-      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${(height - padB).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
+      <line x1="${padL}" y1="${(height - padB).toFixed(2)}" x2="${(width - padR).toFixed(2)}" y2="${(height - padB).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 40%, transparent)"></line>
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${(height - padB).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 40%, transparent)"></line>
       ${labels}
     </svg>`;
   }
@@ -62,7 +62,7 @@
     const tickHtml = [0, 0.25, 0.5, 0.75, 1].map(frac => {
       const value = Math.round(maxTotal * frac * 100) / 100;
       const x = padLeft + (innerWidth * frac);
-      return `<line x1="${x.toFixed(2)}" y1="${padTop - 4}" x2="${x.toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.16)"></line>
+      return `<line x1="${x.toFixed(2)}" y1="${padTop - 4}" x2="${x.toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 16%, transparent)"></line>
         <text x="${x.toFixed(2)}" y="${(height - 4).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">${escHtml(String(value))}</text>`;
     }).join('');
     const rowHtml = rows.map((row, rowIndex) => {
@@ -74,7 +74,7 @@
         const segmentWidth = Math.max(2, (value / maxTotal) * innerWidth);
         const tooltip = escHtml(`#${row.id} ${row.title}`);
         const segment = `<rect x="${cursorX.toFixed(2)}" y="${y.toFixed(2)}" width="${segmentWidth.toFixed(2)}" height="${rowHeight}" fill="${entry.color}" rx="4" data-status-flow-tooltip="${tooltip}"></rect>` +
-          (segmentWidth >= 26 ? `<text x="${(cursorX + (segmentWidth / 2)).toFixed(2)}" y="${(y + 15).toFixed(2)}" text-anchor="middle" fill="#ffffff" font-size="9" font-family="var(--font-mono)" pointer-events="none">${escHtml(String(value))}</text>` : '');
+          (segmentWidth >= 26 ? `<text x="${(cursorX + (segmentWidth / 2)).toFixed(2)}" y="${(y + 15).toFixed(2)}" text-anchor="middle" fill="${entry.labelColor || 'var(--chart-label-ink)'}" font-size="9" font-family="var(--font-mono)" pointer-events="none">${escHtml(String(value))}</text>` : '');
         cursorX += segmentWidth;
         return segment;
       }).join('');
@@ -104,27 +104,27 @@
     const yTicks = [0, 0.25, 0.5, 0.75, 1].map(frac => {
       const value = Math.round(maxY * frac * 100) / 100;
       const y = yFor(value);
-      return `<line x1="${padLeft}" y1="${y.toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${y.toFixed(2)}" stroke="rgba(125,133,144,.22)" stroke-dasharray="3 3"></line>
+      return `<line x1="${padLeft}" y1="${y.toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${y.toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 22%, transparent)" stroke-dasharray="3 3"></line>
         <text x="${(padLeft - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="var(--font-mono)">${escHtml(String(value))}</text>`;
     }).join('');
     const xTicks = flowSeries.map(entry => {
       const x = xForState(entry.key);
-      return `<line x1="${x.toFixed(2)}" y1="${padTop}" x2="${x.toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.12)"></line>
+      return `<line x1="${x.toFixed(2)}" y1="${padTop}" x2="${x.toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 12%, transparent)"></line>
         <text x="${x.toFixed(2)}" y="${(height - 14).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">${escHtml(entry.label)}</text>`;
     }).join('');
     const percentile85 = Number(agingData?.percentile85 || 0);
     const percentileLine = percentile85 > 0
-      ? `<line x1="${padLeft}" y1="${yFor(percentile85).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${yFor(percentile85).toFixed(2)}" stroke="rgba(125,133,144,.7)" stroke-dasharray="6 4"></line><text x="${(width - padRight - 4).toFixed(2)}" y="${(yFor(percentile85) - 6).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">P85 ${escHtml(String(percentile85))} d</text>`
+      ? `<line x1="${padLeft}" y1="${yFor(percentile85).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${yFor(percentile85).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 70%, transparent)" stroke-dasharray="6 4"></line><text x="${(width - padRight - 4).toFixed(2)}" y="${(yFor(percentile85) - 6).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">P85 ${escHtml(String(percentile85))} d</text>`
       : '';
     const points = rows.map((row, index) => {
       const x = xForState(row.state) + (((index % 5) - 2) * 5);
       const y = yFor(row.ageDays);
-      return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="5.2" fill="${row.color}" stroke="rgba(255,255,255,.9)" stroke-width="1.4" data-status-flow-tooltip="${escHtml(`#${row.id} ${row.title}`)}"></circle>`;
+      return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="5.2" fill="${row.color}" stroke="color-mix(in srgb, var(--surface) 90%, transparent)" stroke-width="1.4" data-status-flow-tooltip="${escHtml(`#${row.id} ${row.title}`)}"></circle>`;
     }).join('');
     return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Åldrande per state">
       <rect x="0" y="0" width="${width}" height="${height}" fill="transparent"></rect>${yTicks}${xTicks}${percentileLine}
-      <line x1="${padLeft}" y1="${(height - padBottom).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
-      <line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>${points}
+      <line x1="${padLeft}" y1="${(height - padBottom).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 40%, transparent)"></line>
+      <line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${(height - padBottom).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 40%, transparent)"></line>${points}
     </svg>`;
   }
 
@@ -147,7 +147,7 @@
     const yTicks = [0, 0.25, 0.5, 0.75, 1].map(frac => {
       const value = Math.round(maxY * frac * 100) / 100;
       const y = yFor(value);
-      return `<line x1="${padLeft}" y1="${y.toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${y.toFixed(2)}" stroke="rgba(125,133,144,.22)" stroke-dasharray="3 3"></line>
+      return `<line x1="${padLeft}" y1="${y.toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${y.toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 22%, transparent)" stroke-dasharray="3 3"></line>
         <text x="${(padLeft - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="var(--font-mono)">${escHtml(String(value))}</text>`;
     }).join('');
     const xTicks = rows.map((row, index) => {
@@ -155,25 +155,25 @@
       if (index !== 0 && index !== rows.length - 1 && index % step !== 0) return '';
       const x = xFor(row.doneDate.getTime());
       const label = dateKey(row.doneDate).slice(5);
-      return `<line x1="${x.toFixed(2)}" y1="${padTop}" x2="${x.toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.12)"></line>
+      return `<line x1="${x.toFixed(2)}" y1="${padTop}" x2="${x.toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 12%, transparent)"></line>
         <text x="${x.toFixed(2)}" y="${(height - 10).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">${escHtml(label)}</text>`;
     }).join('');
     const percentile85 = Number(cycleData?.percentile85 || 0);
     const average = Number(cycleData?.average || 0);
     const referenceLines = [
-      average > 0 ? `<line x1="${padLeft}" y1="${yFor(average).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${yFor(average).toFixed(2)}" stroke="rgba(100,116,139,.6)"></line><text x="${(width - padRight - 4).toFixed(2)}" y="${(yFor(average) - 6).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">Snitt ${escHtml(String(average))} d</text>` : '',
-      percentile85 > 0 ? `<line x1="${padLeft}" y1="${yFor(percentile85).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${yFor(percentile85).toFixed(2)}" stroke="rgba(125,133,144,.8)" stroke-dasharray="6 4"></line><text x="${(width - padRight - 4).toFixed(2)}" y="${(yFor(percentile85) - 18).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">P85 ${escHtml(String(percentile85))} d</text>` : '',
+      average > 0 ? `<line x1="${padLeft}" y1="${yFor(average).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${yFor(average).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 60%, transparent)"></line><text x="${(width - padRight - 4).toFixed(2)}" y="${(yFor(average) - 6).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">Snitt ${escHtml(String(average))} d</text>` : '',
+      percentile85 > 0 ? `<line x1="${padLeft}" y1="${yFor(percentile85).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${yFor(percentile85).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 80%, transparent)" stroke-dasharray="6 4"></line><text x="${(width - padRight - 4).toFixed(2)}" y="${(yFor(percentile85) - 18).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">P85 ${escHtml(String(percentile85))} d</text>` : '',
     ].join('');
     const points = rows.map((row, index) => {
       const x = xFor(row.doneDate.getTime()) + (((index % 5) - 2) * 3);
       const y = yFor(row.cycleDays);
       const tooltip = escHtml(`#${row.id} ${row.title} | avslutad ${dateKey(row.doneDate)} | cykeltid ${row.cycleDays} dagar`);
-      return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="5.2" fill="${row.color}" stroke="rgba(255,255,255,.9)" stroke-width="1.4" data-status-flow-tooltip="${tooltip}"></circle>`;
+      return `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="5.2" fill="${row.color}" stroke="color-mix(in srgb, var(--surface) 90%, transparent)" stroke-width="1.4" data-status-flow-tooltip="${tooltip}"></circle>`;
     }).join('');
     return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Cykeltid över tid">
       <rect x="0" y="0" width="${width}" height="${height}" fill="transparent"></rect>${yTicks}${xTicks}${referenceLines}
-      <line x1="${padLeft}" y1="${(height - padBottom).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
-      <line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>${points}
+      <line x1="${padLeft}" y1="${(height - padBottom).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 40%, transparent)"></line>
+      <line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${(height - padBottom).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 40%, transparent)"></line>${points}
     </svg>`;
   }
 

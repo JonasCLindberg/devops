@@ -70,6 +70,8 @@
       workItemState,
       kanbanSortByRank,
       kanbanSelectedSprintLabel,
+      statusLaneKeyForState,
+      statusNotStartedStateKey,
       renderCard,
       cardHelpers,
       globalEditMode,
@@ -106,6 +108,12 @@
         .filter(item => kanbanColumnState(workItemState(item)) === columnState)
         .sort(kanbanSortByRank);
       const stateEsc = String(columnState).replace(/'/g, "\\'");
+      const lane = statusLaneKeyForState(columnState);
+      const notStarted = statusNotStartedStateKey(columnState);
+      const tone = /\b(blocked|on hold)\b/i.test(columnState) ? 'bad'
+        : lane === 'done' ? 'ok'
+        : lane === 'testing' || notStarted === 'pending' ? 'warn'
+        : lane === 'started' ? 'act' : 'new';
       const editControls = globalEditMode
         ? `<span class="kanban-col-edit-controls">
             <button class="kanban-col-move-btn" onclick="kanbanMoveStateColumn('${stateEsc}', -1)" title="Flytta kolumn åt vänster" aria-label="Flytta kolumn åt vänster" ${index === 0 ? 'disabled' : ''}>←</button>
@@ -117,7 +125,7 @@
           ondragover="kanbanDragOverColumn(event, '${stateEsc}')"
           ondrop="kanbanDropOnColumn(event, '${stateEsc}')">
         <div class="kanban-col-head" onclick="kanbanToggleFocusedState('${stateEsc}'); event.stopPropagation();">
-          <span class="kanban-col-head-main" title="${escHtml(columnState)}">${escHtml(columnState)}</span>
+          <span class="kanban-col-head-main" title="${escHtml(columnState)}"><span class="kanban-col-dot tone-${tone}" aria-hidden="true"></span>${escHtml(columnState)}</span>
           <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">
             <button class="btn btn-outline kanban-column-button" type="button" onclick="event.stopPropagation(); kanbanToggleFocusedState('${stateEsc}');" title="${state.focusedState === columnState ? 'Visa alla kolumner' : 'Visa bara denna kolumn'}">${state.focusedState === columnState ? 'Visa alla' : 'Endast'}</button>
             <span class="kanban-col-count">${stateItems.length}</span>

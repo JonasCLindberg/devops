@@ -5,11 +5,11 @@
       const itemsHtml = row.contributors.length
         ? row.contributors.map(item => `<div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--muted);margin-top:2px;">#${item.itemId} ${escHtml(item.title)} | burn ${item.burn} | prev ${item.prev} -> now ${item.curr}</div>`).join('')
         : '<div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--muted);margin-top:2px;">-</div>';
-      return `<div style="border-top:1px dashed rgba(125,133,144,.25);padding:6px 0;">
+      return `<div style="border-top:1px dashed var(--border);padding:6px 0;">
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
           <span style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text);min-width:72px;">${row.dayKey.slice(5)}</span>
           <span style="font-family:var(--font-mono);font-size:0.78rem;color:var(--accent);">bar/netto ${row.delta}</span>
-          <span style="font-family:var(--font-mono);font-size:0.78rem;color:#16a34a;">gross burn ${row.grossBurn}</span>
+          <span style="font-family:var(--font-mono);font-size:0.78rem;color:var(--st-ok-ink);">gross burn ${row.grossBurn}</span>
         </div>${itemsHtml}
       </div>`;
     }).join('');
@@ -58,30 +58,30 @@
       const label = dateKey(point.date).slice(5);
       const deltaLabel = (Math.round(delta * 100) / 100).toString();
       const deltaLabelY = Math.max(padTop + 9, y - 3);
-      const fill = delta > 0 ? 'rgb(22,163,74)' : 'rgba(125,133,144,.18)';
+      const fill = delta > 0 ? 'var(--chart-done)' : 'var(--chart-rest)';
       const showLabel = index === 0 || index === series.length - 1 || (index % labelStep) === 0;
       barsHtml += `<rect x="${barX.toFixed(2)}" y="${y.toFixed(2)}" width="${barWidth.toFixed(2)}" height="${barHeight.toFixed(2)}" fill="${fill}" rx="2"></rect>`;
-      barValueLabelsHtml += `<text x="${centerX.toFixed(2)}" y="${deltaLabelY.toFixed(2)}" text-anchor="middle" fill="${delta > 0 ? 'rgb(22,163,74)' : 'var(--muted)'}" font-size="9" font-family="var(--font-mono)">${escHtml(deltaLabel)}</text>`;
+      barValueLabelsHtml += `<text x="${centerX.toFixed(2)}" y="${deltaLabelY.toFixed(2)}" text-anchor="middle" fill="${delta > 0 ? 'var(--st-ok-ink)' : 'var(--muted)'}" font-size="9" font-family="var(--font-mono)">${escHtml(deltaLabel)}</text>`;
       if (showLabel) barLabelsHtml += `<text x="${centerX.toFixed(2)}" y="${(height - 8).toFixed(2)}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="var(--font-mono)">${escHtml(label)}</text>`;
     });
     const actualPath = series.map((point, index) => `${index === 0 ? 'M' : 'L'}${xFor(index).toFixed(2)} ${yFor(point.remaining).toFixed(2)}`).join(' ');
     const yTicks = [0, 0.5, 1].map(fraction => {
       const value = maxY * fraction;
       const y = yFor(value);
-      return `<line x1="${padLeft}" y1="${y.toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${y.toFixed(2)}" stroke="rgba(125,133,144,.22)" stroke-dasharray="3 3"></line><text x="${(padLeft - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="var(--font-mono)">${(Math.round(value * 100) / 100).toString()}</text>`;
+      return `<line x1="${padLeft}" y1="${y.toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${y.toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 22%, transparent)" stroke-dasharray="3 3"></line><text x="${(padLeft - 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="var(--font-mono)">${(Math.round(value * 100) / 100).toString()}</text>`;
     }).join('');
     const deltaAxisTicks = [0, 0.5, 1].map(fraction => {
       const value = Math.round(maxDelta * fraction * 100) / 100;
       const y = baselineY - ((value / maxDelta) * barMaxHeight);
-      return `<text x="${(width - padRight + 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="start" fill="rgba(22,163,74,.8)" font-size="9" font-family="var(--font-mono)">${value.toString()}</text>`;
+      return `<text x="${(width - padRight + 6).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="start" fill="var(--st-ok-ink)" font-size="9" font-family="var(--font-mono)">${value.toString()}</text>`;
     }).join('');
     return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Burndown chart">
       <defs><clipPath id="burndownClip"><rect x="${padLeft}" y="${padTop}" width="${innerWidth}" height="${innerHeight + padBottom - padTop}"></rect></clipPath></defs>
       <rect x="0" y="0" width="${width}" height="${height}" fill="transparent"></rect><g clip-path="url(#burndownClip)">${barsHtml}</g>
       ${barValueLabelsHtml}${barLabelsHtml}${yTicks}${deltaAxisTicks}
-      <line x1="${padLeft}" y1="${(height - padBottom).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
-      <line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(125,133,144,.4)"></line>
-      <line x1="${(width - padRight).toFixed(2)}" y1="${padTop}" x2="${(width - padRight).toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="rgba(22,163,74,.2)"></line>
+      <line x1="${padLeft}" y1="${(height - padBottom).toFixed(2)}" x2="${(width - padRight).toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 40%, transparent)"></line>
+      <line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${(height - padBottom).toFixed(2)}" stroke="color-mix(in srgb, var(--muted) 40%, transparent)"></line>
+      <line x1="${(width - padRight).toFixed(2)}" y1="${padTop}" x2="${(width - padRight).toFixed(2)}" y2="${(height - padBottom).toFixed(2)}" stroke="var(--border)"></line>
       <path d="${actualPath}" fill="none" stroke="var(--accent)" stroke-width="2.2"></path>
       <circle cx="${xFor(series.length - 1).toFixed(2)}" cy="${yFor(values[values.length - 1] || 0).toFixed(2)}" r="3.2" fill="var(--accent)"></circle>
     </svg>`;

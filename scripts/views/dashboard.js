@@ -127,13 +127,13 @@
       if (['resolved','done','completed','closed','ready for prod','released','deployed','archived'].some(key => state.includes(key))) return 'Done';
       return 'Övrigt';
     };
-    const statusColors = { 'New':'#b0bcc8','In Progress':'#79c0ff','Done':'#6bdb78','Övrigt':'#f0c040' };
+    const statusColors = { 'New':'var(--st-new-ink)','In Progress':'var(--ph-next-dot)','Done':'var(--ph-now-dot)','Övrigt':'var(--chart-warn)' };
     const typeKey = item => item.fields['Custom.Typ'] || '–';
-    const typeColors = { 'Projekt':'#79c0ff','Underhåll':'#f0c040','Förbättring':'#6bdb78' };
+    const typeColors = { 'Projekt':'var(--ph-next-dot)','Underhåll':'var(--chart-warn)','Förbättring':'var(--ph-now-dot)' };
     const aoKey = item => item.fields[AFFARSOM_FIELD] || '–';
-    const aoColors = { 'Företagsservice':'#79c0ff','Revision':'#7ee787','Skatt':'#ffc947','Rådgivning':'#d2a8ff','Gemensam':'#76e3f4' };
+    const aoColors = { 'Företagsservice':'var(--ph-next-dot)','Revision':'var(--ph-now-dot)','Skatt':'var(--chart-warn)','Rådgivning':'var(--ph-cont-dot)','Gemensam':'var(--ph-fin-dot)' };
     const roadmapKey = item => roadmapValue(item, '–');
-    const roadmapColors = { 'Now':'#6bdb78','Next':'#79c0ff','Later':'#ff8a80','Finishing':'#f0c040','Continous':'#d2a8ff','Completed':'#b0bcc8' };
+    const roadmapColors = { 'Now':'var(--ph-now-dot)','Next':'var(--ph-next-dot)','Later':'var(--ph-later-dot)','Finishing':'var(--ph-fin-dot)','Continous':'var(--ph-cont-dot)','Completed':'var(--ph-done-dot)' };
 
     const makeSegmented = (title, keyFn, colorFn) => {
       const segments = [
@@ -201,7 +201,7 @@
           <span class="dash-mode-label">Visa Effort istället för antal</span>
         </label>
       </div>
-      ${makeSegmented('Fördelning per Priority', item => item.fields[priorityField] || '–', label => ({ 'Must':'#ff8a80', 'Should':'#f0c040', 'Could':'#6bdb78' }[label] || 'var(--muted)'))}
+      ${makeSegmented('Fördelning per Priority', item => item.fields[priorityField] || '–', label => ({ 'Must':'var(--ph-next-dot)', 'Should':'var(--chart-warn)', 'Could':'var(--ph-now-dot)' }[label] || 'var(--muted)'))}
       ${makeSegmented('Status-fördelning', statusKey, label => statusColors[label] || 'var(--muted)')}
       ${makeSegmented('Fördelning per Typ', typeKey, label => typeColors[label] || 'var(--muted)')}
       ${makeSegmented('Fördelning per Affärsområde', aoKey, label => aoColors[label] || 'var(--muted)')}

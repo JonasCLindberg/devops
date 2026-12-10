@@ -6,8 +6,8 @@
     XS: 'tshirt-xs', S: 'tshirt-s', M: 'tshirt-m', L: 'tshirt-l', XL: 'tshirt-xl', XXL: 'tshirt-xxl',
   };
   const ROADMAP_COLORS = {
-    Now: '#6bdb78', Next: '#79c0ff', Later: '#ff8a80',
-    Finishing: '#f0c040', Continous: '#d2a8ff', Completed: '#b0bcc8',
+    Now: 'var(--ph-now-ink)', Next: 'var(--ph-next-ink)', Later: 'var(--ph-later-ink)',
+    Finishing: 'var(--ph-fin-ink)', Continous: 'var(--ph-cont-ink)', Completed: 'var(--ph-done-ink)',
   };
 
   function createState() {
@@ -74,11 +74,11 @@
             <td class="kost-report-state">${state}</td>
             <td style="padding:5px 8px;">${tshirt !== '–' ? `<span class="tshirt-badge ${tshirtClass}" style="font-size:0.6rem;">${tshirt}</span>` : '–'}</td>
             <td class="kost-report-area">${area}</td>`;
-          return index === 0 ? cells : `</tr><tr style="background:rgba(88,166,255,.04);">${cells}`;
+          return index === 0 ? cells : `</tr><tr style="background:var(--surface2);">${cells}`;
         }).join('');
       const rowSpan = codeEpics.length > 1 ? ` rowspan="${codeEpics.length}"` : '';
       const spacerRow = '<tr class="kost-report-spacer"><td colspan="8"></td></tr>';
-      return `<tr style="background:rgba(88,166,255,.07);border-top:3px solid var(--border);">
+      return `<tr style="background:var(--surface2);border-top:3px solid var(--border);">
         <td${rowSpan} style="font-family:var(--font-mono);font-weight:700;color:var(--accent);vertical-align:top;padding:8px 10px 8px 0;white-space:nowrap;font-size:0.84rem;">${code}</td>
         <td${rowSpan} style="font-weight:700;color:var(--accent);font-size:0.84rem;vertical-align:top;padding:8px 12px 8px 0;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</td>
         <td${rowSpan} class="num" style="font-family:var(--font-mono);font-weight:700;color:var(--accent);vertical-align:top;padding:8px 16px 8px 0;white-space:nowrap;">${value > 0 ? formatValue(value) : ''}</td>

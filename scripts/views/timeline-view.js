@@ -129,7 +129,7 @@
     const dateScale = buildDateScale(epics, startField, targetField, today, monthColumnWidth);
     const { columnWidth, totalWidth, dateToX, months } = dateScale;
     const dateAxis = renderDateAxis(months, today, columnWidth, totalWidth, dateToX);
-    const borderBottom = 'border-bottom:1px solid rgba(125,133,144,.08);';
+    const borderBottom = 'border-bottom:1px solid var(--border);';
     const groupBorder = 'border-bottom:1px solid var(--border);';
     const labelHtml = renderLabelRows(rows, {
       listWidth,
@@ -215,18 +215,18 @@
     const targetField = 'Microsoft.VSTS.Scheduling.TargetDate';
     const scoreWidth = 52;
     const legendItems = [
-      { key: 'Now', label: 'Now', color: '#6bdb78' },
-      { key: 'Next', label: 'Next', color: '#79c0ff' },
-      { key: 'Later', label: 'Later', color: '#ff8a80' },
-      { key: 'Finishing', label: 'Finishing', color: '#f0c040' },
-      { key: 'Continous', label: 'Continous', color: '#d2a8ff' },
-      { key: 'Completed', label: 'Completed', color: '#b0bcc8' },
-      { key: '__MISSING__', label: 'Saknar roadmap', color: '#000000' },
+      { key: 'Now', label: 'Now', color: 'var(--ph-now-dot)' },
+      { key: 'Next', label: 'Next', color: 'var(--ph-next-dot)' },
+      { key: 'Later', label: 'Later', color: 'var(--ph-later-dot)' },
+      { key: 'Finishing', label: 'Finishing', color: 'var(--ph-fin-dot)' },
+      { key: 'Continous', label: 'Continous', color: 'var(--ph-cont-dot)' },
+      { key: 'Completed', label: 'Completed', color: 'var(--ph-done-dot)' },
+      { key: '__MISSING__', label: 'Saknar roadmap', color: 'var(--ph-later-dot)' },
     ];
-    const roadmapColors = { Now: '#6bdb78', Next: '#79c0ff', Later: '#ff8a80', Finishing: '#f0c040', Continous: '#d2a8ff', Completed: '#b0bcc8' };
+    const roadmapColors = { Now: 'var(--ph-now-dot)', Next: 'var(--ph-next-dot)', Later: 'var(--ph-later-dot)', Finishing: 'var(--ph-fin-dot)', Continous: 'var(--ph-cont-dot)', Completed: 'var(--ph-done-dot)' };
     const barColor = epic => {
       const roadmap = roadmapValue(epic, '');
-      return roadmap ? (roadmapColors[roadmap] || '#79c0ff') : '#000000';
+      return roadmap ? (roadmapColors[roadmap] || 'var(--ph-next-dot)') : 'var(--ph-later-dot)';
     };
     const rowsModel = renderRowsModel(epics, rows, {
       startField,
@@ -249,7 +249,7 @@
       renderHierarchyCell,
       getEffortForItem,
       calcWsjf,
-      moscowColors: { Must: '#ff8a80', Should: '#f0c040', Could: '#6bdb78', "Won't": '#b0bcc8' },
+      moscowColors: { Must: 'var(--accent-ink)', Should: 'var(--st-warn-ink)', Could: 'var(--st-ok-ink)', "Won't": 'var(--st-new-ink)' },
     });
     const { dateScale, dateAxis, labelHtml, startHtml, targetHtml, chartRowsHtml, listRowsHtml } = rowsModel;
     const allExpanded = visibleEpics.length > 0 && visibleEpics.every(epic => expandedEpicIds.has(epic.id));
@@ -380,7 +380,7 @@
   function renderScoreRows(rows, options, helpers) {
     const { groupHeight, rowHeight, groupBorder, borderBottom, scoreWidth, priorityField } = options;
     const { calcWsjf, getEffortForItem } = helpers;
-    const moscowColors = { Must: '#ff8a80', Should: '#f0c040', Could: '#6bdb78', "Won't": '#b0bcc8' };
+    const moscowColors = { Must: 'var(--accent-ink)', Should: 'var(--st-warn-ink)', Could: 'var(--st-ok-ink)', "Won't": 'var(--st-new-ink)' };
     return (rows || []).map(row => {
       if (row.type === 'group') return `<div style="height:${groupHeight}px;background:var(--surface);${groupBorder}box-sizing:border-box;"></div>`;
       const fields = row.item.fields;
@@ -467,7 +467,7 @@
       today,
     } = options;
     const { dateToX, barColor, formatDate } = helpers;
-    const borderBottom = 'border-bottom:1px solid rgba(125,133,144,.08);';
+    const borderBottom = 'border-bottom:1px solid var(--border);';
     const groupBorder = 'border-bottom:1px solid var(--border);';
 
     return (rows || []).map(row => {
@@ -494,9 +494,9 @@
         const width = endX - startX;
         const dimmed = !target ? ';opacity:0.65' : '';
         if (globalEditMode) {
-          bar = `<div class="tl-draggable" data-id="${item.id}" data-sf="${startField}" data-tf="${targetField}" style="position:absolute;left:${startX}px;width:${width}px;height:16px;top:${(rowHeight - 16) / 2}px;border-radius:8px;background:${color}${dimmed};display:flex;align-items:center;padding:0 4px;overflow:hidden;font-size:0.86rem;font-family:var(--font-mono);color:#fff;font-weight:700;white-space:nowrap;cursor:grab;" title="${formatDate(start)} → ${target ? formatDate(target) : 'idag'}${!target ? ' ⚠' : ''}"><div class="tl-drag-left tl-drag-handle"></div><span style="flex:1;overflow:hidden;text-overflow:ellipsis;pointer-events:none;">${tshirt}</span><div class="tl-drag-right tl-drag-handle"></div></div>`;
+          bar = `<div class="tl-draggable" data-id="${item.id}" data-sf="${startField}" data-tf="${targetField}" style="position:absolute;left:${startX}px;width:${width}px;height:16px;top:${(rowHeight - 16) / 2}px;border-radius:8px;background:${color}${dimmed};display:flex;align-items:center;padding:0 4px;overflow:hidden;font-size:0.86rem;font-family:var(--font-mono);color:var(--chart-label-ink);font-weight:700;white-space:nowrap;cursor:grab;" title="${formatDate(start)} → ${target ? formatDate(target) : 'idag'}${!target ? ' ⚠' : ''}"><div class="tl-drag-left tl-drag-handle"></div><span style="flex:1;overflow:hidden;text-overflow:ellipsis;pointer-events:none;">${tshirt}</span><div class="tl-drag-right tl-drag-handle"></div></div>`;
         } else {
-          bar = `<div style="position:absolute;left:${startX}px;width:${width}px;height:16px;top:${(rowHeight - 16) / 2}px;border-radius:8px;background:${color}${dimmed};display:flex;align-items:center;padding:0 6px;overflow:hidden;font-size:0.86rem;font-family:var(--font-mono);color:#fff;font-weight:700;white-space:nowrap;" title="${formatDate(start)} → ${target ? formatDate(target) : 'idag'}${!target ? ' ⚠' : ''}">${tshirt}</div>`;
+          bar = `<div style="position:absolute;left:${startX}px;width:${width}px;height:16px;top:${(rowHeight - 16) / 2}px;border-radius:8px;background:${color}${dimmed};display:flex;align-items:center;padding:0 6px;overflow:hidden;font-size:0.86rem;font-family:var(--font-mono);color:var(--chart-label-ink);font-weight:700;white-space:nowrap;" title="${formatDate(start)} → ${target ? formatDate(target) : 'idag'}${!target ? ' ⚠' : ''}">${tshirt}</div>`;
         }
       } else if (startX !== null) {
         bar = `<div style="position:absolute;left:${startX}px;width:14px;height:14px;top:${(rowHeight - 14) / 2}px;border-radius:50%;background:${color};opacity:0.7;" title="Start: ${formatDate(start)}"></div>`;

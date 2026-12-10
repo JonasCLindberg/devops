@@ -151,6 +151,7 @@ async function runStep7UiSmokeTests() {
   try {
     assert('portfolio back button hidden on startup', getComputedStyle(document.getElementById('portfolioBackBtn')).display === 'none');
     assert('default grouping hidden on startup', getComputedStyle(document.getElementById('defaultGroupingBar')).display === 'none');
+    assert('status flow uses warning and blocked colors', statusFlowColorForState('Pending') === 'var(--chart-warn)' && statusFlowColorForState('Blocked') === 'var(--type-bug)' && statusFlowLabelColorForState('Blocked') === 'var(--chart-bad-label-ink)' && statusFlowLabelColorForState('Active') === 'var(--chart-label-ink)');
     assertEqual('backlog view buttons', [...document.querySelectorAll('.backlog-view-mode-btn')].map(button => button.dataset.view).join(','), 'alla,estimering,prioritering,timeline');
     const storagePrototype = Object.getPrototypeOf(localStorage);
     const originalGetItem = storagePrototype.getItem;
@@ -353,7 +354,7 @@ async function runStep7UiSmokeTests() {
       { rev: 6, revisedDate: '2026-10-30T09:00:00Z', fields: { 'System.State': 'Completed' } },
     ], new Date('2026-10-27T00:00:00Z'), new Date('2026-10-30T23:59:59Z'));
     assertEqual('activity captures qualifying state transitions', activityEvents.length, 3);
-    assert('activity uses yellow and green states', activityEvents[0]?.color === '#f0c040' && activityEvents[1]?.color === '#6bdb78' && activityEvents[2]?.color === '#6bdb78');
+    assert('activity uses yellow and green states', activityEvents[0]?.color === 'var(--st-warn-ink)' && activityEvents[1]?.color === 'var(--st-ok-ink)' && activityEvents[2]?.color === 'var(--st-ok-ink)');
 
     const projectStateEvents = activityTransitionsInRange([
       { rev: 1, revisedDate: '2026-10-27T08:00:00Z', fields: { 'System.State': 'New' } },
@@ -364,8 +365,8 @@ async function runStep7UiSmokeTests() {
     ], new Date('2026-10-27T00:00:00Z'), new Date('2026-10-30T23:59:59Z'));
     assertEqual('Proposed is treated as the New/backlog phase', activityHeatmapStateKey('Proposed'), 'new');
     assert('Proposed does not add a separate heatmap activity count', projectStateEvents.length === 2);
-    assert('Active maps to yellow In Progress activity', projectStateEvents[0]?.state === 'Active' && projectStateEvents[0]?.color === '#f0c040');
-    assert('Resolved maps to green completed activity', projectStateEvents[1]?.state === 'Resolved' && projectStateEvents[1]?.color === '#6bdb78' && projectStateEvents[1]?.isDone);
+    assert('Active maps to yellow In Progress activity', projectStateEvents[0]?.state === 'Active' && projectStateEvents[0]?.color === 'var(--st-warn-ink)');
+    assert('Resolved maps to green completed activity', projectStateEvents[1]?.state === 'Resolved' && projectStateEvents[1]?.color === 'var(--st-ok-ink)' && projectStateEvents[1]?.isDone);
     const projectHeatmapCell = activityHeatmapCellsHtml(
       { type: 'feature', item: { id: 8501 } },
       activityStateTransitions([
@@ -385,7 +386,7 @@ async function runStep7UiSmokeTests() {
       { rev: 2, revisedDate: '2026-10-27T09:00:00Z', fields: { 'System.State': 'Active' } },
       { rev: 3, revisedDate: '2026-10-28T09:00:00Z', fields: { 'System.State': 'Closed' } },
     ], new Date('2026-10-27T00:00:00Z'), new Date('2026-10-29T23:59:59Z'));
-    assert('Closed maps to green completed activity', closedEvents[1]?.state === 'Closed' && closedEvents[1]?.color === '#6bdb78' && closedEvents[1]?.isDone);
+    assert('Closed maps to green completed activity', closedEvents[1]?.state === 'Closed' && closedEvents[1]?.color === 'var(--st-ok-ink)' && closedEvents[1]?.isDone);
   } catch (e) {
     failures.push(`unexpected error: ${e?.message || e}`);
   } finally {

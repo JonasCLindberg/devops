@@ -81,7 +81,7 @@
     return `<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 2px;gap:6px;">
         <span style="font-size:0.84rem;color:${isHidden ? 'var(--muted)' : 'var(--text)'};text-decoration:${isHidden ? 'line-through' : 'none'};flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${project}</span>
         <button onclick="toggleProjectHidden('${jsArg(project)}') " title="${isHidden ? 'Visa projekt' : 'Dölj projekt'}"
-          style="background:none;border:1px solid ${isHidden ? 'rgba(248,81,73,.4)' : 'var(--border)'};border-radius:4px;color:${isHidden ? '#ff8a80' : 'var(--muted)'};font-size:0.71rem;padding:1px 6px;cursor:pointer;white-space:nowrap;font-family:var(--font-ui);">
+          style="background:none;border:1px solid var(--border);border-radius:4px;color:var(--muted);font-size:0.71rem;padding:1px 6px;cursor:pointer;white-space:nowrap;font-family:var(--font-ui);">
           ${isHidden ? '👁 Visa' : '✕ Dölj'}
         </button></div>`;
   }

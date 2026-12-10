@@ -435,7 +435,7 @@
         summary.includes('1.5') && summary.includes('2.3') && summary.includes('Now') && summary.includes('Next'),
         summary.includes('Project A, Project B') && summary.includes('Revision, Skatt'),
         !summary.includes('No Theme'),
-        summary.includes('color:#1b5e20') && summary.includes('color:#0d47a1'),
+        summary.includes('color:var(--ph-now-ink)') && summary.includes('color:var(--ph-next-ink)'),
         epicMetrics.effortByEpic[10] === 4 && epicMetrics.effortByEpic[11] === 5 && epicMetrics.effortByEpic[99] === 2,
         epicMetrics.featuresByEpic[10] === 2 && epicMetrics.featuresByEpic[99] === 1 && epicMetrics.storiesByEpic[10] === 2,
         cardMetrics.effort === 6 && cardMetrics.wsjf === 12 && cardMetrics.featureCount === 2 && cardMetrics.storyCount === 3,
@@ -723,20 +723,28 @@
       };
       const host = {
         document: { body: { classList: { contains: () => true } }, documentElement: {} },
-        getComputedStyle: () => ({ getPropertyValue: name => ({ '--surface': '#20242a', '--surface2': '#30343a' })[name] || '' }),
+        getComputedStyle: () => ({ getPropertyValue: name => ({ '--surface': '#20242a', '--surface2': '#30343a', '--bg': '#f5f6f8', '--text': '#14171c', '--accent': '#0b5cad' })[name] || '' }),
         saveTemplate: () => { saveCalls++; },
       };
       themeModule.syncTheme({ contentWindow: { document: frameDocument } }, host);
       const firstPass = [
-        properties.get('--bg') === '#f4f7fb' && properties.get('--text') === '#1a1a1a',
+        properties.get('--bg') === '#f5f6f8' && properties.get('--text') === '#14171c',
         properties.get('--host-surface') === '#20242a' && properties.get('--host-surface2') === '#30343a',
-        frameDocument.body.style.background === '#f4f7fb' && frameDocument.documentElement.style.colorScheme === 'light',
-        styleNode.textContent.includes('.btn-info-save') === false && styleNode.textContent.includes('#e81838'),
+        frameDocument.body.style.background === '#f5f6f8' && frameDocument.documentElement.style.colorScheme === 'light',
+        styleNode.textContent.includes('.btn-info-save') === false && styleNode.textContent.includes('background: var(--accent)') && !styleNode.textContent.includes('#e81838'),
         insertedSaveButton?.textContent === 'Spara',
       ];
       if (saveClickHandler) saveClickHandler({ preventDefault() {} });
       themeModule.syncTheme({ contentWindow: { document: frameDocument } }, host);
-      const checks = [...firstPass, saveCalls === 1 && saveInsertCount === 1];
+      const darkHost = {
+        ...host,
+        document: { ...host.document, body: { classList: { contains: () => false } } },
+        getComputedStyle: () => ({ getPropertyValue: name => ({ '--surface': '#141920', '--surface2': '#1c2230', '--bg': '#0d1015', '--text': '#e8ecf1', '--accent': '#5b9be6' })[name] || '' }),
+      };
+      themeModule.syncTheme({ contentWindow: { document: frameDocument } }, darkHost);
+      const checks = [...firstPass, saveCalls === 1 && saveInsertCount === 1,
+        properties.get('--bg') === '#0d1015' && properties.get('--text') === '#e8ecf1' && properties.get('--accent') === '#5b9be6',
+        frameDocument.body.style.background === '#0d1015' && frameDocument.documentElement.style.colorScheme === 'dark'];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
     }
@@ -938,7 +946,7 @@
         ['focus row type and children', activeFocusRow.includes('data-focus-row="56"') && activeFocusRow.includes('data-has-children="false"')],
         ['focus iteration chip attrs', activeFocusRow.includes('class="sprint-focus-iter-col"') && activeFocusRow.includes('data-focus-iter="Project A\\Sprint 1"')],
         ['goal link marker and drag callback', activeFocusRow.includes('Länkad till sprintmål') && activeFocusRow.includes('sprintFocusChipDragStart(event, 56)')],
-        ['matched iteration style', activeFocusRow.includes('color:#7a5800') && activeFocusRow.includes('cursor:pointer;') && !activeFocusRow.includes('cursor:inherit;')],
+        ['matched iteration style', activeFocusRow.includes('color:var(--st-warn-ink)') && activeFocusRow.includes('cursor:pointer;') && !activeFocusRow.includes('cursor:inherit;')],
         ['unmatched iteration state', unmatchedFocusRow.includes('opacity:0.72') && unmatchedFocusRow.includes('cursor:not-allowed;')],
         ['goal groups and empty state', focusSectionsHtml.includes('Goal One') && focusSectionsHtml.includes('>1</span>') && focusSectionsHtml.includes('Inga länkade epics/features/stories')],
         ['unlinked section', focusSectionsHtml.includes('Ej länkade') && focusSectionsHtml.includes('data-focus-item="4"')],
@@ -962,6 +970,7 @@
         'Custom.Confidence': 0.8,
         'Microsoft.VSTS.Common.Priority': 3,
         'Custom.Tshirt': 'M',
+        'Custom.Roadmap': 'Later',
         'Custom.TimeSaveHours': 40,
         'Custom.TimeSaveText': 'Sparar <tid>',
         'Custom.Moscow': 'Must',
@@ -976,6 +985,7 @@
         priorityBadgeClass: value => `prio-${value.toLowerCase()}`,
         escHtml: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;'),
         htmlToPlainText: value => String(value).replace(/<[^>]*>/g, ''),
+        roadmapClass: value => `roadmap-${value.toLowerCase()}`,
       };
       const options = {
         listWidth: 400,
@@ -1010,7 +1020,7 @@
       const allColumns = [
         { key: 'id', label: 'ID' }, { key: 'desc', label: 'Desc.' }, { key: 'tshirt', label: 'T-shirt' },
         { key: 'customtyp', label: 'Typ' }, { key: 'superepic', label: 'Super Epic' },
-        { key: 'effort', label: 'Effort' }, { key: 'status', label: 'Status' },
+        { key: 'effort', label: 'Effort' }, { key: 'status', label: 'Status' }, { key: 'roadmap', label: 'Roadmap' },
       ];
       const allRows = prioriteringView.renderRows([{ type: 'epic', item }], { ...options, model: 'all', allColumns }, helpers);
       const priorityRows = prioriteringView.renderRows([{ type: 'epic', item }], { ...options, model: 'ranking', prioriteringColumns: allColumns }, helpers);
@@ -1052,6 +1062,7 @@
         rankingColumns.includes('Global ranking') && wsjfColumns.includes('Business Value') && wsjfColumns.includes('Risk Reduction'),
         moscowColumns === '' && riceColumns.includes('Impact (BV)') && timeSaveColumns.includes('h/år') && timeSaveColumns.includes('Beskrivning'),
         allColumns.every(column => allRows.includes(`data-col="${column.key}"`)) && allRows.includes('>M</span>') && allRows.includes('#77') && allRows.includes('Description innehåller text') && allColumns.every((column, index) => index === 0 || allRows.indexOf(`data-col="${allColumns[index - 1].key}"`) < allRows.indexOf(`data-col="${column.key}"`)) && !allRows.includes('data-ranking-item'),
+        allRows.includes('class="roadmap-badge roadmap-later">Later</span>') && priorityRows.includes('class="roadmap-badge roadmap-later">Later</span>'),
         allColumns.every(column => priorityRows.includes(`data-prio-col="${column.key}"`)) && priorityRows.includes('Description innehåller text') && priorityRows.includes('#77') && priorityRows.includes('data-ranking-item="77"') && !priorityRows.includes('data-col="desc"'),
         emptyDescriptionRows.includes('data-col="desc"></span>') && !emptyDescriptionRows.includes('Description innehåller text'),
         allShell.includes('class="prio-view prio-all-view"') && allShell.includes('class="prio-all-row"') && !allShell.includes('prio-column-header-content') && !allShell.includes('<span>Score</span>'),
@@ -1491,7 +1502,7 @@
         assigneeFilter: '',
       };
       const item = { id: 44, fields: { 'System.State': 'Active' } };
-      const html = view.renderShell(state, {
+      const shellModel = {
         visibleProjects: [{ project: 'Alfa', sprints: [{ path: 'Alfa\\Sprint 1', name: 'Sprint 1' }] }],
         visibleStates: ['Active'],
         visibleItems: [item],
@@ -1499,7 +1510,8 @@
         itemById: new Map([[44, item]]),
         updatedFrom: null,
         updatedTo: null,
-      }, {
+      };
+      const shellHelpers = {
         escHtml: escapeHtml,
         kanbanProjectColor: () => '#123456',
         kanbanSprintDateText: () => '',
@@ -1507,11 +1519,15 @@
         workItemState: value => value.fields['System.State'],
         kanbanSortByRank: () => 0,
         kanbanSelectedSprintLabel: () => 'Sprint 1',
+        statusLaneKeyForState: value => ({ Active: 'started', 'Ready for test': 'testing', Done: 'done' }[value] || ''),
+        statusNotStartedStateKey: value => value === 'Pending' ? 'pending' : '',
         kanbanItemUpdatedInRange: () => false,
         renderCard: value => `<article class="kanban-card" data-item-id="${value.id}"></article>`,
         cardHelpers: {},
         globalEditMode: false,
-      });
+      };
+      const html = view.renderShell(state, shellModel, shellHelpers);
+      const tonesHtml = view.renderShell(state, { ...shellModel, visibleStates: ['New', 'Active', 'Pending', 'Ready for test', 'Done', 'Blocked'] }, shellHelpers);
       const afterRenderState = { selectionAnchorId: '44' };
       const afterRenderCalls = [];
       view.afterRender(afterRenderState, {}, {
@@ -1527,6 +1543,8 @@
         html.includes('kanban-project-block') && html.includes('Alfa'),
         html.includes('data-path="Alfa\\Sprint 1"') && html.includes('Sprint 1'),
         html.includes('<section class="kanban-col"') && html.includes('kanban-col-count">1'),
+        html.includes('class="kanban-col-dot tone-act" aria-hidden="true"'),
+        ['new', 'act', 'warn', 'ok', 'bad'].every(tone => tonesHtml.includes(`class="kanban-col-dot tone-${tone}"`)) && (tonesHtml.match(/kanban-col-dot tone-warn/g) || []).length === 2,
         html.includes('<article class="kanban-card" data-item-id="44"></article>'),
         html.includes('kanbanSetUpdatedFromDate(this.value)') && html.includes('kanbanSetTypeFilter'),
         html.includes('kanbanSetAssigneeFilter') && html.includes('Ada Example'),
@@ -1728,8 +1746,8 @@
         activityState.stateKey('Active') === 'in progress',
         activityState.stateKey('Resolved') === 'completed' && activityState.stateKey('Closed') === 'completed',
         transitions.length === 1 && transitions[0].state === 'Resolved' && transitions[0].isDone,
-        activeAndDone.length === 2 && activeAndDone[0].color === '#f0c040' && !activeAndDone[0].isDone,
-        activeAndDone[1].color === '#6bdb78' && activeAndDone[1].isDone,
+        activeAndDone.length === 2 && activeAndDone[0].color === 'var(--st-warn-ink)' && !activeAndDone[0].isDone,
+        activeAndDone[1].color === 'var(--st-ok-ink)' && activeAndDone[1].isDone,
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
@@ -1971,12 +1989,14 @@
         helpers
       );
       const empty = heatmap.renderCells({ type: 'feature' }, [], [], [weeks[0]], helpers);
+      const intense = heatmap.renderCells({ type: 'feature' }, Array.from({ length: 6 }, () => ({ ts: 150, isQualifying: true })), [{ total: 1, done: 1, percent: 100 }], [weeks[0]], helpers);
       const checks = [
         (html.match(/3 statusbyten/g) || []).length === 1 && html.includes('2/3 tickets klara (67%)'),
-        html.includes('background:color-mix(in srgb, #e81838 55%, var(--surface))'),
-        html.includes('100%') && html.includes('color:#fff'),
+        html.includes('background:var(--heat-2)') && html.includes('background:var(--heat-1)'),
+        html.includes('100%') && html.includes('color:var(--text)'),
         empty.includes('0 statusbyten') && empty.includes('background:var(--surface2)'),
-        empty.includes('color-mix(in srgb, #0060b8') === false,
+        !empty.includes('var(--heat-1)'),
+        intense.includes('background:var(--heat-3)') && intense.includes('color:var(--heat-3-ink)'),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
@@ -2006,11 +2026,16 @@
       const heatmap = ticketTable.render(...args, options);
       const sparkline = ticketTable.render(...args, { ...options, ticketMode: 'sparkline' });
       const grouped = ticketTable.render([{ type: 'group' }], new Map(), new Map(), weeks, 1000, new Map(), options);
+      const stale = ticketTable.render([{ type: 'epic', item }], new Map([[501, events]]), new Map(), weeks, 40 * 86400000, new Map(), { ...options, hasRecentActivity: () => false });
+      const noActivity = ticketTable.render([{ type: 'epic', item }], new Map(), new Map(), weeks, 1000, new Map(), { ...options, hasRecentActivity: () => false });
       const checks = [
         heatmap.width === 756 && heatmap.header.includes('v44'),
         heatmap.rows.includes('data-ticket-row-id="501"') && heatmap.rows.includes('HEATMAP'),
         heatmap.rows.includes('1/2') && heatmap.rows.includes('width:50%'),
         heatmap.rows.includes('Aktiv') && heatmap.rows.includes('Idag'),
+        heatmap.rows.includes('var(--st-ok-bg)') && heatmap.rows.includes('var(--chart-done)') && heatmap.rows.includes('var(--chart-rest)'),
+        stale.rows.includes('Stillastående') && stale.rows.includes('var(--st-warn-bg)') && stale.rows.includes('color:var(--muted)') && !stale.rows.includes('var(--danger)'),
+        noActivity.rows.includes('Ingen aktivitet') && noActivity.rows.includes('var(--st-new-bg)'),
         heatmap.rows.includes('aria-label="Exkludera export 501" checked'),
         sparkline.rows.includes('viewBox="0 0 86 34"') && sparkline.rows.includes('<polyline') && sparkline.rows.includes('Epic &lt;Five&gt;'),
         grouped.rows.includes('height:30px') && !grouped.rows.includes('data-ticket-row-id'),
@@ -2076,7 +2101,7 @@
       const checks = [
         heatmap.includes('activity-group-toolbar') && heatmap.includes('activityListRows') && heatmap.includes('Ticket row'),
         heatmap.includes('value="2026-01-01"') && heatmap.includes("activitySetDate('from',this.value)") && heatmap.includes('value="2026-01-31"'),
-        heatmap.includes('aria-checked="false"') && heatmap.includes('Statusbyten per vecka:') && heatmap.includes('#123456') && heatmap.includes('#654321'),
+        heatmap.includes('aria-checked="false"') && heatmap.includes('Statusbyten per vecka:') && heatmap.includes('var(--heat-1)') && heatmap.includes('var(--heat-3)'),
         !sparkline.includes('Statusbyten per vecka:') && sparkline.includes('aria-checked="true"') && !sparkline.includes('onchange="activitySetHideInactive(this.checked)" checked'),
         (heatmap.match(/height:(?:30|38)px;/g) || []).length === 2 && heatmap.includes('width:760px') && heatmap.includes('id="activityTicketsHeader"'),
       ];
@@ -2199,6 +2224,7 @@
       const checks = [
         ['chart week and total heading', html.includes('v3') && html.includes('Totalt')],
         ['unique weekly commit count', html.includes('data-activity-count="1"') && html.includes('data-metric="commits"')],
+        ['semantic heatmap colors', html.includes('background:var(--heat-1)') && !html.includes('color-mix(in srgb,#e81838')],
         ['tooltip repository, ticket, and activity', html.includes('Repo A · #3 · Fix ticket')],
         ['epic and feature rows', html.includes('data-item-id="1" data-row-type="epic"') && html.includes('data-item-id="2" data-row-type="feature"')],
         ['list helpers and refresh action', html.includes('3 list rows') && html.includes('Ticket') && html.includes('Refresh')],
@@ -3107,7 +3133,7 @@
         debugHtml.includes('Burndown per dag (netto vs gross burn)') && debugHtml.includes('bar/netto 2') && debugHtml.includes('gross burn 3'),
         debugHtml.includes('Ticket &lt;One&gt;') && debugHtml.includes('prev 5 -> now 2'),
         burndown.includes('aria-label="Burndown chart"') && burndown.includes('viewBox="0 0 900 220"'),
-        burndown.includes('rgb(22,163,74)') && burndown.includes('01-05') && burndown.includes('01-06'),
+        burndown.includes('var(--chart-done)') && burndown.includes('01-05') && burndown.includes('01-06'),
         burndown.includes('clipPath id="burndownClip"') && burndown.includes('<path d="M'),
         featureRows.includes('Feature &lt;A&gt;') && featureRows.includes('Burned <strong>6</strong> / Estimates <strong>8</strong>'),
         featureRows.includes('width:75.00%') && featureRows.includes('width:25.00%'),
@@ -3655,7 +3681,7 @@
       const editRows = backlogRows.renderRows([{ item, rowClass: 'epic-row' }], { ...options, globalEditMode: true }, helpers);
       const viewRowParts = viewRows.split('</tr>').filter(Boolean).map(row => `${row}</tr>`);
       const checks = [
-        ['project summary styling', viewRowParts[0].includes('class="project-row"') && viewRowParts[0].includes('#79c0ff')],
+        ['project summary styling', viewRowParts[0].includes('class="project-row"') && viewRowParts[0].includes('var(--ph-next-ink)')],
         ['project summary totals', viewRowParts[0].includes('>21 <span') && viewRowParts[0].includes('>7 <span')],
         ['separator row', viewRowParts[1].includes('class="separator-row"') && viewRowParts[1].includes('colspan="19"')],
         ['parent effort and remaining fallback', viewRowParts[2].includes('Summerat från barn') && viewRowParts[2].includes('>13 <span') && viewRowParts[2].includes('>5 <span')],
@@ -4023,7 +4049,7 @@
         visibleRowsModel.rows.map(row => row.type === 'group' ? 'group' : row.item.id).join(',') === 'group,21,23,25',
         scoreHtml.includes('height:30px;background:var(--surface)') && scoreHtml.includes('Revision') === false,
         scoreHtml.includes('title="WSJF">4.5') && scoreHtml.includes('title="MoSCoW"'),
-        scoreHtml.includes('color:#ff8a80') && scoreHtml.includes('title="RICE">16'),
+        scoreHtml.includes('color:var(--accent-ink)') && scoreHtml.includes('title="RICE">16'),
         listRowsHtml.includes('data-label-width="280px">Revision') && !listRowsHtml.includes('▸') && listRowsHtml.includes('data-width="calc(280px - 208px)"'),
         listRowsHtml.includes('title="WSJF">4.5') && listRowsHtml.includes('title="MoSCoW"') && listRowsHtml.includes('title="RICE">16') && listRowsHtml.includes('title="Tidsbesparing">45'),
         labelHtml.includes('data-label-width="420px">Revision') && !labelHtml.includes('▸'),
@@ -4289,6 +4315,10 @@
         escHtml: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;'),
         workItemProject: item => item.id === 1 ? 'App A' : 'App B',
       });
+      const emptyCompleteness = view.renderCompleteness([{ id: 3, fields: { A: '', 'System.Title': 'Empty' } }], [{ key: 'A', label: 'Alpha' }], '', {
+        escHtml: value => String(value),
+        workItemProject: () => 'App',
+      });
       const rgtDistribution = view.buildRgtDistribution([
         { type: 'Underhåll', fte: 4 },
         { type: 'Förbättring', fte: 3 },
@@ -4299,14 +4329,16 @@
         toggledOn && toggledOff && state.missingFieldKey === 'B',
         html.indexOf('>App A</td>') < html.indexOf('>App B</td>') && html.indexOf('>App B</td>') < html.indexOf('>–</td>'),
         html.includes('>6.0</td>') && html.includes('>4.0</td>') && html.includes('>60% ⚠</td>') && html.includes('>40% ⚠</td>'),
-        html.includes('width:60%;background:#ff8a80;') && html.includes('width:40%;background:#ff8a80;'),
-        underCapacity.includes('>70%</div>') && underCapacity.includes('Kapacitet finns') && underCapacity.includes('background:#6bdb78;'),
-        nearCapacity.includes('>100%</div>') && nearCapacity.includes('Nära full kapacitet') && nearCapacity.includes('background:#f0c040;'),
-        overCapacity.includes('>120%</div>') && overCapacity.includes('Övertecknat med 20%') && overCapacity.includes('background:#ff8a80;'),
+        html.includes('width:60%;background:var(--chart-warn);') && html.includes('width:40%;background:var(--chart-warn);'),
+        underCapacity.includes('>70%</div>') && underCapacity.includes('Kapacitet finns') && underCapacity.includes('background:var(--st-ok-ink);'),
+        nearCapacity.includes('>100%</div>') && nearCapacity.includes('Nära full kapacitet') && nearCapacity.includes('background:var(--st-warn-ink);'),
+        overCapacity.includes('>120%</div>') && overCapacity.includes('Övertecknat med 20%') && overCapacity.includes('background:var(--st-warn-ink);'),
         rgt.includes('RGT — Run / Grow / Transform') && rgt.includes('Faktisk fördelning (Manmånader)') && rgt.includes('Målbild'),
-        rgt.includes('width:60%;background:#b0bcc8;') && rgt.includes('width:30%;background:#79c0ff;') && rgt.includes('width:10%;background:#6bdb78;'),
+        rgt.includes('width:60%;background:var(--ph-later-dot);') && rgt.includes('width:30%;background:var(--ph-next-dot);') && rgt.includes('width:10%;background:var(--ph-now-dot);'),
         rgt.includes('mål 50% (+10pp)') && rgt.includes("saveAnalysRgtTarget('transform',this.value)"),
         completeness.includes('Backlog Completeness') && completeness.includes('>75%</div>') && completeness.includes('Epics ≥ 80%'),
+        completeness.includes('color:var(--st-warn-ink);">75%') && emptyCompleteness.includes('color:var(--st-bad-ink);">0%'),
+        rgt.includes('color:var(--ph-later-ink);') && rgt.includes('color:var(--ph-next-ink);') && rgt.includes('color:var(--ph-now-ink);'),
         completeness.indexOf('Beta') < completeness.indexOf('Alpha') && completeness.includes('Beta saknas · 1 epics'),
         completeness.includes('data-missing-field-epic-id="1"') && completeness.includes('>App A</td>') && completeness.includes('50%'),
         rgtDistribution.run === 40 && rgtDistribution.grow === 30 && rgtDistribution.transform === 30,
@@ -5449,6 +5481,7 @@
         JSON.stringify(grouped.map(r => r.type === 'group' ? `#${r.label}` : `${r.type[0]}${r.item.id}`)) === '["#Alfa","e9","#Beta","e1","f2","s3","#Tom"]',
         rows.rowClassFor(item(1, 'Bug')) === '' && rows.rowClassFor(item(1, 'User Story')) === 'story-row',
         rows.hierarchyRowMeta('story').dot === '·' && rows.hierarchyRowMeta('other').dot === '◆' && rows.hierarchyRowMeta('feature') !== rows.hierarchyRowMeta('feature'),
+        ['epic', 'feature', 'story'].every(type => rows.hierarchyRowMeta(type).titleColor === 'var(--text)' && rows.hierarchyRowMeta(type).dotColor === `var(--type-${type})`),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
@@ -5617,11 +5650,11 @@
         legends.separator.includes('width:1px') && effortGuide.includes('T-shirt - Ticket Effort') && effortGuide.includes("toggleEstSizingGuide('effort')"),
         tshirtGuide.includes('T-shirt - Epic guesstimate') && tshirtGuide.includes('Large epic') && view.renderSizingGuidePanel('', legends.effort, legends.tshirt) === '',
         rows.includes('data-width="420px">Portfolio</header>') && !rows.includes('▸') && rows.includes('class="est-col-bar"'),
-        rows.includes('data-id="1" data-width="420px" data-height="38"') && rows.includes('width:100%;height:100%;background:#79c0ff;'),
+        rows.includes('data-id="1" data-width="420px" data-height="38"') && rows.includes('width:100%;height:100%;background:var(--ph-next-dot);'),
         rows.includes('data-id="2" data-width="420px" data-height="32"') && rows.includes('class="tshirt-badge size-S"'),
         !rows.includes('border-left:2px solid var(--border)') && rows.includes('class="est-col-effort"'),
         rows.includes('<span data-est-col="id">#1</span>') && rows.includes('<span data-est-col="id">#2</span>'),
-        editable.includes('class="effort-input"') && editable.includes('setEffort(3, 21') && editable.includes("saveField(3,'Custom.Tshirt'") && editable.includes('width:100%;height:100%;background:#f0c040;'),
+        editable.includes('class="effort-input"') && editable.includes('setEffort(3, 21') && editable.includes("saveField(3,'Custom.Tshirt'") && editable.includes('width:100%;height:100%;background:var(--chart-warn);'),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };

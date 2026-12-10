@@ -25,7 +25,7 @@
         branches,
         workItems,
       ];
-      return `<div style="${gridStyle}border-bottom:1px solid rgba(125,133,144,.12);font-size:.8rem;">${cells.map((value, index) => `<div style="padding:9px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${index === 3 || index === 8 ? value : helpers.escHtml(value)}</div>`).join('')}</div>`;
+      return `<div style="${gridStyle}border-bottom:1px solid color-mix(in srgb, var(--muted) 12%, transparent);font-size:.8rem;">${cells.map((value, index) => `<div style="padding:9px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${index === 3 || index === 8 ? value : helpers.escHtml(value)}</div>`).join('')}</div>`;
     }).join('');
     return `<div style="border:1px solid var(--border);border-radius:8px;overflow:auto;background:var(--surface);"><div style="min-width:1530px;">${header}${rows}</div></div>`;
   }

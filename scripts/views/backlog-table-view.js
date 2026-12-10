@@ -182,7 +182,7 @@
       th.style.cursor = globalEditMode ? 'pointer' : '';
       th.title = globalEditMode ? (isolatedCol === key ? 'Klicka för att återställa' : 'Klicka för att isolera kolumnen') : '';
       th.style.color = (isolatedCol && key === isolatedCol) ? 'var(--accent)' : '';
-      th.style.background = (isolatedCol && key === isolatedCol) ? 'rgba(88,166,255,.08)' : '';
+      th.style.background = (isolatedCol && key === isolatedCol) ? 'color-mix(in srgb, var(--accent) 8%, transparent)' : '';
       th.onclick = globalEditMode ? (() => { const selectedKey = key; return () => toggleColIsolate(selectedKey); })() : null;
     });
 

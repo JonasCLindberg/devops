@@ -1,14 +1,5 @@
 (function initializeKostnadMappingView(global) {
   const AFFARSOM_FIELD = 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14';
-  const ROADMAP_COLORS = {
-    Now: '#6bdb78',
-    Next: '#79c0ff',
-    Later: '#ff8a80',
-    Finishing: '#f0c040',
-    Continous: '#d2a8ff',
-    Completed: '#b0bcc8',
-  };
-
   function createState() {
     return { mappingMode: false, grouping: 'projekt' };
   }

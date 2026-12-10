@@ -104,11 +104,9 @@
   }
 
   function renderSuperEpicSummary(epics, options, helpers) {
-    const { roadmapValues, lightMode, affarsomField } = options;
+    const { roadmapValues, affarsomField } = options;
     const { getFte, epicRoadmapValue, workItemProject } = helpers;
-    const colors = lightMode
-      ? { Now: '#1b5e20', Next: '#0d47a1', Later: '#b71c1c', Finishing: '#825500', Continous: '#6a1b9a', Completed: '#4a3f3a' }
-      : { Now: '#6bdb78', Next: '#79c0ff', Later: '#ff8a80', Finishing: '#f0c040', Continous: '#d2a8ff', Completed: '#b0bcc8' };
+    const colors = { Now: 'var(--ph-now-ink)', Next: 'var(--ph-next-ink)', Later: 'var(--ph-later-ink)', Finishing: 'var(--ph-fin-ink)', Continous: 'var(--ph-cont-ink)', Completed: 'var(--ph-done-ink)' };
     const bySuperEpic = {};
     (epics || []).forEach(epic => {
       const key = epic.fields['Custom.SuperEpic'] || '(Ingen Super Epic)';
@@ -136,7 +134,7 @@
         ? `<td style="text-align:right;font-family:var(--font-mono);color:${colors[value]};font-weight:600;padding:2px 5px;">${fteByRoadmap[value].toFixed(1)}</td>`
         : '<td style="text-align:right;color:var(--muted);opacity:0.2;padding:2px 5px;">–</td>'
       ).join('');
-      return `<tr style="border-bottom:1px solid rgba(125,133,144,.07);">
+      return `<tr style="border-bottom:1px solid color-mix(in srgb, var(--muted) 7%, transparent);">
         <td style="font-size:0.84rem;font-weight:600;color:var(--text);padding:2px 16px 2px 0;white-space:nowrap;">${key}</td>
         ${cells}
         <td style="font-size:0.86rem;color:var(--muted);font-family:var(--font-ui);padding:2px 6px;">${apps || '–'}</td>

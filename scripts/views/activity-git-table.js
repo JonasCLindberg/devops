@@ -28,14 +28,13 @@
           if (matches) weeklyCommits[weekIndex].set(key, value);
         }));
       });
-      const color = row.type === 'epic' ? helpers.epicColor : helpers.featureColor;
       const cells = weeklyCommits.map((commits, weekIndex) => {
         const count = commits.size;
-        const strength = count >= 6 ? 82 : count >= 3 ? 55 : count ? 28 : 0;
-        const background = strength ? `color-mix(in srgb,${color} ${strength}%,var(--surface))` : 'var(--surface2)';
+        const strength = count >= 6 ? 3 : count >= 3 ? 2 : count ? 1 : 0;
+        const background = strength ? `var(--heat-${strength})` : 'var(--surface2)';
         const details = [...commits.values()].map(({ entry, tickets }) => `${entry.repository?.name || ''} · ${[...tickets].map(id => `#${id}`).join(', ')} · ${entry.activityText || ''}`).join('\n');
         const tooltip = `v${data.weeks[weekIndex].week}: ${count} ${data.metricLabel}${details ? `\n${details}` : ''}`;
-        return `<div style="width:96px;flex-shrink:0;padding:4px;box-sizing:border-box;"><div class="activity-git-cell" data-activity-count="${count}" data-metric="${data.metric}" title="${helpers.escHtml(tooltip)}" style="background:${background};color:${strength >= 55 ? '#fff' : 'var(--text)'};">${count || ''}</div></div>`;
+        return `<div style="width:96px;flex-shrink:0;padding:4px;box-sizing:border-box;"><div class="activity-git-cell" data-activity-count="${count}" data-metric="${data.metric}" title="${helpers.escHtml(tooltip)}" style="background:${background};color:${strength === 3 ? 'var(--heat-3-ink)' : 'var(--text)'};">${count || ''}</div></div>`;
       }).join('');
       const total = weeklyCommits.reduce((sum, commits) => sum + commits.size, 0);
       return `<div data-item-id="${Number(row.item.id)}" data-row-type="${row.type}" style="display:flex;height:38px;width:${chartWidth}px;box-sizing:border-box;border-bottom:1px solid var(--border);">${cells}<div style="width:70px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.75rem;">${total || '–'}</div></div>`;

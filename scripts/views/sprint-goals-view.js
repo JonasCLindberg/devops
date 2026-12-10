@@ -15,8 +15,8 @@
       ? '<span style="position:absolute;top:-3px;right:-3px;width:7px;height:7px;border-radius:999px;background:var(--accent);border:1px solid var(--surface2);" title="Länkad till sprintmål"></span>'
       : '';
     const iterStyle = isInFocusIteration
-      ? 'flex-shrink:0;font-size:0.74rem;color:#7a5800;cursor:pointer;padding:2px 7px;border-radius:999px;border:1px solid #c8960a;background:rgba(255,193,7,.18);font-weight:600;'
-      : `flex-shrink:0;font-size:0.75rem;color:${rowFocusIterPath ? 'var(--muted)' : 'rgba(125,133,144,.6)'};cursor:${rowFocusIterPath ? 'pointer' : 'not-allowed'};padding:2px 4px;border-radius:3px;border:1px solid ${rowFocusIterPath ? 'rgba(88,166,255,.2)' : 'rgba(125,133,144,.18)'};`;
+      ? 'flex-shrink:0;font-size:0.74rem;color:var(--st-warn-ink);cursor:pointer;padding:2px 7px;border-radius:999px;border:1px solid var(--st-warn-ink);background:var(--st-warn-bg);font-weight:600;'
+      : `flex-shrink:0;font-size:0.75rem;color:${rowFocusIterPath ? 'var(--muted)' : 'color-mix(in srgb, var(--muted) 60%, transparent)'};cursor:${rowFocusIterPath ? 'pointer' : 'not-allowed'};padding:2px 4px;border-radius:3px;border:1px solid ${rowFocusIterPath ? 'color-mix(in srgb, var(--accent) 20%, transparent)' : 'color-mix(in srgb, var(--muted) 18%, transparent)'};`;
     const iterTitle = rowFocusIterPath
       ? 'Klicka: sätt iteration. Dra till sprintmål: länka ticket'
       : 'Ingen matchande fokus-sprint i detta projekt';
@@ -26,7 +26,7 @@
       height: 36,
       borderRight: 'none',
       hasChildren: helpers.rowHasChildren(item, row.type),
-      rowExtraStyle: 'border-bottom:1px solid rgba(125,133,144,.08);font-size:0.86rem;',
+      rowExtraStyle: 'border-bottom:1px solid color-mix(in srgb, var(--muted) 8%, transparent);font-size:0.86rem;',
       trailingHtml: `<span class="sprint-focus-iter-col" draggable="true" data-item-id="${item.id}" data-focus-iter="${helpers.escHtml(rowFocusIterPath)}" ondragstart="sprintFocusChipDragStart(event, ${item.id})" ondragend="sprintFocusChipDragEnd()" style="${iterStyle}${isStory && rowFocusIterPath ? '' : 'cursor:inherit;'}position:relative;" title="${iterTitle}">${iterDisplay}${linkMarker}</span>`,
     });
   }
@@ -35,7 +35,7 @@
     const groupedHtml = (groupedSections || []).map(({ goal, rows }) => {
       const goalTitle = goal.fields['System.Title'] || `Sprintmål #${goal.id}`;
       return `<div style="border-bottom:1px solid var(--border);">
-        <div style="padding:8px 10px;background:rgba(88,166,255,.08);border-bottom:1px solid var(--border);font-size:0.75rem;font-weight:700;color:var(--text);display:flex;justify-content:space-between;gap:8px;">
+        <div style="padding:8px 10px;background:color-mix(in srgb, var(--accent) 8%, transparent);border-bottom:1px solid var(--border);font-size:0.75rem;font-weight:700;color:var(--text);display:flex;justify-content:space-between;gap:8px;">
           <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(goalTitle)}</span>
           <span style="font-family:var(--font-mono);color:var(--muted);">${rows.length}</span>
         </div>
@@ -43,7 +43,7 @@
       </div>`;
     }).join('');
     const unlinkedHtml = `<div style="border-bottom:1px solid var(--border);">
-      <div style="padding:8px 10px;background:rgba(125,133,144,.12);border-bottom:1px solid var(--border);font-size:0.72rem;font-weight:700;color:var(--muted);">Ej länkade</div>
+      <div style="padding:8px 10px;background:color-mix(in srgb, var(--muted) 12%, transparent);border-bottom:1px solid var(--border);font-size:0.72rem;font-weight:700;color:var(--muted);">Ej länkade</div>
       <div>${unlinkedRows.length ? unlinkedRows.map(renderRow).join('') : '<div style="padding:8px 10px;color:var(--muted);font-size:0.78rem;">Inga</div>'}</div>
     </div>`;
     return groupedHtml + unlinkedHtml;
@@ -310,12 +310,12 @@
                       height: 32,
                       borderRight: 'none',
                       hasChildren: false,
-                      rowExtraStyle: 'border-bottom:1px solid rgba(125,133,144,.08);font-size:0.84rem;'
+                      rowExtraStyle: 'border-bottom:1px solid color-mix(in srgb, var(--muted) 8%, transparent);font-size:0.84rem;'
                     });
                   }).join('')
                 : '<div class="sprint-linked-tickets-empty">Inga länkade tickets</div>'}
             </div>`;
-        return `<div class="sprint-goal-card-drop-target sprint-goal-card" data-goal-id="${item.id}" draggable="${isInlineEdit ? 'false' : 'true'}" ${isInlineEdit ? '' : `ondragstart="sprintDragStart(event, ${item.id})" ondragend="sprintDragEnd()" ondrop="sprintDropOnGoalCard(event, ${item.id})" ondragover="sprintGoalCardDragOver(event, ${item.id})" ondragleave="sprintGoalCardDragLeave(event)"`} style="border:1px solid ${isDone ? 'rgba(63,185,80,.55)' : 'var(--border)'};cursor:${isInlineEdit ? 'text' : 'grab'};${isDone ? 'box-shadow:inset 0 0 0 1px rgba(63,185,80,.25);' : ''}" onclick="sprintStartInlineEdit(event, ${item.id})">
+        return `<div class="sprint-goal-card-drop-target sprint-goal-card" data-goal-id="${item.id}" draggable="${isInlineEdit ? 'false' : 'true'}" ${isInlineEdit ? '' : `ondragstart="sprintDragStart(event, ${item.id})" ondragend="sprintDragEnd()" ondrop="sprintDropOnGoalCard(event, ${item.id})" ondragover="sprintGoalCardDragOver(event, ${item.id})" ondragleave="sprintGoalCardDragLeave(event)"`} style="border:1px solid ${isDone ? 'color-mix(in srgb, var(--st-ok-ink) 55%, transparent)' : 'var(--border)'};cursor:${isInlineEdit ? 'text' : 'grab'};${isDone ? 'box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--st-ok-ink) 25%, transparent);' : ''}" onclick="sprintStartInlineEdit(event, ${item.id})">
           <div class="sprint-goal-card-row">
             ${isInlineEdit
               ? `<input id="sprintInlineEditInput-${item.id}" data-item-id="${item.id}" class="col-filter sprint-goal-title-input" value="${escHtml(title)}" onkeydown="sprintInlineEditKeyDown(event)" onblur="sprintInlineEditBlur(event)" onclick="event.stopPropagation()" />`

@@ -2,7 +2,7 @@
   function render(analysis, helpers) {
     const coverageHtml = value => {
       if (value == null) return '–';
-      const color = value >= 90 ? '#16852d' : value >= 70 ? '#b77900' : '#c83232';
+      const color = value >= 90 ? 'var(--st-ok-ink)' : value === 0 ? 'var(--st-bad-ink)' : 'var(--st-warn-ink)';
       const icon = value >= 90 ? '✓' : value >= 70 ? '⚠' : '!';
       return `<div class="git-linking-coverage"><span class="git-linking-track"><span style="display:block;width:${value}%;height:100%;background:${color};"></span></span><span style="color:${color};" aria-hidden="true">${icon}</span><span>${value} %</span></div>`;
     };
@@ -42,9 +42,8 @@
         .git-linking-group{background:var(--surface2);font-size:.75rem;}
         .git-linking-unlinked td:nth-child(2){width:50%;}
         .git-linking-badge{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;border-radius:4px;padding:3px 6px;font-size:.72rem;}
-        .git-linking-badge.bad{color:#a82020;background:#ffe0e0;}
-        .git-linking-badge.uncertain{color:#805400;background:#ffedbd;}
-        .git-linking-badge.good{color:#146b26;background:#d9f2de;}
+        .git-linking-badge.bad,.git-linking-badge.uncertain{color:var(--st-warn-ink);background:var(--st-warn-bg);}
+        .git-linking-badge.good{color:var(--st-ok-ink);background:var(--st-ok-bg);}
       </style>
       <dl class="git-linking-metrics"><div><dt>Täckning alla PR:er</dt><dd>${fraction(analysis.linked, analysis.total.total, analysis.total.coverage)}</dd></div><div><dt>Justerad täckning</dt><dd>${fraction(analysis.linked, analysis.adjustedTotal, analysis.adjustedCoverage)}</dd></div><div><dt>Borde ha ticket</dt><dd>${analysis.shouldHaveTicket}</dd></div></dl>
       <section><h3>Täckning per repository · slutförda PR:er</h3><div class="git-linking-scroll"><table class="git-linking-repos"><thead><tr>${['Repository', 'PR:er', 'Work item', 'Branch/titel', 'Saknas', 'Täckning'].map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${analysis.repositories.map(repo => repoRow(repo)).join('')}${repoRow(analysis.total, true)}</tbody></table></div></section>

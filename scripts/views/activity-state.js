@@ -76,7 +76,7 @@
       .filter(transition => transition.isQualifying && transition.ts >= from.getTime() && transition.ts <= to.getTime())
       .map(transition => ({
         ...transition,
-        color: stateKey(transition.state) === 'in progress' ? '#f0c040' : '#6bdb78',
+        color: stateKey(transition.state) === 'in progress' ? 'var(--st-warn-ink)' : 'var(--st-ok-ink)',
       }));
   }
 

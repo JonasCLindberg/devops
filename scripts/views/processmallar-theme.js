@@ -6,40 +6,24 @@
       if (!doc || !doc.body) return;
 
       const bodyClasses = host.document.body.classList;
-      const rootStyle = host.getComputedStyle(host.document.documentElement);
-      const accent = rootStyle.getPropertyValue('--accent').trim() || '#e81838';
-      const accent2 = rootStyle.getPropertyValue('--accent').trim() || '#2e5fa3';
-      const surface = rootStyle.getPropertyValue('--surface').trim() || '#161b22';
-      const surface2 = rootStyle.getPropertyValue('--surface2').trim() || '#1c2230';
-      const bdoRed = '#e81838';
+      const hostStyle = host.getComputedStyle(host.document.body);
+      const color = (name, fallback) => hostStyle.getPropertyValue(name).trim() || fallback;
       const isBdo = bodyClasses.contains('bdo-mode');
-      const palette = isBdo
-        ? {
-            blueDark: '#30465f',
-            blueMid: '#5f7387',
-            blueLight: '#d9e3f0',
-            blueXLight: '#f5f8fc',
-            accent: bdoRed,
-            text: '#1a1a1a',
-            muted: '#5f7387',
-            border: '#cfd7e3',
-            bg: '#f4f7fb',
-            white: '#ffffff',
-            inputBg: '#ffffff',
-          }
-        : {
-            blueDark: '#33475f',
-            blueMid: '#6b7a99',
-            blueLight: '#d6e4f5',
-            blueXLight: '#f0f6ff',
-            accent: bdoRed,
-            text: '#1a1a2e',
-            muted: '#6b7a99',
-            border: '#d0daea',
-            bg: '#f7f9fc',
-            white: '#ffffff',
-            inputBg: '#fafbfd',
-          };
+      const surface = color('--surface', 'Canvas');
+      const surface2 = color('--surface2', 'ButtonFace');
+      const palette = {
+        blueDark: color('--text', 'CanvasText'),
+        blueMid: color('--accent', 'LinkText'),
+        blueLight: color('--border', 'GrayText'),
+        blueXLight: surface2,
+        accent: color('--accent', 'LinkText'),
+        text: color('--text', 'CanvasText'),
+        muted: color('--muted', 'GrayText'),
+        border: color('--border', 'GrayText'),
+        bg: color('--bg', 'Canvas'),
+        white: surface,
+        inputBg: surface,
+      };
 
       doc.documentElement.style.setProperty('--blue-dark', palette.blueDark);
       doc.documentElement.style.setProperty('--blue-mid', palette.blueMid);
@@ -57,7 +41,7 @@
 
       doc.body.style.background = palette.bg;
       doc.body.style.color = palette.text;
-      doc.documentElement.style.colorScheme = 'light';
+      doc.documentElement.style.colorScheme = isBdo ? 'light' : 'dark';
 
       let overrideStyle = doc.getElementById('info-theme-override');
       if (!overrideStyle) {
@@ -85,16 +69,14 @@
           border: 1px solid var(--border) !important;
         }
         .btn-export:hover { opacity: 1 !important; background: var(--input-bg) !important; }
+        .data-table thead th { color: var(--white) !important; }
 
-        /* Use app accent red for content headings */
         .page-title h1,
         .section-label h3,
-        .meta-field label,
+        .meta-field label { color: var(--text) !important; }
         .step-badge {
-          color: ${bdoRed} !important;
-        }
-        .step-badge {
-          background: color-mix(in oklab, ${bdoRed} 86%, white 14%) !important;
+          background: var(--accent) !important;
+          color: var(--white) !important;
         }
       `;
 

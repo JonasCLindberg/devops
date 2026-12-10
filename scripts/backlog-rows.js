@@ -175,9 +175,9 @@
   }
 
   const HIERARCHY_ROW_META = Object.freeze({
-    story: Object.freeze({ indent: 'padding-left:44px;', dot: '·', dotColor: 'var(--story-color)', titleColor: 'var(--story-color)', titleWeight: '400', titleSize: '0.8rem' }),
-    feature: Object.freeze({ indent: 'padding-left:24px;', dot: '◦', dotColor: 'var(--feature-color)', titleColor: 'var(--feature-color)', titleWeight: '500', titleSize: '0.86rem' }),
-    epic: Object.freeze({ indent: '', dot: '◆', dotColor: 'var(--epic-color)', titleColor: 'var(--epic-color)', titleWeight: '600', titleSize: '0.86rem' }),
+    story: Object.freeze({ indent: 'padding-left:44px;', dot: '·', dotColor: 'var(--type-story)', titleColor: 'var(--text)', titleWeight: '400', titleSize: '0.8rem' }),
+    feature: Object.freeze({ indent: 'padding-left:24px;', dot: '◦', dotColor: 'var(--type-feature)', titleColor: 'var(--text)', titleWeight: '500', titleSize: '0.86rem' }),
+    epic: Object.freeze({ indent: '', dot: '◆', dotColor: 'var(--type-epic)', titleColor: 'var(--text)', titleWeight: '600', titleSize: '0.86rem' }),
   });
 
   // Indent, bullet and title style per hierarchy level (anything else is styled as an epic).

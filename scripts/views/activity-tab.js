@@ -171,13 +171,13 @@
       rows,
       escHtml,
     } = options;
-    const initialChartRows = (rows || []).map(row => `<div style="height:${row.type === 'group' ? groupHeight : rowHeight}px;${row.type === 'group' ? 'background:var(--surface);border-bottom:1px solid var(--border);' : 'border-bottom:1px solid rgba(125,133,144,.08);'}box-sizing:border-box;"></div>`).join('');
+    const initialChartRows = (rows || []).map(row => `<div style="height:${row.type === 'group' ? groupHeight : rowHeight}px;${row.type === 'group' ? 'background:var(--surface);border-bottom:1px solid var(--border);' : 'border-bottom:1px solid color-mix(in srgb, var(--muted) 8%, transparent);'}box-sizing:border-box;"></div>`).join('');
     const viewTabs = `<div class="status-right-tabs" role="group" aria-label="Aktivitetsvy" style="padding:0;"><button type="button" class="status-right-tab-btn active" id="activityViewTabTickets" aria-pressed="true" onclick="activitySetView('tickets')">Tickets</button></div>`;
     const legend = `<span style="display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:.72rem;">Statusbyten per vecka:
-      <i style="width:12px;height:12px;border-radius:3px;background:color-mix(in srgb,${featureHeatColor} 28%,var(--surface));"></i>1–2
-      <i style="width:12px;height:12px;border-radius:3px;background:color-mix(in srgb,${featureHeatColor} 55%,var(--surface));"></i>3–5
-      <i style="width:12px;height:12px;border-radius:3px;background:color-mix(in srgb,${featureHeatColor} 82%,var(--surface));"></i>6+
-    </span><span style="display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:.72rem;"><i style="width:12px;height:12px;border-radius:3px;background:${epicHeatColor};"></i>Epic<i style="width:12px;height:12px;border-radius:3px;background:${featureHeatColor};margin-left:4px;"></i>Feature</span>`;
+      <i style="width:12px;height:12px;border-radius:3px;background:var(--heat-1);"></i>1–2
+      <i style="width:12px;height:12px;border-radius:3px;background:var(--heat-2);"></i>3–5
+      <i style="width:12px;height:12px;border-radius:3px;background:var(--heat-3);"></i>6+
+    </span>`;
     const dateToolbar = `<div class="activity-toolbar">
       <label class="activity-date-label"><span>Från</span><input type="date" class="col-filter" value="${escHtml(fromDate)}" onchange="activitySetDate('from',this.value)"></label>
       <label class="activity-date-label"><span>Till</span><input type="date" class="col-filter" value="${escHtml(toDate)}" onchange="activitySetDate('to',this.value)"></label>

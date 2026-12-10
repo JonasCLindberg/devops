@@ -17,14 +17,14 @@
       const iterationPath = String(item?.fields?.['System.IterationPath'] || '').trim();
       const iterationMeta = iterationPath ? helpers.sprintColumnMetaForPath(iterationPath) : null;
       const sprint = iterationPath ? (iterationMeta?.name || iterationPath.split('\\').pop()) : '–';
-      const cell = (value, width) => `<div title="${helpers.escHtml(value)}" style="width:${width}px;flex-shrink:0;box-sizing:border-box;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:.72rem;color:${value === '–' ? 'var(--muted)' : 'var(--text)'};height:${ROW_H}px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid rgba(125,133,144,.08);">${helpers.escHtml(value)}</div>`;
+      const cell = (value, width) => `<div title="${helpers.escHtml(value)}" style="width:${width}px;flex-shrink:0;box-sizing:border-box;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:.72rem;color:${value === '–' ? 'var(--muted)' : 'var(--text)'};height:${ROW_H}px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid color-mix(in srgb, var(--muted) 8%, transparent);">${helpers.escHtml(value)}</div>`;
       return `<div style="height:${ROW_H}px;display:flex;align-items:center;box-sizing:border-box;">
         ${helpers.hierarchyListCellHtml(item, {
           type: row.type,
           width: `${TITLE_W}px`,
           height: ROW_H,
           borderRight: 'none',
-          rowExtraStyle: 'border-bottom:1px solid rgba(125,133,144,.08);overflow:hidden;',
+          rowExtraStyle: 'border-bottom:1px solid color-mix(in srgb, var(--muted) 8%, transparent);overflow:hidden;',
           hasChildren: helpers.hierarchyRowHasChildren(item, row.type, features, stories),
         })}
         ${cell(state, STATE_W)}${cell(roadmap, ROADMAP_W)}${cell(sprint, SPRINT_W)}

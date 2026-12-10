@@ -1384,16 +1384,21 @@ function statusDoneDateFromRevisions(revisions) {
 
 function statusFlowColorForState(state) {
   const normalized = String(state || '').trim().toLowerCase();
-  if (normalized === 'new') return '#D3D1C7';
-  if (normalized === 'pending') return '#E24B4A';
-  if (normalized === 'ready to start' || normalized === 'ready for start') return '#FAC775';
-  if (normalized === 'ready for test' || normalized === 'testing') return '#EF9F27';
-  if (normalized === 'ready for deploy to production') return '#BA7517';
-  if (normalized === 'in progress' || normalized === 'active' || normalized === 'in development' || normalized === 'in review' || normalized === 'committed' || normalized === 'open' || normalized === 'doing') return '#2A7BD6';
-  if (normalized === 'in production') return '#5DCAA5';
-  if (normalized === 'completed' || normalized === 'closed' || normalized === 'done' || normalized === 'resolved' || normalized === 'released' || normalized === 'deployed') return '#639922';
-  if (normalized === 'archived') return '#888780';
-  return '#64748B';
+  if (/\b(blocked|on hold)\b/.test(normalized)) return 'var(--type-bug)';
+  if (normalized === 'new') return 'var(--ph-later-dot)';
+  if (normalized === 'pending' || normalized === 'ready for test' || normalized === 'testing') return 'var(--chart-warn)';
+  if (normalized === 'ready to start' || normalized === 'ready for start') return 'var(--ph-next-dot)';
+  if (normalized === 'ready for deploy to production' || normalized === 'in production') return 'var(--ph-fin-dot)';
+  if (normalized === 'in progress' || normalized === 'active' || normalized === 'in development' || normalized === 'in review' || normalized === 'committed' || normalized === 'open' || normalized === 'doing') return 'var(--ph-next-dot)';
+  if (normalized === 'completed' || normalized === 'closed' || normalized === 'done' || normalized === 'resolved' || normalized === 'released' || normalized === 'deployed') return 'var(--ph-now-dot)';
+  if (normalized === 'archived') return 'var(--ph-done-dot)';
+  return 'var(--ph-later-dot)';
+}
+
+function statusFlowLabelColorForState(state) {
+  return /\b(blocked|on hold)\b/i.test(String(state || ''))
+    ? 'var(--chart-bad-label-ink)'
+    : 'var(--chart-label-ink)';
 }
 
 function statusFlowSeriesDefs(revisionResults) {
@@ -1402,7 +1407,7 @@ function statusFlowSeriesDefs(revisionResults) {
     readFieldValue: kanbanRevisionFieldValue,
     normalizeStateOrder: kanbanNormalizeStateOrder,
     colorForState: statusFlowColorForState,
-  });
+  }).map(entry => ({ ...entry, labelColor: statusFlowLabelColorForState(entry.key) }));
 }
 
 function statusFlowTimelineForItem(item, revisions) {
@@ -2790,7 +2795,7 @@ function hierarchyListCellHtml(item, options = {}) {
 
   return `<div style="width:${width};flex-shrink:0;display:flex;align-items:center;height:${height}px;border-right:${borderRight};gap:6px;box-sizing:border-box;padding:0 10px;min-width:0;overflow:hidden;${meta.indent}${rowExtraStyle}">
     ${expandBtn}
-    <span style="color:${meta.dotColor};font-size:0.6rem;flex-shrink:0;">${meta.dot}</span>
+    <span class="hierarchy-type-marker" style="--hierarchy-marker-color:${meta.dotColor};" aria-hidden="true"></span>
     <a href="#" onclick="openWorkItemModal(${item.id});return false;" title="${titleSafe}" style="display:block;font-size:${meta.titleSize};color:${meta.titleColor};font-weight:${meta.titleWeight};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;min-width:0;text-decoration:none;${titleExtraStyle}">${title}</a>
     <span style="display:inline-flex;align-items:center;flex-shrink:0;">${trailingHtml}</span>
   </div>`;
@@ -2803,7 +2808,7 @@ function hierarchyGroupRowLeadHtml(label, options = {}) {
     borderRight = '2px solid var(--border)',
     prefix = '',
   } = options;
-  return `<div style="width:${width};flex-shrink:0;display:flex;align-items:center;padding:0 12px;font-size:0.7rem;font-family:var(--font-ui);font-weight:700;color:var(--accent);border-right:${borderRight};box-sizing:border-box;">${prefix}${label}</div>`;
+  return `<div style="width:${width};flex-shrink:0;display:flex;align-items:center;padding:0 12px;font-size:0.7rem;font-family:var(--font-ui);font-weight:700;color:var(--text);border-right:${borderRight};box-sizing:border-box;">${prefix}${label}</div>`;
 }
 
 function renderActiveView() {
@@ -7021,7 +7026,7 @@ function renderEstimering() {
     getEffort: workItemEffort,
     renderHierarchyCell: hierarchyListCellHtml,
     renderGroupLead: hierarchyGroupRowLeadHtml,
-    renderExtraColumns: item => DevOpsPrioriteringView.renderAllColumnValues(item, selectedColumns, tshirtClass, escHtml, htmlToPlainText, 'data-est-col'),
+    renderExtraColumns: item => DevOpsPrioriteringView.renderAllColumnValues(item, selectedColumns, tshirtClass, escHtml, htmlToPlainText, 'data-est-col', roadmapClass),
     tshirtClass,
   });
 
@@ -7202,6 +7207,7 @@ function renderPrioritering(allView = false) {
     priorityBadgeClass,
     escHtml,
     htmlToPlainText,
+    roadmapClass,
   });
   mountBacklogViewToolbar(wrap, allView ? 'alla' : 'prioritering');
   return result;
@@ -7247,8 +7253,8 @@ function wsjfBarDrag(e, itemId, field, maxVal) {
 // ──────────────────────────────────────────
 
 const activityState = DevOpsActivityState.createTabState();
-const ACTIVITY_EPIC_HEAT_COLOR = '#e81838';
-const ACTIVITY_FEATURE_HEAT_COLOR = '#0060b8';
+const ACTIVITY_EPIC_HEAT_COLOR = 'var(--type-epic)';
+const ACTIVITY_FEATURE_HEAT_COLOR = 'var(--type-feature)';
 const TIMELINE_MONTH_COL_MIN = 36;
 const TIMELINE_MONTH_COL_MAX = 140;
 const TIMELINE_MONTH_COL_STEP = 8;
@@ -12209,6 +12215,8 @@ function renderKanbanTab() {
     workItemState,
     kanbanSortByRank,
     kanbanSelectedSprintLabel,
+    statusLaneKeyForState,
+    statusNotStartedStateKey,
     kanbanItemUpdatedInRange,
     renderCard: window.DevOpsKanbanCard.render,
     cardHelpers: {

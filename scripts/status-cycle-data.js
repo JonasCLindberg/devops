@@ -10,6 +10,7 @@
       if (from && doneDate.getTime() < from.getTime()) return null;
       if (to && doneDate.getTime() > to.getTime()) return null;
       const cycleDays = Math.max(0, Math.round((doneDate.getTime() - createdDate.getTime()) / 86400000));
+      // Stable data colors distinguish cycle-time bands in the chart model.
       return {
         id: Number(item?.id || 0),
         title: String(item?.fields?.['System.Title'] || `#${item?.id || ''}`).trim(),
