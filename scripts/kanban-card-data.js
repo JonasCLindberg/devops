@@ -36,10 +36,10 @@
   const TYPE_ICONS = Object.freeze({
     bug: Object.freeze({ icon: '🐞', key: 'bug', label: 'Bug' }),
     epic: Object.freeze({ icon: '👑', key: 'epic', label: 'Epic' }),
-    feature: Object.freeze({ icon: '🏆', key: 'feature', label: 'Feature' }),
+    feature: Object.freeze({ icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8m-4-4v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/></svg>', key: 'feature', label: 'Feature' }),
     issue: Object.freeze({ icon: '⚠', key: 'issue', label: 'Issue' }),
     task: Object.freeze({ icon: '☑', key: 'task', label: 'Task' }),
-    'user story': Object.freeze({ icon: '📖', key: 'story', label: 'User Story' }),
+    'user story': Object.freeze({ icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C9.7 4.8 6.9 4 4 4a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1c2.9 0 5.7.8 8 2.5 2.3-1.7 5.1-2.5 8-2.5a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1c-2.9 0-5.7.8-8 2.5Z"/><path d="M12 6.5V21.5"/></svg>', key: 'story', label: 'User Story' }),
   });
 
   // Icon for the card's work item type; null for unknown types (and test cases/plans).

@@ -181,7 +181,8 @@
         `</div>` +
         `<div class="wi-modal-section wi-modal-desc">` +
           `<h4 class="wi-modal-section-title">Beskrivning</h4>` +
-        `<textarea class="wi-modal-textarea" id="wiEditDescription" placeholder="Beskrivning...">${escHtml(descriptionText)}</textarea>` +
+        `<button class="wi-modal-description-trigger" id="wiDescriptionPreview" type="button" onclick="openWorkItemDescriptionModal(${item.id})" aria-label="Öppna beskrivningen för redigering">${descriptionText ? escHtml(descriptionText) : 'Ingen beskrivning. Klicka för att lägga till.'}</button>` +
+        `<textarea id="wiEditDescription" hidden>${escHtml(descriptionText)}</textarea>` +
         `</div>` +
         `<div class="wi-modal-section">` +
           `<h4 class="wi-modal-section-title">Mer info</h4>` +

@@ -17,19 +17,24 @@
     } = helpers;
 
     return `<style>
-      .portfolio-epic-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;row-gap:26px;padding:20px 16px 30px;}
-      .portfolio-epic-summary{min-width:0;}
-      .portfolio-epic-summary header{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 12px;padding:0 0 8px;border-bottom:1px solid var(--border);background:none;}
+      .portfolio-epic-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;row-gap:16px;padding:16px;}
+      .portfolio-epic-summary{min-width:0;padding:14px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface);cursor:pointer;transition:border-color .15s,box-shadow .15s;}
+      .portfolio-epic-summary:hover{border-color:var(--accent);box-shadow:var(--shadow-1);}
+      .portfolio-epic-summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+      .portfolio-epic-summary header{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 12px;padding:0 0 10px;border-bottom:1px solid var(--border);background:none;}
       .portfolio-epic-summary h3{flex:1 1 180px;min-width:0;margin:0;font-size:1.04rem;line-height:1.35;overflow-wrap:anywhere;}
-      .portfolio-epic-summary h3 a{color:var(--text);text-decoration:none;}
-      .portfolio-epic-summary h3 a:hover{text-decoration:underline;}
+      .portfolio-epic-summary h3 span{color:var(--text);}
       .portfolio-epic-labels{display:flex;flex-wrap:wrap;gap:6px;max-width:100%;}
       .portfolio-epic-labels span{max-width:100%;white-space:normal;overflow-wrap:anywhere;border-radius:4px;padding:3px 8px;font-size:.7rem;}
       .portfolio-epic-area{background:var(--surface2);color:var(--muted);}
-      .portfolio-epic-description{margin:10px 0 18px;font-size:.82rem;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere;}
-      .portfolio-epic-meta{margin:0;font-size:.76rem;line-height:1.5;overflow-wrap:anywhere;}
+      .portfolio-epic-card-content{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,3fr);gap:16px;padding-top:10px;}
+      .portfolio-epic-description{min-width:0;margin:0;font-size:.82rem;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;}
+      .portfolio-epic-metrics{display:flex;flex-direction:column;justify-content:center;gap:12px;min-width:0;padding-left:14px;border-left:1px solid var(--border);}
+      .portfolio-epic-metric{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere;}
+      .portfolio-epic-metric-label{font-size:.7rem;line-height:1.35;color:var(--muted);}
+      .portfolio-epic-metric-value{font-size:.82rem;line-height:1.4;color:var(--text);font-weight:600;}
       .portfolio-epic-list-heading{margin:0;padding:12px 16px;border-top:1px solid var(--border);font-size:.9rem;}
-      @media(max-width:800px){.portfolio-epic-overview{grid-template-columns:minmax(0,1fr);row-gap:24px;}}
+      @media(max-width:800px){.portfolio-epic-overview{grid-template-columns:minmax(0,1fr);row-gap:12px;}.portfolio-epic-card-content{grid-template-columns:minmax(0,1fr);}.portfolio-epic-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-left:0;border-top:1px solid var(--border);padding:10px 0 0;}}
     </style><section class="portfolio-epic-overview" aria-label="Översikt aktiva epics">${(rows || []).map(({ item }) => {
       const fields = item.fields || {};
       const state = workItemState(item);
@@ -42,10 +47,16 @@
       const targetTs = Date.parse(fields['Microsoft.VSTS.Scheduling.TargetDate'] || '');
       const delivery = [milestone, Number.isFinite(targetTs) ? new Date(targetTs).toLocaleDateString('sv-SE', { day: 'numeric', month: 'long', year: 'numeric' }) : ''].filter(Boolean).join(' · ') || 'Ej angivet';
       const url = `https://dev.azure.com/${organization}/${encodeURIComponent(workItemProject(item, ''))}/_workitems/edit/${Number(item.id)}`;
-      return `<article class="portfolio-epic-summary" data-portfolio-summary-id="${Number(item.id)}">
-        <header><h3><a href="${escHtml(url)}" target="_blank" rel="noopener">${escHtml(fields['System.Title'] || `#${item.id}`)}</a></h3><div class="portfolio-epic-labels">${area ? `<span class="portfolio-epic-area">${escHtml(area)}</span>` : ''}<span class="badge ${stateBadgeClass(state)}">${escHtml(state)}</span></div></header>
+      const title = String(fields['System.Title'] || `#${item.id}`);
+      return `<article class="portfolio-epic-summary" data-portfolio-summary-id="${Number(item.id)}" role="button" tabindex="0" aria-label="Öppna epic ${escHtml(title)}" onclick="openWorkItemModal(${Number(item.id)})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openWorkItemModal(${Number(item.id)})}">
+        <header><h3><span>${escHtml(title)}</span></h3><div class="portfolio-epic-labels">${area ? `<span class="portfolio-epic-area">${escHtml(area)}</span>` : ''}<span class="badge ${stateBadgeClass(state)}">${escHtml(state)}</span></div></header>
+        <div class="portfolio-epic-card-content">
         <p class="portfolio-epic-description">${escHtml(description || 'Beskrivning saknas.')}</p>
-        <p class="portfolio-epic-meta"><strong>Estimerade frigjorda timmar:</strong> ${escHtml(savings)}<br><strong>Planerad leverans:</strong> ${escHtml(delivery)}</p>
+        <div class="portfolio-epic-metrics">
+          <div class="portfolio-epic-metric"><span class="portfolio-epic-metric-label">Estimerade frigjorda timmar</span><strong class="portfolio-epic-metric-value">${escHtml(savings)}</strong></div>
+          <div class="portfolio-epic-metric"><span class="portfolio-epic-metric-label">Planerad leverans</span><strong class="portfolio-epic-metric-value">${escHtml(delivery)}</strong></div>
+        </div>
+        </div>
       </article>`;
     }).join('')}</section>`;
   }

@@ -58,7 +58,7 @@
   function renderAllColumnHeader(columns, typValues, superValues, state, escHtml, attribute = 'data-col', handlers = {}) {
     return columns.map(column => {
       let content = escHtml(column.label);
-      if (column.key === 'customtyp' || column.key === 'superepic') {
+      if (handlers.filterable !== false && (column.key === 'customtyp' || column.key === 'superepic')) {
         const isType = column.key === 'customtyp';
         const values = isType ? typValues : superValues;
         const selected = isType ? state.typFilter : state.superFilter;
@@ -69,8 +69,17 @@
     }).join('');
   }
 
-  function renderAllColumnValues(item, columns, tshirtClass, escHtml, htmlToPlainText, attribute = 'data-col', roadmapClass = () => '') {
+  function renderAllColumnValues(item, columns, tshirtClass, escHtml, htmlToPlainText, attribute = 'data-col', roadmapClass = () => '', editOptions = {}) {
+    const {
+      globalEditMode = false,
+      roadmapValues = [],
+      valueAreas = [],
+      typeBadgeClass = () => 'badge-type-default',
+      stateBadgeClass = () => 'badge-state',
+      customTypClass = () => 'customtyp-default',
+    } = editOptions;
     const fields = item.fields;
+    const itemId = Number(item.id);
     const sprint = String(fields['System.IterationPath'] || '').split('\\').filter(Boolean).pop();
     const date = fields['System.ChangedDate'] ? new Date(fields['System.ChangedDate']) : null;
     const values = {
@@ -91,6 +100,16 @@
       valuearea: fields['Custom.bc7657eb-88c5-4322-947f-73e86a65dc14'],
       andrad: date && !isNaN(date.getTime()) ? date.toLocaleDateString('sv-SE') : '',
     };
+    const renderInput = (fieldPath, value, numeric = false) => {
+      const inputValue = value == null ? '' : String(value);
+      const saveValue = numeric ? "this.value===''?'':Number(this.value)" : 'this.value';
+      return `<input type="${numeric ? 'number' : 'text'}" class="prio-select" value="${escHtml(inputValue)}" placeholder="–" ${numeric ? 'min="0" step="any"' : ''} onchange="saveField(${itemId},'${fieldPath}',${saveValue})" style="width:100%;min-width:0;box-sizing:border-box;">`;
+    };
+    const renderSelect = (fieldPath, value, choices, label) => {
+      const selected = value == null ? '' : String(value);
+      const options = [...new Set([...(choices || []).map(String), selected].filter(Boolean))];
+      return `<select class="prio-select" aria-label="${escHtml(label)}" onchange="saveField(${itemId},'${fieldPath}',this.value)"><option value="" ${!selected ? 'selected' : ''}>–</option>${options.map(option => `<option value="${escHtml(option)}" ${selected === option ? 'selected' : ''}>${escHtml(option)}</option>`).join('')}</select>`;
+    };
     return columns.map(column => {
       if (column.key === 'desc') {
         const indicator = htmlToPlainText(fields['System.Description'] || '') ? '<span title="Description innehåller text" aria-label="Description innehåller text">✓</span>' : '';
@@ -98,11 +117,43 @@
       }
       const value = values[column.key];
       const text = value == null || value === '' ? '–' : String(value);
-      const content = column.key === 'tshirt' && text !== '–'
+      let editor = '';
+      if (globalEditMode) {
+        if (column.key === 'effort') {
+          editor = `<input type="text" inputmode="numeric" class="effort-input" value="${escHtml(text === '–' ? '' : text)}" placeholder="–" onblur="saveEffort(${itemId},this)" onkeydown="effortKeydown(event,${itemId},this,'${escHtml(text === '–' ? '' : text)}')" style="width:100%;box-sizing:border-box;">`;
+        } else if (column.key === 'remaining') {
+          editor = renderInput('Microsoft.VSTS.Scheduling.RemainingWork', value, true);
+        } else if (column.key === 'tshirt') {
+          editor = renderSelect('Custom.Tshirt', value, ['XS', 'S', 'M', 'L', 'XL', 'XXL'], 'T-shirt');
+        } else if (column.key === 'roadmap') {
+          editor = renderSelect('Custom.Roadmap', value, roadmapValues, 'Roadmap');
+        } else if (column.key === 'milestone') {
+          editor = renderInput('Custom.Milestone', value);
+        } else if (column.key === 'superepic') {
+          editor = renderInput('Custom.SuperEpic', value);
+        } else if (column.key === 'maconomy') {
+          editor = renderInput('Custom.Maconomy', value);
+        } else if (column.key === 'targetapps') {
+          editor = renderInput('Custom.Targetapps', value);
+        } else if (column.key === 'tags') {
+          editor = renderInput('System.Tags', value);
+        } else if (column.key === 'customtyp') {
+          editor = renderSelect('Custom.Typ', value, ['Underhåll', 'Projekt', 'Förbättring'], 'Typ');
+        } else if (column.key === 'valuearea') {
+          editor = renderSelect('Custom.bc7657eb-88c5-4322-947f-73e86a65dc14', value, valueAreas, 'Affärsområde');
+        }
+      }
+      const content = editor || (column.key === 'typ' && text !== '–'
+        ? `<span class="badge ${escHtml(typeBadgeClass(text))}">${escHtml(text)}</span>`
+        : column.key === 'status' && text !== '–'
+        ? `<span class="badge ${escHtml(stateBadgeClass(text))}">${escHtml(text)}</span>`
+        : column.key === 'customtyp' && text !== '–'
+        ? `<span class="customtyp-badge ${escHtml(customTypClass(text))}">${escHtml(text)}</span>`
+        : column.key === 'tshirt' && text !== '–'
         ? `<span class="tshirt-badge ${escHtml(tshirtClass(text))}">${escHtml(text)}</span>`
         : column.key === 'roadmap' && text !== '–'
         ? `<span class="roadmap-badge ${escHtml(roadmapClass(text))}">${escHtml(text)}</span>`
-        : escHtml(text);
+        : escHtml(text));
       return `<span class="prio-all-field prio-all-field-${column.key}" ${attribute}="${column.key}" title="${escHtml(text)}">${content}</span>`;
     }).join('');
   }
@@ -121,6 +172,8 @@
       barWidth,
       effortWidth,
       globalEditMode,
+      roadmapValues = [],
+      valueAreas = [],
       priorityField,
       timeSaveIntField,
       timeSaveTextField,
@@ -138,6 +191,9 @@
       calcWsjf,
       tshirtClass,
       priorityBadgeClass,
+      typeBadgeClass = () => 'badge-type-default',
+      stateBadgeClass = () => 'badge-state',
+      customTypClass = () => 'customtyp-default',
       escHtml,
       htmlToPlainText,
       roadmapClass,
@@ -145,7 +201,7 @@
 
     return rows.map(row => {
       if (row.type === 'group') {
-        return `<div class="${model === 'all' ? 'prio-all-group' : ''}" style="display:flex;height:${groupHeight}px;background:var(--surface2);border-bottom:1px solid var(--border);box-sizing:border-box;flex-shrink:0;">
+        return `<div class="${model === 'all' ? 'prio-all-group' : ''}" style="display:flex;height:${groupHeight}px;background:var(--surface);border-bottom:1px solid var(--border);box-sizing:border-box;flex-shrink:0;">
           ${groupRowLeadHtml(row.label, { width: `${listWidth}px`, height: groupHeight })}
           <div style="flex:1;"></div>
         </div>`;
@@ -156,7 +212,15 @@
       const hasChildren = rowHasChildren(item, type, features, stories);
       if (model === 'all') {
         const listSide = listCellHtml(item, { type, width: `${listWidth}px`, height: rowHeight, hasChildren });
-        return `<div class="prio-all-row">${listSide}${renderAllColumnValues(item, allColumns, tshirtClass, escHtml, htmlToPlainText, 'data-col', roadmapClass)}</div>`;
+        const columnValues = renderAllColumnValues(item, allColumns, tshirtClass, escHtml, htmlToPlainText, 'data-col', roadmapClass, {
+          globalEditMode,
+          roadmapValues,
+          valueAreas,
+          typeBadgeClass,
+          stateBadgeClass,
+          customTypClass,
+        });
+        return `<div class="prio-all-row">${listSide}${columnValues}</div>`;
       }
       const listSide = listCellHtml(item, {
         type,
@@ -321,6 +385,8 @@
       allColumns = [],
       prioriteringSettings = {},
       allItems,
+      roadmapValues = [],
+      valueAreas = [],
       showCompletedEpics,
       excludedStates,
       roadmapSelected,
@@ -353,6 +419,9 @@
       calcWsjf,
       tshirtClass,
       priorityBadgeClass,
+      typeBadgeClass,
+      stateBadgeClass,
+      customTypClass,
       escHtml,
       htmlToPlainText,
       roadmapClass,
@@ -416,6 +485,11 @@
       barWidth,
       effortWidth,
       globalEditMode,
+      roadmapValues,
+      valueAreas,
+      typeBadgeClass,
+      stateBadgeClass,
+      customTypClass,
       priorityField,
       timeSaveIntField,
       timeSaveTextField,
@@ -432,6 +506,9 @@
       calcWsjf,
       tshirtClass,
       priorityBadgeClass,
+      typeBadgeClass,
+      stateBadgeClass,
+      customTypClass,
       escHtml,
       htmlToPlainText,
       roadmapClass,
@@ -442,7 +519,7 @@
       filterRow,
       allView,
       listWidth,
-      listHeaderHtml: allView ? `<div class="prio-all-title-header">${listHeaderHtml}</div>${renderAllColumnHeader(allColumns, typValues, superValues, state, escHtml)}` : listHeaderHtml,
+      listHeaderHtml: allView ? `<div class="prio-all-title-header">${listHeaderHtml}</div>${renderAllColumnHeader(allColumns, typValues, superValues, state, escHtml, 'data-col', { filterable: false })}` : listHeaderHtml,
       columnHeaderHtml,
       rowsHtml,
     });

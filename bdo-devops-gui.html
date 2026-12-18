@@ -191,19 +191,6 @@
 
     <hr class="divider"/>
 
-    <!-- Övrigt filter -->
-    <div>
-      <div class="section-label">Övrigt</div>
-      <div class="cb-item" id="completedEpicsWrap" onclick="toggleCompletedEpics()">
-        <input type="checkbox" id="completedEpicsToggle" onchange="toggleCompletedEpics()" />
-        <span class="sidebar-toggle-label">Visa completed</span>
-      </div>
-      <div class="cb-item" id="orphanWrap" onclick="toggleOrphans()">
-        <input type="checkbox" id="orphanToggle" onchange="toggleOrphans()" />
-        <span class="sidebar-toggle-label sidebar-toggle-label-small">Visa bara orphans</span>
-      </div>
-    </div>
-
   </aside>
 
   <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" onclick="toggleSidebar()" title="Kollapsa vänsterpanelen" aria-label="Kollapsa vänsterpanelen">‹</button>
@@ -215,11 +202,11 @@
       <button id="portfolioBackBtn" class="tab-btn" hidden onclick="setTopSection('backlog');showTab('settings')">← Tillbaka</button>
       <button class="tab-btn active" id="tab-backlog" onclick="showTab('backlog')" disabled>📋 Backlog</button>
       <button class="tab-btn" id="tab-kanban" onclick="showTab('kanban')" disabled>🗂 Kanban</button>
+      <button class="tab-btn" id="tab-status" onclick="showTab('status')" disabled>📈 Status</button>
       <button class="tab-btn" id="tab-aktivitet" onclick="showTab('aktivitet')" disabled>▤ Aktivitet</button>
       <button class="tab-btn" id="tab-commits" onclick="showTab('commits')" disabled>🔀 GIT</button>
       <button class="tab-btn" id="tab-roadmap" onclick="showTab('roadmap')" disabled>🗺 Roadmap</button>
       <button class="tab-btn" id="tab-sprint" onclick="showTab('sprint')" disabled>🏁 Sprint</button>
-      <button class="tab-btn" id="tab-status" onclick="showTab('status')" disabled>📈 Status</button>
       <button class="tab-btn" id="tab-board" onclick="showTab('board')" disabled>🧩 Board</button>
       <button class="tab-btn" id="tab-info" onclick="showTab('info')" disabled>ℹ️ Info</button>
       <button class="tab-btn" id="tab-dashboard" onclick="showTab('dashboard')" disabled>📊 Dashboard</button>
@@ -240,6 +227,14 @@
         <div class="backlog-view-mode" role="group" aria-label="Vy"><button type="button" class="backlog-view-mode-btn" data-view="alla" onclick="setBacklogViewMode('alla')">Alla</button><button type="button" class="backlog-view-mode-btn" data-view="estimering" onclick="setBacklogViewMode('estimering')">Estimering</button><button type="button" class="backlog-view-mode-btn" data-view="prioritering" onclick="setBacklogViewMode('prioritering')">Prioritering</button><button type="button" class="backlog-view-mode-btn" data-view="timeline" onclick="setBacklogViewMode('timeline')">Timeline</button></div>
         <span id="backlogGroupingMount"></span>
         <div id="backlogViewToolbarMount"></div>
+        <label class="cb-item backlog-inline-toggle" id="completedEpicsWrap">
+          <input type="checkbox" id="completedEpicsToggle" onchange="toggleCompletedEpics()" />
+          <span>Visa completed</span>
+        </label>
+        <label class="cb-item backlog-inline-toggle" id="orphanWrap">
+          <input type="checkbox" id="orphanToggle" onchange="toggleOrphans()" />
+          <span>Visa bara orphans</span>
+        </label>
         <input class="search-box" type="text" id="searchBox" placeholder="Sök titel, ID..." oninput="handleBacklogSearchInput()" />
         <label class="toggle-wrap" data-audit-hide title="Fokusläge: visa bara hierarki + Effort">
           <input type="checkbox" id="focusToggle" onchange="toggleFocusMode()" />
@@ -262,6 +257,20 @@
       <div class="descr-popup">
         <h3 id="wiTitle">Work item <button onclick="closeWorkItemModal()">✕</button></h3>
         <div class="descr-popup-body" id="wiBody"></div>
+      </div>
+    </div>
+
+    <div class="descr-popup-overlay" id="wiDescriptionOverlay" onclick="if(event.target===this)closeWorkItemDescriptionModal()">
+      <div class="descr-popup wi-description-popup" role="dialog" aria-modal="true" aria-labelledby="wiDescriptionTitle">
+        <h3 id="wiDescriptionTitle">Description</h3>
+        <textarea class="wi-modal-textarea wi-description-editor" id="wiDescriptionEditor" aria-label="Description"></textarea>
+        <div class="wi-modal-actions">
+          <span class="wi-modal-save-status" id="wiDescriptionSaveStatus" role="status"></span>
+          <div class="wi-modal-action-buttons">
+            <button class="wi-modal-save-btn" type="button" onclick="closeWorkItemDescriptionModal()">Stäng</button>
+            <button class="wi-modal-save-btn wi-btn-primary" type="button" id="wiDescriptionSaveBtn" onclick="saveWorkItemDescriptionModal(Number(document.getElementById('wiDescriptionOverlay').dataset.itemId))">Spara</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -475,8 +484,79 @@ function plainTextToHtml(text) {
 }
 
 function closeWorkItemModal() {
+  closeWorkItemDescriptionModal();
   document.getElementById('wiOverlay').classList.remove('open');
   workItemModalOriginTab = null;
+}
+
+function closeWorkItemDescriptionModal() {
+  document.getElementById('wiDescriptionOverlay')?.classList.remove('open');
+}
+
+function openWorkItemDescriptionModal(itemId) {
+  const item = allItems.find(workItem => Number(workItem.id) === Number(itemId));
+  const parentPopup = document.querySelector('#wiOverlay .descr-popup');
+  const overlay = document.getElementById('wiDescriptionOverlay');
+  const popup = overlay?.querySelector('.wi-description-popup');
+  const source = document.getElementById('wiEditDescription');
+  const editor = document.getElementById('wiDescriptionEditor');
+  if (!item || !parentPopup || !overlay || !popup || !source || !editor) return;
+
+  const bounds = parentPopup.getBoundingClientRect();
+  popup.style.width = `${bounds.width}px`;
+  popup.style.height = `${bounds.height}px`;
+  popup.style.maxWidth = '96vw';
+  popup.style.maxHeight = '88vh';
+  overlay.dataset.itemId = String(item.id);
+  editor.value = source.value;
+  document.getElementById('wiDescriptionSaveStatus').textContent = '';
+  overlay.classList.add('open');
+  editor.focus();
+}
+
+async function saveWorkItemDescriptionModal(itemId) {
+  const item = allItems.find(workItem => Number(workItem.id) === Number(itemId));
+  const editor = document.getElementById('wiDescriptionEditor');
+  const saveButton = document.getElementById('wiDescriptionSaveBtn');
+  const status = document.getElementById('wiDescriptionSaveStatus');
+  if (!item || !editor || !saveButton || !status) return;
+
+  const description = editor.value.trim();
+  const collected = DevOpsWorkItemModal.collectEdits(item, editorId => editorId === 'wiEditDescription' ? description : undefined, {
+    items: allItems,
+    textToHtml: plainTextToHtml,
+  });
+  if (collected.error) {
+    status.textContent = collected.error;
+    return;
+  }
+  const { edits } = collected;
+  const ops = DevOpsWorkItemModal.patchOps(item, edits);
+  const applyDescription = () => {
+    DevOpsWorkItemModal.applyEdits(item, edits);
+    const source = document.getElementById('wiEditDescription');
+    if (source) source.value = description;
+    const preview = document.getElementById('wiDescriptionPreview');
+    if (preview) preview.textContent = description || 'Ingen beskrivning. Klicka för att lägga till.';
+    closeWorkItemDescriptionModal();
+  };
+  if (!ops.length) {
+    applyDescription();
+    return;
+  }
+
+  saveButton.disabled = true;
+  status.textContent = 'Sparar...';
+  try {
+    const response = await witPatch(itemId, ops);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    applyDescription();
+    showToast('Beskrivningen sparad.');
+  } catch (error) {
+    status.textContent = `Kunde inte spara: ${formatApiError(error)}`;
+  } finally {
+    saveButton.disabled = false;
+  }
 }
 
 function closeEpicAnalysisModal() {
@@ -969,6 +1049,7 @@ function boardSyncNodesFromWorkItem(itemId) {
 function openWorkItemModal(itemId) {
   const item = allItems.find(i => i.id === itemId);
   if (!item) return;
+  closeWorkItemDescriptionModal();
   workItemModalOriginTab = activeTab;
 
   const model = DevOpsWorkItemModal.buildModel(item, allItems, {
@@ -2275,6 +2356,15 @@ function toggleEditMode() {
   globalEditMode = !globalEditMode;
   document.body.classList.toggle('edit-mode', globalEditMode);
   updateEditButtonStyle();
+  updateProjectModeUI();
+  if (projectPanelState.mode === 'favorites') {
+    if (!globalEditMode && (projectPanelState.editingFavoriteId || projectPanelState.settingsFavoriteId)) {
+      projectPanelState.editingFavoriteId = '';
+      projectPanelState.settingsFavoriteId = '';
+      applyActiveFavoriteSelection();
+    }
+    renderProjectCheckboxes(window._allProjects || []);
+  }
   applyColCSS();
   // Re-render active view if it needs edit mode
   if (activeTab === 'backlog') {
@@ -3580,7 +3670,7 @@ function updateProjectModeUI() {
   if (favBtn) favBtn.classList.toggle('active', projectPanelState.mode === 'favorites');
 
   const createMainBtn = document.getElementById('createFavoriteMainBtn');
-  if (createMainBtn) createMainBtn.style.display = projectPanelState.mode === 'favorites' ? 'inline-flex' : 'none';
+  if (createMainBtn) createMainBtn.style.display = projectPanelState.mode === 'favorites' && globalEditMode ? 'inline-flex' : 'none';
 
   const fetchBtn = document.getElementById('fetchBtn');
   if (fetchBtn) fetchBtn.style.display = projectPanelState.mode === 'favorites' ? 'none' : '';
@@ -3656,6 +3746,7 @@ async function setActiveFavorite(favoriteId, autoLoad = false) {
 }
 
 function startManageFavorite(favoriteId) {
+  if (!globalEditMode) return;
   const fav = getFavoriteById(favoriteId);
   if (!fav) return;
   projectPanelState.selectedFavoriteId = fav.id;
@@ -3675,6 +3766,7 @@ function stopManageFavorite() {
 }
 
 async function createFavorite() {
+  if (!globalEditMode) return;
   const name = window.prompt('Namn på team:', 'Mitt team');
   if (name == null) return;
   const clean = String(name).trim();
@@ -3718,6 +3810,7 @@ async function createFavorite() {
 }
 
 async function createTeamFromCurrentProjects() {
+  if (!globalEditMode) return;
   if (projectPanelState.mode !== 'all') {
     showToast('Byt till läget Alla projekt för att skapa team från aktuell selektion.');
     return;
@@ -3819,6 +3912,7 @@ async function renameFavorite(favoriteId) {
 }
 
 function toggleFavoriteSettings(favoriteId) {
+  if (!globalEditMode) return;
   const fav = getFavoriteById(favoriteId);
   if (!fav) return;
   projectPanelState.settingsFavoriteId = projectPanelState.settingsFavoriteId === fav.id ? '' : fav.id;
@@ -3826,6 +3920,7 @@ function toggleFavoriteSettings(favoriteId) {
 }
 
 async function toggleFavoriteEntry(key, favoriteId = '') {
+  if (!globalEditMode) return;
   const fav = favoriteId ? getFavoriteById(favoriteId) : getActiveFavorite();
   if (!fav) return;
   const previous = uniqueStringList(fav.keys || []);
@@ -3895,7 +3990,7 @@ function renderProjectCheckboxes(projects) {
   }
 
   if (!projectPanelState.favorites.length || !projectPanelState.editingFavoriteId) {
-    container.innerHTML = view.renderFavoriteList({ favorites: projectPanelState.favorites, selectedFavoriteId: projectPanelState.selectedFavoriteId, settingsFavoriteId: projectPanelState.settingsFavoriteId }, escHtml);
+    container.innerHTML = view.renderFavoriteList({ favorites: projectPanelState.favorites, selectedFavoriteId: projectPanelState.selectedFavoriteId, settingsFavoriteId: projectPanelState.settingsFavoriteId, editMode: globalEditMode }, escHtml);
     return;
   }
 
@@ -4172,7 +4267,7 @@ function typeBadgeClass(type) {
   const map = {
     'Epic': 'badge-type-epic',
     'Feature': 'badge-type-feature',
-    'Feature': 'badge-type-story',
+    'User Story': 'badge-type-story',
     'Task': 'badge-type-task',
     'Bug': 'badge-type-bug',
   };
@@ -4180,13 +4275,14 @@ function typeBadgeClass(type) {
 }
 
 function stateBadgeClass(state) {
-  const s = (state || '').toLowerCase();
-  if (['new', 'to do', 'proposed'].some(k => s.includes(k))) return 'badge-state-new';
-  if (['active', 'in progress', 'in development', 'in review', 'committed', 'open', 'doing'].some(k => s.includes(k))) return 'badge-state-active';
-  if (s.includes('pending')) return 'badge-state-pending';
-  if (['resolved', 'done', 'completed', 'closed', 'ready for prod', 'released', 'deployed', 'archived'].some(k => s.includes(k))) return 'badge-state-resolved';
+  const s = String(state || '').trim().toLowerCase();
+  if (!s) return 'badge-state';
   if (['blocked', 'on hold'].some(k => s.includes(k))) return 'badge-state-blocked';
-  return 'badge-state';
+  if (['ready for deploy to production', 'in production', 'completed', 'done', 'closed', 'resolved', 'ready for prod', 'released', 'deployed', 'archived', 'finished', 'cancelled', 'canceled', 'removed', "won't fix"].some(k => s.includes(k))) return 'badge-state-resolved';
+  if (['pending', 'waiting', 'ready for test', 'testing', 'in test', 'awaiting'].some(k => s.includes(k))) return 'badge-state-pending';
+  if (['new', 'to do', 'todo', 'proposed', 'not started', 'ej påbörjad'].some(k => s.includes(k))) return 'badge-state-new';
+  if (['active', 'in progress', 'in development', 'in review', 'committed', 'open', 'doing', 'ready to start', 'ready for start', 'assigned', 'started'].some(k => s.includes(k))) return 'badge-state-active';
+  return 'badge-state-pending';
 }
 
 function priorityDot(prio) {
@@ -7171,6 +7267,8 @@ function renderPrioritering(allView = false) {
     wrap,
     allView,
     allColumns: ALL_COLUMNS,
+    roadmapValues: ROADMAP_CANONICAL_VALUES,
+    valueAreas: BACKLOG_AFFARSOM_OPTIONS,
     prioriteringSettings: colSettings.prioritering,
     allItems,
     showCompletedEpics,
@@ -7205,6 +7303,9 @@ function renderPrioritering(allView = false) {
     calcWsjf,
     tshirtClass,
     priorityBadgeClass,
+    typeBadgeClass,
+    stateBadgeClass,
+    customTypClass,
     escHtml,
     htmlToPlainText,
     roadmapClass,
@@ -7395,7 +7496,6 @@ function activitySetDate(field, value) {
 
 function activitySetView(view) {
   activityState.view = view === 'commits' ? 'commits' : 'tickets';
-  if (view === 'heatmap' || view === 'sparkline') activityState.ticketMode = view;
   renderActivityTab();
 }
 
@@ -7404,13 +7504,18 @@ function activitySetGitMetric(metric) {
   renderActivityTab();
 }
 
-function activitySetTicketMode(mode) {
-  activityState.ticketMode = mode === 'sparkline' ? 'sparkline' : 'heatmap';
+function activitySetHideInactive(checked) {
+  activityState.hideInactive = !!checked;
   renderActivityTab();
 }
 
-function activitySetHideInactive(checked) {
-  activityState.hideInactive = !!checked;
+function activitySetShowPeople(checked) {
+  activityState.showPeople = !!checked;
+  renderActivityTab();
+}
+
+function activitySetDisplayMode(mode) {
+  activityState.displayMode = mode === 'stats' ? 'stats' : 'heatmap';
   renderActivityTab();
 }
 
@@ -7940,15 +8045,16 @@ function activityHeatmapCellsHtml(row, events, weeklyCompletion, weeks) {
   });
 }
 
-function activityTicketsTableHtml(rows, eventsByItemId, storyCompletionByItemId, weeks, nowTs, completionByItemId = new Map()) {
+function activityTicketsTableHtml(rows, eventsByItemId, storyCompletionByItemId, weeks, nowTs, completionByItemId = new Map(), options = {}) {
   return DevOpsActivityTicketTable.render(rows, eventsByItemId, storyCompletionByItemId, weeks, nowTs, completionByItemId, {
     escHtml,
     hasRecentActivity: activityHasRecentActivity,
     renderHeatmapCells: activityHeatmapCellsHtml,
-    ticketMode: activityState.ticketMode,
     excludedIds: activityState.exportExcludedIds,
     epicColor: ACTIVITY_EPIC_HEAT_COLOR,
     featureColor: ACTIVITY_FEATURE_HEAT_COLOR,
+    ...options,
+    assigneeByItemId: new Map(allItems.map(item => [Number(item.id), kanbanAssigneeText(item)])),
   });
 }
 
@@ -8000,20 +8106,16 @@ async function renderActivityGitHeatmap(wrap, renderSeq) {
   if (!activityState.fromDate) activityState.fromDate = activityState.commits.fromDate || activityFormatYmd(new Date(Date.now() - 6 * 86400000));
   if (!activityState.toDate) activityState.toDate = activityState.commits.toDate || activityFormatYmd(new Date());
   const { from, to } = activitySelectedDateRange();
-  const grouping = standardHierarchyGroupingToolbarHtml({ groupMode: activityState.groupMode, modeVarName: 'activityState.groupMode', renderFnName: 'renderActivityTab', className: 'tl-toolbar' });
+  const grouping = standardHierarchyGroupingToolbarHtml({ dropdown: true, groupMode: activityState.groupMode, modeVarName: 'activityState.groupMode', renderFnName: 'renderActivityTab', className: 'activity-grouping-control', styleExtra: 'padding:0;border:0;flex-shrink:0;flex-wrap:wrap;' });
   wrap.innerHTML = `<div class="view-shell">
-    ${grouping}
     <div class="view-toolbar">
+      ${grouping}
       <label class="view-date-label">Från<input type="date" class="col-filter" value="${escHtml(activityState.fromDate)}" onchange="activitySetDate('from',this.value)"></label>
       <label class="view-date-label">Till<input type="date" class="col-filter" value="${escHtml(activityState.toDate)}" onchange="activitySetDate('to',this.value)"></label>
-      <div class="status-right-tabs" role="group" aria-label="Aktivitetsvy" style="flex-wrap:wrap;max-width:100%;">
-        <button type="button" class="status-right-tab-btn" id="activityViewTabTickets" aria-pressed="false" onclick="activitySetView('tickets')">Tickets</button>
-      </div>
+      ${DevOpsActivityTabView.renderViewTabs(activityState.view)}
       <label style="display:flex;align-items:center;gap:5px;font-size:.76rem;"><input type="checkbox" ${activityState.hideInactive ? 'checked' : ''} onchange="activityState.hideInactive=this.checked;renderActivityTab()">Dölj inaktiva</label>
       <div style="display:inline-flex;align-items:center;gap:14px;max-width:100%;">
         <button class="btn btn-outline" style="width:auto;padding:5px 8px;font-size:.72rem;white-space:nowrap;" onclick="activityDownloadActiveCsv()" title="Exportera aktiva tickets i valt datumintervall">Aktiva -&gt; .csv</button>
-        <span aria-hidden="true" style="padding:0 6px;color:var(--border);">|</span>
-        <div class="status-right-tabs"><button type="button" class="status-right-tab-btn active" id="activityViewTabCommits" aria-pressed="true" onclick="activitySetView('commits')">GIT</button></div>
       </div>
       <button type="button" class="activity-mode-switch" role="switch" aria-label="Visa PRs" aria-checked="${activityState.gitMetric === 'prs'}" onclick="activitySetGitMetric(activityState.gitMetric === 'commits' ? 'prs' : 'commits')"><span>Commits</span><span class="toggle-track" aria-hidden="true"></span><span>PRs</span></button>
       <button class="btn btn-outline" style="width:auto;padding:5px 8px;" title="Uppdatera Git-data" aria-label="Uppdatera Git-data" onclick="activityState.commits.cache.clear();renderActivityTab()">↻</button>
@@ -8037,6 +8139,16 @@ async function renderActivityGitHeatmap(wrap, renderSeq) {
 }
 
 async function renderActivityTab() {
+  const activityItemsById = new Map(allItems.map(item => [Number(item?.id || 0), item]));
+  const segmentLabel = item => DevOpsActivityTabView.segmentLabelForItem(item, activityItemsById, {
+    isEpic: candidate => isWorkItemType(candidate, WI_TYPE_EPIC),
+    getParentId: workItemParentId,
+    groupLabel: epic => standardHierarchyGroupLabel(epic, activityState.groupMode),
+  });
+  const epicLabel = item => DevOpsActivityTabView.epicLabelForItem(item, activityItemsById, {
+    isEpic: candidate => isWorkItemType(candidate, WI_TYPE_EPIC),
+    getParentId: workItemParentId,
+  });
   return DevOpsActivityTabView.renderTab(activityState, {
     document,
     activeTab,
@@ -8069,6 +8181,11 @@ async function renderActivityTab() {
     ticketsTableHtml: activityTicketsTableHtml,
     featureHeatColor: ACTIVITY_FEATURE_HEAT_COLOR,
     epicHeatColor: ACTIVITY_EPIC_HEAT_COLOR,
+    transitionsInRange: activityTransitionsInRange,
+    isQualifyingTicket: statusEpicFilterTypeAllowed,
+    segmentLabel,
+    epicLabel,
+    assigneeName: kanbanAssigneeText,
     escHtml,
   });
 }

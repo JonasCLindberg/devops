@@ -31,7 +31,7 @@
         const processmallarData = runProcessmallarDataTests(appWindow.DevOpsProcessmallarData);
         const processmallarTheme = runProcessmallarThemeTests(appWindow.DevOpsProcessmallarTheme);
         const sprintGoalsView = runSprintGoalsViewTests(appWindow.DevOpsSprintGoalsView);
-        const prioriteringView = runPrioriteringViewTests(appWindow.DevOpsPrioriteringView);
+        const prioriteringView = runPrioriteringViewTests(appWindow.DevOpsPrioriteringView, appWindow.typeBadgeClass, appWindow.stateBadgeClass, appWindow.customTypClass);
         const prioriteringState = runPrioriteringStateTests(appWindow.DevOpsPrioriteringState);
         const prioriteringTab = runPrioriteringTabTests(appWindow.DevOpsPrioriteringView);
         const prioriteringData = runPrioriteringDataTests(appWindow.DevOpsPrioriteringData);
@@ -128,7 +128,7 @@
         const boardCommands = runBoardCommandTests(appWindow.DevOpsBoardModel);
         const boardDevOpsFlows = runBoardDevOpsFlowTests(appWindow.DevOpsBoardData);
         const backlogRows = runBacklogRowsTests(appWindow.DevOpsBacklogRows);
-        const workItemModal = runWorkItemModalTests(appWindow.DevOpsWorkItemModal, appWindow.escHtml);
+        const workItemModal = runWorkItemModalTests(appWindow.DevOpsWorkItemModal, appWindow.escHtml, appWindow.document);
         const workItemCreate = runWorkItemCreateTests(appWindow.DevOpsWorkItemModal, appWindow.escHtml);
         const kanbanState = runKanbanStateTests(appWindow.DevOpsKanbanState);
         const referenceIntegrity = await runReferenceIntegrityTests(appWindow);
@@ -958,9 +958,11 @@
       return { ok: failures.length === 0 && passed === checks.length + focusChecks.length, passed, failed: failures.length, failures };
     }
 
-    function runPrioriteringViewTests(prioriteringView) {
+    function runPrioriteringViewTests(prioriteringView, getTypeBadgeClass, getStateBadgeClass, getCustomTypClass) {
       const item = { id: 77, fields: {
         'System.Title': 'Epic 77',
+        'System.WorkItemType': 'Feature',
+        'System.State': 'Blocked',
         'System.Description': '<p>Beskrivning</p>',
         'Microsoft.VSTS.Common.StackRank': 12,
         'Microsoft.VSTS.Common.BusinessValue': 5,
@@ -971,6 +973,15 @@
         'Microsoft.VSTS.Common.Priority': 3,
         'Custom.Tshirt': 'M',
         'Custom.Roadmap': 'Later',
+        'Custom.Milestone': 'Release 1',
+        'Custom.SuperEpic': 'Super Epic A',
+        'Custom.Maconomy': '1001',
+        'Custom.Targetapps': 'Alpha',
+        'System.Tags': 'blue; critical',
+        'Microsoft.VSTS.Scheduling.Effort': 5,
+        'Microsoft.VSTS.Scheduling.RemainingWork': 3,
+        'Custom.Typ': 'Projekt',
+        'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14': 'Revision',
         'Custom.TimeSaveHours': 40,
         'Custom.TimeSaveText': 'Sparar <tid>',
         'Custom.Moscow': 'Must',
@@ -983,6 +994,9 @@
         calcWsjf: (businessValue, timeCriticality, risk, effort) => (businessValue + timeCriticality + risk) / effort,
         tshirtClass: size => `size-${size}`,
         priorityBadgeClass: value => `prio-${value.toLowerCase()}`,
+        typeBadgeClass: getTypeBadgeClass,
+        stateBadgeClass: getStateBadgeClass,
+        customTypClass: getCustomTypClass,
         escHtml: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;'),
         htmlToPlainText: value => String(value).replace(/<[^>]*>/g, ''),
         roadmapClass: value => `roadmap-${value.toLowerCase()}`,
@@ -1011,6 +1025,7 @@
       const moscow = render('moscow');
       const moscowEdit = render('moscow', true);
       const grouped = prioriteringView.renderRows([{ type: 'group', label: 'Revision' }], { ...options, model: 'ranking' }, helpers);
+      const allGrouped = prioriteringView.renderRows([{ type: 'group', label: 'Revision' }], { ...options, model: 'all' }, helpers);
       const modelHeaders = ['ranking', 'wsjf', 'moscow', 'prio15', 'rice', 'timesave'].map(model => prioriteringView.renderModelHeader(model));
       const rankingColumns = prioriteringView.renderColumnHeader('ranking', { barWidth: 130, effortWidth: 56 });
       const wsjfColumns = prioriteringView.renderColumnHeader('wsjf', { barWidth: 130, effortWidth: 56 });
@@ -1018,11 +1033,60 @@
       const riceColumns = prioriteringView.renderColumnHeader('rice', { barWidth: 130, effortWidth: 56 });
       const timeSaveColumns = prioriteringView.renderColumnHeader('timesave', { barWidth: 130, effortWidth: 56 });
       const allColumns = [
-        { key: 'id', label: 'ID' }, { key: 'desc', label: 'Desc.' }, { key: 'tshirt', label: 'T-shirt' },
+        { key: 'id', label: 'ID' }, { key: 'typ', label: 'Typ' }, { key: 'desc', label: 'Desc.' }, { key: 'tshirt', label: 'T-shirt' },
         { key: 'customtyp', label: 'Typ' }, { key: 'superepic', label: 'Super Epic' },
         { key: 'effort', label: 'Effort' }, { key: 'status', label: 'Status' }, { key: 'roadmap', label: 'Roadmap' },
       ];
       const allRows = prioriteringView.renderRows([{ type: 'epic', item }], { ...options, model: 'all', allColumns }, helpers);
+      const editableColumns = [...allColumns, { key: 'remaining' }, { key: 'milestone' }, { key: 'maconomy' }, { key: 'targetapps' }, { key: 'tags' }, { key: 'valuearea' }];
+      const allEditRows = prioriteringView.renderRows([{ type: 'epic', item }], {
+        ...options,
+        model: 'all',
+        allColumns: editableColumns,
+        globalEditMode: true,
+        roadmapValues: ['Now', 'Next', 'Later'],
+        valueAreas: ['Revision', 'Skatt'],
+      }, helpers);
+      const renderedTab = { innerHTML: '' };
+      prioriteringView.renderTab({ groupMode: 'projekt', typFilter: '', superFilter: '', targetappsFilter: '', model: 'ranking' }, {
+        wrap: renderedTab,
+        allView: true,
+        allColumns: [{ key: 'typ', label: 'Typ' }, { key: 'status', label: 'Status' }, { key: 'customtyp', label: 'Typ' }],
+        prioriteringSettings: {},
+        allItems: [item],
+        roadmapValues: [],
+        valueAreas: [],
+        showCompletedEpics: true,
+        excludedStates: [],
+        roadmapSelected: false,
+        globalEditMode: false,
+        priorityField: 'Custom.Moscow',
+        timeSaveIntField: 'Custom.TimeSaveHours',
+        timeSaveTextField: 'Custom.TimeSaveText',
+        riskToNumber: {},
+      }, {
+        ...helpers,
+        dataModule: { buildModel: () => ({ features: [], stories: [], filtered: [item], rows: [{ type: 'epic', item }], typValues: [], superValues: [] }) },
+        isWorkItemType: (workItem, type) => workItem.fields['System.WorkItemType'] === type,
+        epicType: 'Epic',
+        getFeatureItems: () => [],
+        getStoryItems: () => [],
+        getStateLower: () => 'blocked',
+        getWorkItemProject: () => 'Project A',
+        buildGroupedRows: () => [],
+        groupingToolbarHtml: () => '',
+        tshirtSettingsData: { fteLookup: () => ({}), qaMultiplier: () => 1, tshirtManMonths: () => null },
+        loadTshirt2Data: () => ({}),
+        loadQaPadding: () => 1,
+        expandedEpicIds: new Set(),
+        hierarchyListWidth: 352,
+        hierarchyListActionsHtml: () => '',
+        hierarchyListMainHeaderHtml: options => `<header>${options.extraHtml}${options.label}</header>`,
+        hierarchyGroupRowLeadHtml: label => `<header>${label}</header>`,
+        hierarchyListCellHtml: () => '<div>Epic 77</div>',
+        hierarchyRowHasChildren: () => false,
+        workItemEffort: () => 5,
+      });
       const priorityRows = prioriteringView.renderRows([{ type: 'epic', item }], { ...options, model: 'ranking', prioriteringColumns: allColumns }, helpers);
       const emptyDescriptionRows = prioriteringView.renderRows([{ type: 'epic', item: { ...item, fields: { ...item.fields, 'System.Description': '' } } }], { ...options, model: 'all', allColumns }, helpers);
       const allShell = prioriteringView.renderShell({
@@ -1034,6 +1098,12 @@
         columnHeaderHtml: '<span>Score</span>',
         rowsHtml: allRows,
       });
+      const allTypeHeaders = prioriteringView.renderAllColumnHeader([
+        { key: 'superepic', label: 'Super Epic' }, { key: 'customtyp', label: 'Typ' },
+      ], ['Projekt'], ['Super Epic A'], { typFilter: 'projekt', superFilter: 'super epic a' }, helpers.escHtml, 'data-col', { filterable: false });
+      const filterableHeaders = prioriteringView.renderAllColumnHeader([
+        { key: 'superepic', label: 'Super Epic' }, { key: 'customtyp', label: 'Typ' },
+      ], ['Projekt'], ['Super Epic A'], { typFilter: '', superFilter: '' }, helpers.escHtml);
       const shell = prioriteringView.renderShell({
         groupingToolbar: '<nav>Grouping</nav>',
         filterRow: '<div>Filters</div>',
@@ -1057,12 +1127,17 @@
         priority.includes('Prio 3'),
         moscow.includes('prio-must') && moscow.includes('Must'),
         moscowEdit.includes("==='Must' ? '' : 'Must'") && !moscowEdit.includes("===\\'Must\\'"),
-        grouped.includes('<header>Revision</header>') && !grouped.includes('▸'),
+        grouped.includes('<header>Revision</header>') && !grouped.includes('▸') && allGrouped.includes('background:var(--surface)'),
         modelHeaders.map(html => html.length > 0).every(Boolean) && modelHeaders[0].includes('Ranking') && modelHeaders[1].includes('WSJF') && modelHeaders[2].includes('MoSCoW') && modelHeaders[3].includes('Prio 1-5') && modelHeaders[4].includes('RICE') && modelHeaders[5].includes('Tidsbesparing'),
         rankingColumns.includes('Global ranking') && wsjfColumns.includes('Business Value') && wsjfColumns.includes('Risk Reduction'),
         moscowColumns === '' && riceColumns.includes('Impact (BV)') && timeSaveColumns.includes('h/år') && timeSaveColumns.includes('Beskrivning'),
         allColumns.every(column => allRows.includes(`data-col="${column.key}"`)) && allRows.includes('>M</span>') && allRows.includes('#77') && allRows.includes('Description innehåller text') && allColumns.every((column, index) => index === 0 || allRows.indexOf(`data-col="${allColumns[index - 1].key}"`) < allRows.indexOf(`data-col="${column.key}"`)) && !allRows.includes('data-ranking-item'),
         allRows.includes('class="roadmap-badge roadmap-later">Later</span>') && priorityRows.includes('class="roadmap-badge roadmap-later">Later</span>'),
+        allTypeHeaders.includes('Super Epic') && allTypeHeaders.includes('Typ') && !allTypeHeaders.includes('<select') && filterableHeaders.includes('<select'),
+        allRows.includes('class="badge badge-type-feature">Feature</span>') && allRows.includes('class="badge badge-state-blocked">Blocked</span>') && allRows.includes('class="customtyp-badge customtyp-projekt">Projekt</span>') && getTypeBadgeClass('User Story') === 'badge-type-story',
+        renderedTab.innerHTML.includes('class="badge badge-type-feature">Feature</span>') && renderedTab.innerHTML.includes('class="badge badge-state-blocked">Blocked</span>') && renderedTab.innerHTML.includes('class="customtyp-badge customtyp-projekt">Projekt</span>'),
+        getStateBadgeClass('New') === 'badge-state-new' && getStateBadgeClass('In Progress') === 'badge-state-active' && getStateBadgeClass('Ready for test') === 'badge-state-pending' && getStateBadgeClass('Ready for deploy to production') === 'badge-state-resolved' && getStateBadgeClass('In Production') === 'badge-state-resolved' && getStateBadgeClass('Blocked') === 'badge-state-blocked' && getStateBadgeClass('custom in-progress-review') === 'badge-state-pending',
+        allEditRows.includes("saveEffort(77,this)") && allEditRows.includes("saveField(77,'Microsoft.VSTS.Scheduling.RemainingWork'") && allEditRows.includes("saveField(77,'Custom.Roadmap'") && allEditRows.includes("saveField(77,'Custom.Milestone'") && allEditRows.includes("saveField(77,'System.Tags'") && allEditRows.includes("saveField(77,'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14'"),
         allColumns.every(column => priorityRows.includes(`data-prio-col="${column.key}"`)) && priorityRows.includes('Description innehåller text') && priorityRows.includes('#77') && priorityRows.includes('data-ranking-item="77"') && !priorityRows.includes('data-col="desc"'),
         emptyDescriptionRows.includes('data-col="desc"></span>') && !emptyDescriptionRows.includes('Description innehåller text'),
         allShell.includes('class="prio-view prio-all-view"') && allShell.includes('class="prio-all-row"') && !allShell.includes('prio-column-header-content') && !allShell.includes('<span>Score</span>'),
@@ -1703,6 +1778,7 @@
         ['escaped title', overview.includes('Epic &lt;One&gt;')],
         ['area badge', overview.includes('Revision')],
         ['plain description', overview.includes('Summary &amp; scope')],
+        ['epic cards open modal and split description from metrics', overview.includes('role="button"') && overview.includes('onclick="openWorkItemModal(2401)"') && overview.includes('grid-template-columns:minmax(0,7fr) minmax(0,3fr)') && overview.includes('-webkit-line-clamp:5') && overview.includes('portfolio-epic-metrics')],
         ['formatted hours', overview.includes(localizedHours)],
         ['milestone', overview.includes('Gate A')],
         ['list heading', list.includes('Aktiva epics · lista')],
@@ -1734,7 +1810,7 @@
         { rev: 3, revisedDate: '2026-10-27T11:00:00Z', fields: { 'System.State': 'Resolved' } },
       ], new Date('2026-10-27T10:00:00Z'), new Date('2026-10-27T11:00:00Z'), readRevisionFieldValue);
       const checks = [
-        tabState.fromDate === '' && tabState.groupMode === 'projekt' && tabState.view === 'tickets' && tabState.ticketMode === 'heatmap',
+        tabState.fromDate === '' && tabState.groupMode === 'projekt' && tabState.view === 'tickets' && tabState.showPeople === false && tabState.displayMode === 'heatmap',
         tabState.commits.fromDate === '' && tabState.commits.view === 'commits' && tabState.commits.statsMetric === 'commits',
         Object.prototype.toString.call(tabState.exportExcludedIds) === '[object Set]'
           && Object.prototype.toString.call(tabState.revisionInFlight) === '[object Map]'
@@ -2004,13 +2080,15 @@
 
     function runActivityTicketTableTests(ticketTable) {
       const item = { id: 501, fields: { 'System.Title': 'Epic <Five>' } };
-      const events = [{ ts: 1000, isQualifying: true }];
+      const events = [
+        { ts: 1000, isQualifying: true, sourceItemId: 502 },
+        { ts: 1900, isQualifying: true, sourceItemId: 503 },
+      ];
       const weeks = [{ startTs: 900, endTs: 1800, week: 44, year: 2026 }];
       const options = {
         escHtml: value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
         hasRecentActivity: activityEvents => activityEvents.some(event => event.isQualifying && event.ts >= 1000),
         renderHeatmapCells: () => '<span>HEATMAP</span>',
-        ticketMode: 'heatmap',
         excludedIds: new Set([501]),
         epicColor: '#e81838',
         featureColor: '#0060b8',
@@ -2024,7 +2102,13 @@
         new Map([[501, [{ total: 2, done: 1, percent: 50 }]]]),
       ];
       const heatmap = ticketTable.render(...args, options);
-      const sparkline = ticketTable.render(...args, { ...options, ticketMode: 'sparkline' });
+      const people = ticketTable.render(...args, {
+        ...options,
+        showPeople: true,
+        periodFromTs: 900,
+        periodToTs: 1800,
+        assigneeByItemId: new Map([[502, 'Anna Berg'], [503, 'Bo Ek']]),
+      });
       const grouped = ticketTable.render([{ type: 'group' }], new Map(), new Map(), weeks, 1000, new Map(), options);
       const stale = ticketTable.render([{ type: 'epic', item }], new Map([[501, events]]), new Map(), weeks, 40 * 86400000, new Map(), { ...options, hasRecentActivity: () => false });
       const noActivity = ticketTable.render([{ type: 'epic', item }], new Map(), new Map(), weeks, 1000, new Map(), { ...options, hasRecentActivity: () => false });
@@ -2037,7 +2121,9 @@
         stale.rows.includes('Stillastående') && stale.rows.includes('var(--st-warn-bg)') && stale.rows.includes('color:var(--muted)') && !stale.rows.includes('var(--danger)'),
         noActivity.rows.includes('Ingen aktivitet') && noActivity.rows.includes('var(--st-new-bg)'),
         heatmap.rows.includes('aria-label="Exkludera export 501" checked'),
-        sparkline.rows.includes('viewBox="0 0 86 34"') && sparkline.rows.includes('<polyline') && sparkline.rows.includes('Epic &lt;Five&gt;'),
+        !heatmap.rows.includes('<polyline') && !heatmap.rows.includes('Aktivitetskurva'),
+        people.header.includes('Personer') && !people.header.includes('Senast aktiv') && !people.header.includes('Klara stories') && !people.header.includes('Status'),
+        people.width === 596 && people.rows.includes('Anna Berg') && !people.rows.includes('Bo Ek'),
         grouped.rows.includes('height:30px') && !grouped.rows.includes('data-ticket-row-id'),
       ];
       const passed = checks.filter(Boolean).length;
@@ -2078,7 +2164,7 @@
         groupingToolbar: '<div id="activity-group-toolbar"></div>',
         fromDate: '2026-01-01',
         toDate: '2026-01-31',
-        ticketMode: 'heatmap',
+        view: 'tickets',
         hideInactive: true,
         featureHeatColor: '#123456',
         epicHeatColor: '#654321',
@@ -2097,13 +2183,58 @@
         escHtml: escapeHtml,
       };
       const heatmap = view.renderShell(options);
-      const sparkline = view.renderShell({ ...options, ticketMode: 'sparkline', hideInactive: false });
+      const peopleMode = view.renderShell({ ...options, showPeople: true });
+      const statsMode = view.renderShell({ ...options, displayMode: 'stats' });
+      const gitShell = view.renderShell({ ...options, view: 'commits', showPeople: true });
+      const ticketTabs = view.renderViewTabs('tickets');
+      const gitTabs = view.renderViewTabs('commits');
+      const stats = view.buildPeopleStats([
+        { item: { kind: 'ticket', segment: 'Alpha', assignee: 'Anna Berg', epic: 'Epic One' }, revisions: [{ ts: 150, isQualifying: true }] },
+        { item: { kind: 'ticket', segment: 'Alpha', assignee: 'Anna Berg', epic: 'Epic One' }, revisions: [{ ts: 160, isQualifying: true }] },
+        { item: { kind: 'ticket', segment: 'Beta', assignee: 'Bo Ek', epic: 'Epic Outside Range' }, revisions: [{ ts: 201, isQualifying: true }] },
+        { item: { kind: 'ticket', segment: 'Alpha', assignee: 'Ej tilldelad', epic: 'Unassigned Epic' }, revisions: [{ ts: 170, isQualifying: true }] },
+        { item: { kind: 'epic', segment: 'Gamma', assignee: 'Clara' }, revisions: [{ ts: 180, isQualifying: true }] },
+      ], new Date(100), new Date(200), {
+        transitionsInRange: (revisions, from, to) => revisions.filter(event => event.isQualifying && event.ts >= from.getTime() && event.ts <= to.getTime()),
+        isQualifyingTicket: item => item.kind === 'ticket',
+        segmentLabel: item => item.segment,
+        assigneeName: item => item.assignee,
+        epicLabel: item => item.epic,
+      });
+      const statsHtml = view.renderPeopleStats(stats, escapeHtml);
+      const hierarchyItems = new Map([
+        [1, { id: 1, fields: { 'System.WorkItemType': 'Epic', 'System.Title': 'Epic Parent', 'System.TeamProject': 'Project A', 'Custom.Affarsomrade': 'Revision' } }],
+        [2, { id: 2, fields: { 'System.WorkItemType': 'Feature', 'System.Parent': 1 } }],
+        [3, { id: 3, fields: { 'System.WorkItemType': 'User Story', 'System.Parent': 2 } }],
+      ]);
+      const story = hierarchyItems.get(3);
+      const segmentForMode = mode => view.segmentLabelForItem(story, hierarchyItems, {
+        isEpic: item => item.fields['System.WorkItemType'] === 'Epic',
+        getParentId: item => item.fields['System.Parent'] || 0,
+        groupLabel: epic => mode === 'ao' ? epic.fields['Custom.Affarsomrade'] : epic.fields['System.TeamProject'],
+      });
+      const epicForStory = view.epicLabelForItem(story, hierarchyItems, {
+        isEpic: item => item.fields['System.WorkItemType'] === 'Epic',
+        getParentId: item => item.fields['System.Parent'] || 0,
+      });
       const checks = [
         heatmap.includes('activity-group-toolbar') && heatmap.includes('activityListRows') && heatmap.includes('Ticket row'),
+        heatmap.includes('class="backlog-view-mode-btn active" aria-pressed="true" onclick="activitySetShowPeople(false)">Tickets')
+          && peopleMode.includes('class="backlog-view-mode-btn active" aria-pressed="true" onclick="activitySetShowPeople(true)">Personer')
+          && !gitShell.includes('activity-people-mode'),
         heatmap.includes('value="2026-01-01"') && heatmap.includes("activitySetDate('from',this.value)") && heatmap.includes('value="2026-01-31"'),
-        heatmap.includes('aria-checked="false"') && heatmap.includes('Statusbyten per vecka:') && heatmap.includes('var(--heat-1)') && heatmap.includes('var(--heat-3)'),
-        !sparkline.includes('Statusbyten per vecka:') && sparkline.includes('aria-checked="true"') && !sparkline.includes('onchange="activitySetHideInactive(this.checked)" checked'),
+        heatmap.includes('Statusbyten per vecka:') && heatmap.includes('var(--heat-1)') && heatmap.includes('var(--heat-3)') && !heatmap.includes('Sparkline'),
+        heatmap.includes('activity-ticket-mode') && heatmap.includes('activitySetShowPeople(true)'),
+        statsMode.includes('id="activityStats"') && statsMode.includes('onclick="activitySetDisplayMode(\'stats\')"') && statsMode.includes('class="backlog-view-mode-btn active"') && !statsMode.includes('activity-ticket-mode') && !statsMode.includes('Statusbyten per vecka:') && !statsMode.includes('Dölj inaktiva'),
+        JSON.stringify(stats.segments) === JSON.stringify([{ segment: 'Alpha', people: ['Anna Berg'] }])
+          && JSON.stringify(stats.people) === JSON.stringify([{ person: 'Anna Berg', segments: ['Alpha'] }])
+          && JSON.stringify(stats.epicsByPerson) === JSON.stringify([{ person: 'Anna Berg', epics: ['Epic One'] }]),
+        statsHtml.includes('Personer per gruppering') && statsHtml.includes('Gruppering per person') && statsHtml.includes('Epics per person') && statsHtml.indexOf('Personer per gruppering') < statsHtml.indexOf('Gruppering per person') && statsHtml.indexOf('Gruppering per person') < statsHtml.indexOf('Epics per person') && statsHtml.includes('Anna Berg') && statsHtml.includes('Epic One') && !statsHtml.includes('Bo Ek') && !statsHtml.includes('Clara'),
+        segmentForMode('projekt') === 'Project A' && segmentForMode('ao') === 'Revision' && epicForStory === 'Epic Parent',
+        ticketTabs.includes('Tickets') && ticketTabs.includes('Git') && ticketTabs.includes('backlog-view-mode-btn active') && ticketTabs.includes('aria-pressed="true"'),
+        gitTabs.includes('Tickets') && gitTabs.includes('Git') && gitTabs.includes('activityViewTabCommits') && gitTabs.indexOf('activityViewTabTickets') < gitTabs.indexOf('activityViewTabCommits') && (gitTabs.match(/backlog-view-mode-btn active/g) || []).length === 1,
         (heatmap.match(/height:(?:30|38)px;/g) || []).length === 2 && heatmap.includes('width:760px') && heatmap.includes('id="activityTicketsHeader"'),
+        heatmap.indexOf('activity-group-toolbar') > heatmap.indexOf('class="activity-toolbar"') && heatmap.indexOf('activity-group-toolbar') < heatmap.indexOf('value="2026-01-01"'),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
@@ -2117,7 +2248,7 @@
         fromDate: '2026-03-01',
         toDate: '2026-03-07',
         groupMode: 'project',
-        ticketMode: 'heatmap',
+        showPeople: true,
         hideInactive: true,
       };
       const elements = {
@@ -2128,13 +2259,16 @@
       };
       const revisionCalls = [];
       const rows = [{ type: 'epic', item: epic }];
-      await view.renderTab(state, {
+      let groupingOptions = null;
+      let ticketTableOptions = null;
+      const renderOptions = {
         document: { getElementById: id => elements[id] || null },
         activeTab: 'aktivitet',
         allItems: [epic],
         expandedEpicIds: new Set([epic.id]),
         showCompletedEpics: false,
-      }, {
+      };
+      const renderHelpers = {
         renderGitHeatmap: async () => {},
         formatYmd: date => date.toISOString().slice(0, 10),
         selectedDateRange: () => ({ from: new Date('2026-03-01T00:00:00Z'), to: new Date('2026-03-07T23:59:59Z') }),
@@ -2150,7 +2284,7 @@
         statusEpicFilterTypeAllowed: () => false,
         buildGroupedHierarchyRows: () => rows,
         listActionsHtml: () => '<button>Refresh</button>',
-        groupingToolbarHtml: () => '<div>Grouping</div>',
+        groupingToolbarHtml: options => { groupingOptions = options; return '<div>Grouping</div>'; },
         listMainHeaderHtml: () => '<span>Ticket</span>',
         listRowsHtml: currentRows => `<article>${currentRows.length} rows</article>`,
         fetchRevisions: async item => { revisionCalls.push(item.id); return []; },
@@ -2160,18 +2294,42 @@
         hasRecentActivity: () => false,
         buildCompletionByItemId: () => new Map(),
         buildStoryCompletionByEpicId: () => new Map(),
-        ticketsTableHtml: () => ({ header: '<div>Week header</div>', rows: '<div>Heatmap rows</div>' }),
+        ticketsTableHtml: (...args) => { ticketTableOptions = args[6]; return { header: '<div>Week header</div>', rows: '<div>Heatmap rows</div>' }; },
+        transitionsInRange: () => [],
+        isQualifyingTicket: () => false,
+        segmentLabel: () => 'Alpha',
+        epicLabel: () => 'Epic One',
+        assigneeName: () => 'Anna Berg',
         featureHeatColor: '#123456',
         epicHeatColor: '#654321',
         escHtml: value => String(value),
+      };
+      await view.renderTab(state, renderOptions, renderHelpers);
+      const ticketRevisionCalls = revisionCalls.join(',');
+      const statsTicket = { id: 502, fields: { 'System.WorkItemType': 'User Story' } };
+      const statsElements = { tableWrap: { innerHTML: '' }, activityStats: { innerHTML: '' } };
+      await view.renderTab({ ...state, renderSeq: 0, displayMode: 'stats' }, {
+        ...renderOptions,
+        document: { getElementById: id => statsElements[id] || null },
+        allItems: [epic, statsTicket],
+      }, {
+        ...renderHelpers,
+        fetchRevisions: async item => item.id === statsTicket.id ? [{ isQualifying: true }] : [],
+        isQualifyingTicket: item => item.id === statsTicket.id,
+        transitionsInRange: revisions => revisions.filter(event => event.isQualifying),
+        segmentLabel: item => item.id === statsTicket.id ? 'Revision' : '–',
+        epicLabel: item => item.id === statsTicket.id ? 'Epic One' : '',
+        assigneeName: () => 'Anna Berg',
       });
       const checks = [
-        state.renderSeq === 1 && revisionCalls.join(',') === '501',
+        state.renderSeq === 1 && ticketRevisionCalls === '501' && groupingOptions?.dropdown === true,
+        ticketTableOptions?.showPeople === true && ticketTableOptions.periodFromTs === Date.parse('2026-03-01T00:00:00Z') && ticketTableOptions.periodToTs === Date.parse('2026-03-07T23:59:59Z'),
         elements.tableWrap.innerHTML.includes('id="activityListRows"') && elements.tableWrap.innerHTML.includes('Grouping'),
         elements.activityListRows.innerHTML === '<article>1 rows</article>',
         elements.activityTicketsHeader.innerHTML === '<div>Week header</div>',
         elements.activityChartRows.innerHTML === '<div>Heatmap rows</div>',
-        elements.tableWrap.innerHTML.includes('value="2026-03-01"') && elements.tableWrap.innerHTML.includes('Aktiva -&gt; .csv'),
+        elements.tableWrap.innerHTML.includes('value="2026-03-01"') && elements.tableWrap.innerHTML.includes('Aktiva -&gt; .csv') && elements.tableWrap.innerHTML.includes('width:596px'),
+        statsElements.activityStats.innerHTML.includes('Epic One') && statsElements.activityStats.innerHTML.includes('Anna Berg') && statsElements.activityStats.innerHTML.includes('Revision'),
       ];
       const passed = checks.filter(Boolean).length;
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
@@ -4621,7 +4779,8 @@
       const collapsed = view.renderProjectList({ visible, manageMode: false, hiddenProjectNames: new Set(), selectedProjects: new Set(), expandedGroups: new Set() });
       const manage = view.renderProjectList({ visible, manageMode: true, hiddenProjectNames: new Set(['Solo']), selectedProjects: new Set(), expandedGroups: new Set() });
       const favorites = [{ id: "f'1", name: 'Mitt <team>', wiProject: '' }, { id: 'f2', name: 'Andra', wiProject: 'Roadmap' }];
-      const favList = view.renderFavoriteList({ favorites, selectedFavoriteId: 'f2', settingsFavoriteId: "f'1" }, escHtml);
+      const favList = view.renderFavoriteList({ favorites, selectedFavoriteId: 'f2', settingsFavoriteId: "f'1", editMode: true }, escHtml);
+      const readOnlyFavList = view.renderFavoriteList({ favorites, selectedFavoriteId: 'f2', settingsFavoriteId: "f'1", editMode: false }, escHtml);
       const editor = view.renderFavoriteEditor({
         favorite: favorites[1],
         favoriteKeys: new Set(['Alfa']),
@@ -4641,6 +4800,7 @@
         view.renderProjectList({ visible: [], manageMode: false }).includes('Alla projekt är dolda') && view.renderProjectList({ visible: [], manageMode: true }).includes('Inga projekt.'),
         favList.includes('Mitt &lt;team&gt;') && favList.includes('Projekt: Okant') && favList.includes('favorite-list-name active">Andra'),
         favList.includes("renameFavorite('f\\'1')") && (favList.match(/favorite-settings-menu/g) || []).length === 1,
+        readOnlyFavList.includes('favorite-list-name active">Andra') && !readOnlyFavList.includes('favorite-row-actions') && !readOnlyFavList.includes('favorite-settings-menu') && !readOnlyFavList.includes('renameFavorite('),
         view.renderFavoriteList({ favorites: [] }, escHtml).includes('Inga Team.'),
         editor.includes('Redigerar team: <strong style="color:var(--accent)">Andra</strong>') && editor.includes('Team i Alfa'),
         editor.includes("toggleFavoriteEntry('Alfa::Team 1', 'f2')") && editor.includes('class="cb-item checked" id="pcb-wrap-Alfa_3A_3ATeam_201"'),
@@ -4766,7 +4926,7 @@
         nav.NAV_TABS.every(tab => sectionOf(tab) !== null) && new Set(nav.NAV_TABS).size === nav.NAV_TABS.length,
         sectionOf('kalkyl') === 'portfolio' && sectionOf('commits') === 'analysis' && sectionOf('info') === 'backlog' && sectionOf('settings') === null,
         nav.normalizeSection('portfolio') === 'portfolio' && nav.normalizeSection('analysis') === 'analysis' && nav.normalizeSection('x') === 'backlog' && nav.normalizeSection(undefined) === 'backlog',
-        nav.tabsForSection('analysis') === nav.SECTIONS.analysis && nav.tabsForSection('nope') === nav.SECTIONS.backlog,
+        nav.tabsForSection('analysis') === nav.SECTIONS.analysis && nav.tabsForSection('analysis')[0] === 'status' && nav.tabsForSection('nope') === nav.SECTIONS.backlog,
         nav.isTabVisible('roadmap', 'backlog', { infoTabVisible: false }) && !nav.isTabVisible('roadmap', 'portfolio', { infoTabVisible: true }),
         sectionOf('kanban') === 'backlog' && nav.isTabVisible('kanban', 'backlog', { infoTabVisible: false }) && !nav.isTabVisible('kanban', 'analysis', { infoTabVisible: false }),
         nav.isTabVisible('info', 'backlog', { infoTabVisible: true }) && !nav.isTabVisible('info', 'backlog', { infoTabVisible: false }),
@@ -5008,7 +5168,7 @@
         data.assigneeText(withState('New', { 'System.AssignedTo': { displayName: ' Anna Berg ' } })) === 'Anna Berg' && data.assigneeText(withState('New')) === 'Ej tilldelad' && data.assigneeText(withState('New', { 'System.AssignedTo': { } })) === 'Ej tilldelad',
         data.assigneeInitials('Bo Ek <bo.ek@bdo.se>') === 'Bo' && data.assigneeInitials('first.last@bdo.se') === 'first' && data.assigneeInitials('EJ TILLDELAD') === 'Ej tilldelad' && data.assigneeInitials('(Kalle) Anka') === 'Kalle',
         data.parentText(withState('New', { 'System.Parent': 5 }), new Map([[5, { fields: { 'System.Title': ' Epic A ' } }]])) === 'Epic A' && data.parentText(withState('New', { 'System.Parent': 9 }), new Map()) === '#9' && data.parentText(withState('New'), null) === '-',
-        data.typeIconMeta(' User Story ').key === 'story' && data.typeIconMeta('Bug').icon === '🐞' && data.typeIconMeta('Test Case') === null && data.typeIconMeta('constructor') === null && data.typeIconMeta('') === null,
+        data.typeIconMeta(' User Story ').key === 'story' && data.typeIconMeta(' User Story ').icon.includes('stroke="currentColor"') && data.typeIconMeta(' User Story ').icon.includes('viewBox="0 0 24 24"') && data.typeIconMeta('Feature').icon.includes('stroke="currentColor"') && data.typeIconMeta('Feature').icon.includes('<svg') && data.typeIconMeta('Bug').icon === '🐞' && data.typeIconMeta('Test Case') === null && data.typeIconMeta('constructor') === null && data.typeIconMeta('') === null,
         data.typeIconMeta('Epic') !== data.typeIconMeta('Epic'),
         colors.colorFor('Alfa') === data.PROJECT_PALETTE[0] && colors.colorFor('Zeta') === data.PROJECT_PALETTE[1] && unknownFirst === data.PROJECT_PALETTE[3] && colors.colorFor('Okänd') === unknownFirst && colors.colorFor(' ') === 'hsl(210 12% 52%)',
         data.revisionFieldValue({ newValue: 0 }) === 0 && data.revisionFieldValue({ value: 'v' }) === 'v' && data.revisionFieldValue(null) === '' && data.revisionFieldValue('x') === 'x',
@@ -5487,9 +5647,9 @@
       return { ok: passed === checks.length, passed, failed: checks.length - passed };
     }
 
-    function runWorkItemModalTests(modal, escHtml) {
+    function runWorkItemModalTests(modal, escHtml, appDocument) {
       const items = [
-        { id: 1, fields: { 'System.WorkItemType': 'Epic', 'System.State': 'Active', 'System.Title': 'Epic <1>', 'Custom.Tshirt': 'XXXL', 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14': 'Egen', 'Microsoft.VSTS.Scheduling.Effort': 5, 'System.IterationPath': 'P\\S1' } },
+        { id: 1, fields: { 'System.WorkItemType': 'Epic', 'System.State': 'Active', 'System.Title': 'Epic <1>', 'System.Description': '<p>Beskrivning</p>', 'Custom.Tshirt': 'XXXL', 'Custom.bc7657eb-88c5-4322-947f-73e86a65dc14': 'Egen', 'Microsoft.VSTS.Scheduling.Effort': 5, 'System.IterationPath': 'P\\S1' } },
         { id: 2, fields: { 'System.WorkItemType': 'Epic', 'System.State': 'New', 'System.Title': 'Andra' } },
         { id: 3, fields: { 'System.WorkItemType': 'User Story', 'System.State': 'Active', 'System.Title': 'Story', 'System.Parent': 1, 'System.AssignedTo': { uniqueName: 'anna@x' } } },
       ];
@@ -5498,6 +5658,8 @@
       const story = modal.buildModel(items[2], items, helpers);
       const epicHtml = modal.render(epic, escHtml);
       const storyHtml = modal.render(story, escHtml);
+      const descriptionOverlay = appDocument.getElementById('wiDescriptionOverlay');
+      const descriptionDialog = descriptionOverlay?.querySelector('[role="dialog"][aria-modal="true"]');
       const read = values => id => values[id];
       const edits = modal.collectEdits(items[0], read({ wiEditTitle: 'Ny', wiEditState: '', wiEditEffort: '2,50', wiEditTshirt: '', wiEditDescription: 'A' }), { items, textToHtml: t => `<p>${t}</p>` });
       const ops = modal.patchOps(items[0], edits.edits);
@@ -5510,6 +5672,8 @@
         epicHtml.titleHtml.includes('Epic #1') && epicHtml.titleHtml.includes('value="Epic &lt;1&gt;"') && epicHtml.titleHtml.includes('<option value="Active" selected>'),
         epicHtml.bodyHtml.includes('id="wiEditAo"') && epicHtml.bodyHtml.includes('<option value="Egen" selected>') && epicHtml.bodyHtml.includes('<option value="XXXL" selected>'),
         epicHtml.bodyHtml.includes('Hybrid analys') && !storyHtml.bodyHtml.includes('Hybrid analys') && epicHtml.bodyHtml.includes('href="https://x/1"'),
+        epicHtml.bodyHtml.includes('id="wiDescriptionPreview"') && epicHtml.bodyHtml.includes('onclick="openWorkItemDescriptionModal(1)"') && epicHtml.bodyHtml.includes('id="wiEditDescription" hidden') && epicHtml.bodyHtml.includes('Beskrivning'),
+        !!descriptionDialog?.querySelector('#wiDescriptionEditor') && descriptionDialog.querySelectorAll('input,select,textarea').length === 1 && descriptionDialog.textContent.includes('Spara') && descriptionDialog.textContent.includes('Stäng'),
         storyHtml.bodyHtml.includes('id="wiEditAssignee"') && storyHtml.bodyHtml.includes('id="wiEditParent"') && !storyHtml.bodyHtml.includes('id="wiEditAo"') && !storyHtml.bodyHtml.includes('id="wiEditRoadmap"'),
         modal.parseEffort('2,5') === '2.5' && modal.parseEffort('') === '' && modal.parseEffort('x') === null && modal.parseEffort('07') === '7',
         modal.parseParent('12', items) === '12' && modal.parseParent('#3 Story', items) === '3' && modal.parseParent('andra', items) === '2' && modal.parseParent('nej', items) === null && modal.parseParent(' ', items) === '',

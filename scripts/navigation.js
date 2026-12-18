@@ -2,7 +2,7 @@
   const SECTIONS = Object.freeze({
     backlog: Object.freeze(['backlog', 'kanban', 'estimering', 'prioritering', 'timeline', 'roadmap', 'sprint', 'board', 'info']),
     portfolio: Object.freeze(['dashboard', 'aktiva-epics', 'portfolio-analys', 'kalkyl', 'kostnader']),
-    analysis: Object.freeze(['aktivitet', 'commits', 'status', 'analys']),
+    analysis: Object.freeze(['status', 'aktivitet', 'commits', 'analys']),
   });
   const SECTION_ORDER = Object.freeze(['backlog', 'portfolio', 'analysis']);
   const NAV_TABS = Object.freeze(SECTION_ORDER.flatMap(section => SECTIONS[section]));
